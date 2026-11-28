@@ -1,8 +1,8 @@
 // Weltreise: Städte, Wahrzeichen, Menschen, Flug-Szene
 import * as THREE from './three.min.js';
-import * as MD from './w3d-models.js?v=13';
-import * as CH from './w3d-chars.js?v=13';
-import { makeSky, makeSnowfall, mergeStatic } from './w3d-world.js?v=13';
+import * as MD from './w3d-models.js?v=14';
+import * as CH from './w3d-chars.js?v=14';
+import { makeSky, makeSnowfall, mergeStatic } from './w3d-world.js?v=14';
 
 export const DEST = [
   { id: 'volketswil', name: 'Volketswil', land: 'Schweiz', x: .515, y: .30, style: 'swiss', snow: true },
@@ -253,7 +253,7 @@ function makePigeon() {
   return g;
 }
 export function buildTown(dest) {
-  const T0 = dest.style === 'polar' ? buildTownRaw(dest) : buildCity(dest), scene = T0.scene, KS = new Set(T0.keepSmall || []);
+  const T0 = dest.style === 'polar' ? buildTownRaw(dest) : (OSM[dest.id] && OSM[dest.id].b) ? buildCityOSM(dest, OSM[dest.id]) : buildCity(dest), scene = T0.scene, KS = new Set(T0.keepSmall || []);
   const world = new THREE.Group(); const keep = [];
   for (const o of [...scene.children]) { if (KS.has(o) || o.isLight || o.type === 'Points' || (o.material && o.material.uniforms && o.material.uniforms.uNight)) continue; keep.push(o); }
   // Landeplatz & Markierungen bleiben in Wichtelgrösse
@@ -275,12 +275,18 @@ export function buildTown(dest) {
   const bubble = (txt) => { const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d'); g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.roundRect(4, 4, 248, 70, 24); g.fill(); g.beginPath(); g.moveTo(110, 72); g.lineTo(128, 94); g.lineTo(140, 72); g.fill(); g.fillStyle = '#1a1a24'; g.font = '700 30px system-ui'; g.textAlign = 'center'; g.fillText(txt, 128, 50); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false })); sp.scale.set(8, 3, 1); sp.renderOrder = 9; return sp; };
   const SAY = ['Ein Wichtel?!', 'Schau mal!', 'Was war das?', 'Süss!', 'Foto!', 'Hä?!'];
   if (dest.style !== 'polar' && CH.ready) {
-    const NP = 8; for (let i = 0; i < NP; i++) { const h = CH.makeHuman({ pj: [0x2a3a5a, 0x7a2a2a, 0x3a5a3a, 0x5a4a3a, 0x2a2a2a, 0x8a6a2a, 0x4a2a5a, 0xc8c0b0][i % 8], hair: i % 3, street: true }); const k = (i % (2 * G.N + 1)) - G.N, sd = i % 2 ? 1 : -1, along = i % 4 < 2; h.userData.path = { along, off: k * G.P + sd * (G.ST / 2 + 1.4 * SC), t: (Math.random() * 2 - 1) * G.E, dir: Math.random() < .5 ? 1 : -1, sp: 7 + Math.random() * 3, st: 'walk', stT: 0 }; const b = bubble('❗'); b.position.y = 14; b.visible = false; h.add(b); h.userData.bub = b; h.visible = false; life.add(h); peds.push(h); }
+    const NP = LOWD ? 9 : 14; for (let i = 0; i < NP; i++) { const pr = CH.randomPerson(i * 13 + dest.id.length * 7); const h = CH.makeHuman(pr); h.userData.kid = pr.age === 'kind'; const k = (i % (2 * G.N + 1)) - G.N, sd = i % 2 ? 1 : -1, along = i % 4 < 2; h.userData.path = { along, off: k * G.P + sd * (G.ST / 2 + 1.4 * SC), t: (Math.random() * 2 - 1) * G.E, dir: Math.random() < .5 ? 1 : -1, sp: 7 + Math.random() * 3, st: 'walk', stT: 0 }; const b = bubble('❗'); b.position.y = 14; b.visible = false; h.add(b); h.userData.bub = b; h.visible = false; life.add(h); peds.push(h); }
     if (dest.id !== 'tokio') { const dg = CH.makeAnimal('dog'); dg.userData.follow = peds[0]; life.add(dg); peds.push(dg); }
     if (!G.C.nocars) { const cc = [0xc4161c, 0x2a4a8a, 0xe8e8e8, 0x1a1a1a, 0x4a6a3a, 0xd8a62a, 0x8a8e94];
       for (let i = 0; i < 9; i++) { const kind = (G.C.taxi && i % 2) ? 'taxi' : (G.C.bus && i === 0) ? 'bus' : (G.C.tram && i === 0) ? 'tram' : (dest.id === 'volketswil' && i === 0) ? 'bus' : null; const col = kind === 'taxi' ? 0xf4c20d : kind === 'bus' ? (G.C.bus ? 0xc8141a : 0x2a5aa8) : kind === 'tram' ? 0x1a5ab8 : cc[i % 7]; const c = carGeo(col, kind); c.scale.setScalar(SC); const k = (i % (2 * G.N + 1)) - G.N, dir = i % 2 ? 1 : -1; c.userData.p = { along: i % 3 !== 1, k, lane: k * G.P + dir * 2.1 * SC, dir, t: (Math.random() * 2 - 1) * G.E, sp: (kind ? 45 : 70 + Math.random() * 30), cur: 0 }; c.visible = false; life.add(c); cars.push(c); } }
     for (let i = 0; i < 12; i++) { const b = makePigeon(); b.position.set((Math.random() - .5) * 2 * G.E * .6, 0, (Math.random() - .5) * 2 * G.E * .6); b.userData.home = b.position.clone(); b.rotation.y = Math.random() * 6; life.add(b); birds.push(b); }
   }
+  // Bei echten Karten: Menschen auf Gehwegen, Autos auf Strassen
+  const mkPath = (pts) => { const P2 = pts.map(p => [p[0] * SC, p[1] * SC]), cum = [0]; for (let i = 1; i < P2.length; i++) cum.push(cum[i - 1] + Math.hypot(P2[i][0] - P2[i - 1][0], P2[i][1] - P2[i - 1][1])); return { P: P2, cum, len: cum[cum.length - 1] }; };
+  const at = (pa, s) => { let i = 1; while (i < pa.cum.length - 1 && pa.cum[i] < s) i++; const t = (s - pa.cum[i - 1]) / Math.max(.001, pa.cum[i] - pa.cum[i - 1]), a = pa.P[i - 1], b = pa.P[i]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, Math.atan2(b[0] - a[0], b[1] - a[1])]; };
+  if (T0.paths) { const W = T0.paths.walk.map(mkPath).filter(p => p.len > 120), Cr = T0.paths.car.map(c => mkPath(c.pts)).filter(p => p.len > 200);
+    peds.forEach((h, i) => { if (!h.userData.path || !W.length) return; h.userData.path.pa = W[(i * 7) % W.length]; h.userData.path.t = Math.random() * h.userData.path.pa.len; });
+    cars.forEach((c, i) => { if (!Cr.length) return; c.userData.p.pa = Cr[(i * 5) % Cr.length]; c.userData.p.t = Math.random() * c.userData.p.pa.len; c.userData.p.lat = (c.userData.p.dir > 0 ? 1 : -1) * 1.8 * SC; }); }
   LIFE.seen = 0;
   anim.push((t, dt) => {
     const dayOn = LIFE.day > .25, F = LIFE.focus, hid = LIFE.hidden;
@@ -290,9 +296,10 @@ export function buildTown(dest) {
       const p = h.userData.path, dx = F.x - h.position.x, dz = F.z - h.position.z, d = Math.hypot(dx, dz);
       const fwd = p.along ? [0, p.dir] : [p.dir, 0], ahead = (dx * fwd[0] + dz * fwd[1]) / Math.max(d, .01);
       if (p.st === 'walk') {
-        p.t += p.dir * p.sp * dt; if (Math.abs(p.t) > G.E) p.dir *= -1;
+        if (p.pa) { p.t += p.dir * p.sp * dt; if (p.t > p.pa.len || p.t < 0) { p.dir *= -1; p.t = Math.max(0, Math.min(p.pa.len, p.t)); } const q = at(p.pa, p.t); h.position.set(q[0], 0, q[1]); h.rotation.y = q[2] + (p.dir > 0 ? 0 : Math.PI); }
+        else { p.t += p.dir * p.sp * dt; if (Math.abs(p.t) > G.E) p.dir *= -1;
         if (p.along) h.position.set(p.off, 0, p.t); else h.position.set(p.t, 0, p.off);
-        h.rotation.y = p.along ? (p.dir > 0 ? 0 : Math.PI) : (p.dir > 0 ? Math.PI / 2 : -Math.PI / 2);
+        h.rotation.y = p.along ? (p.dir > 0 ? 0 : Math.PI) : (p.dir > 0 ? Math.PI / 2 : -Math.PI / 2); }
         animateHuman(h, dt, p.sp);
         if (!hid && d < (LIFE.sneak ? 28 : 50) && ahead > .3 && F.y < 20) { p.st = 'stare'; p.stT = 0; h.userData.bub.visible = true; }
       } else {
@@ -306,12 +313,13 @@ export function buildTown(dest) {
     for (const c of cars) {
       c.visible = dayOn || c.userData.p.night; if (!c.visible) continue; const p = c.userData.p;
       // Bremsen, wenn der Wichtel vor dem Auto auf der Fahrbahn steht
-      const fx = p.along ? 0 : p.dir, fz = p.along ? p.dir : 0, rx = F.x - c.position.x, rz = F.z - c.position.z, front = rx * fx + rz * fz, lat = Math.abs(rx * fz - rz * fx);
+      let fx = p.along ? 0 : p.dir, fz = p.along ? p.dir : 0; if (p.pa) { fx = Math.sin(c.rotation.y); fz = Math.cos(c.rotation.y); } const rx = F.x - c.position.x, rz = F.z - c.position.z, front = rx * fx + rz * fz, lat = Math.abs(rx * fz - rz * fx);
       const block = front > 0 && front < 70 && lat < 9 && F.y < 6;
       p.cur += ((block ? 0 : p.sp) - p.cur) * Math.min(1, dt * (block ? 4 : 1));
       if (block && front < 45 && !p.honked) { p.honked = true; LIFE.honk = c; } if (!block) p.honked = false;
-      p.t += p.cur * dt * p.dir; if (p.t > G.E + 60) p.t = -G.E - 60; if (p.t < -G.E - 60) p.t = G.E + 60;
-      if (p.along) { c.position.set(p.lane, 0, p.t); c.rotation.y = p.dir > 0 ? 0 : Math.PI; } else { c.position.set(p.t, 0, p.lane); c.rotation.y = p.dir > 0 ? Math.PI / 2 : -Math.PI / 2; }
+      if (p.pa) { p.t += p.cur * dt * p.dir; if (p.t > p.pa.len) p.t = 0; if (p.t < 0) p.t = p.pa.len; const q = at(p.pa, p.t), ry = q[2] + (p.dir > 0 ? 0 : Math.PI); c.position.set(q[0] + Math.cos(ry) * p.lat * 0 - Math.cos(q[2]) * p.lat, 0, q[1] + Math.sin(q[2]) * p.lat); c.rotation.y = ry; }
+      else { p.t += p.cur * dt * p.dir; if (p.t > G.E + 60) p.t = -G.E - 60; if (p.t < -G.E - 60) p.t = G.E + 60; }
+      if (p.pa) {} else if (p.along) { c.position.set(p.lane, 0, p.t); c.rotation.y = p.dir > 0 ? 0 : Math.PI; } else { c.position.set(p.t, 0, p.lane); c.rotation.y = p.dir > 0 ? Math.PI / 2 : -Math.PI / 2; }
       if (Math.hypot(rx, rz) < 10 && F.y < 6) LIFE.bump = c;
     }
     for (const b of birds) { const d = Math.hypot(F.x - b.position.x, F.z - b.position.z); if (d < 20 || b.userData.fly > 0) { b.userData.fly = (b.userData.fly || 4) - dt; b.position.y += dt * 14; b.position.x += Math.sin(b.rotation.y) * dt * 20; b.position.z += Math.cos(b.rotation.y) * dt * 20; b.rotation.x = Math.sin(t * 30) * .4; if (b.userData.fly <= 0) { b.userData.fly = 0; b.position.copy(b.userData.home); b.rotation.x = 0; } } else { b.rotation.x = Math.sin(t * 9 + b.id) > .7 ? .5 : 0; if (Math.random() < dt * .4) b.rotation.y += (Math.random() - .5) * 2; } b.visible = dayOn || b.userData.fly > 0; }
@@ -537,4 +545,134 @@ export function buildCity(dest) {
   const marks = houses.map(h => { const m = new THREE.Mesh(new THREE.RingGeometry(1, 1.25, 32), new THREE.MeshBasicMaterial({ color: 0x9fffd8, transparent: true, opacity: .8, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(h.pos.x * 6.3, .3, h.pos.z * 6.3); scene.add(m); return m; });
   anim.push(t => marks.forEach(m => m.material.opacity = .45 + Math.sin(t * 3) * .3));
   return { scene, colliders, circles, houses, anim, spawn: padP.clone().add(new THREE.Vector3(1, 0, 1)), pad: padP.clone(), dest, W: 999, D: 999, city: { P, ST, N, EXT, C }, keepSmall: [pad, pring, ...marks] };
+}
+
+// ================= Echte Orte aus OpenStreetMap (© OpenStreetMap-Mitwirkende, ODbL) =================
+export const OSM = {};
+export function loadOSM(id) { if (!(id in OSM)) OSM[id] = fetch('osm-' + id + '.json?v=1').then(r => r.ok ? r.json() : null).then(d => (OSM[id] = d)).catch(() => (OSM[id] = null)); return OSM[id]; }
+const LMLL = { eiffel: [48.8584, 2.2945], bigben: [51.5007, -0.1246], grossmuenster: [47.3700, 8.5441] };
+const CEN = { volketswil: [47.3905, 8.6905], zuerich: [47.3702, 8.5437], paris: [48.8570, 2.2970], london: [51.5005, -0.1255], newyork: [40.7580, -73.9855], tokio: [35.6595, 139.7005], berge: [46.0215, 7.7485] };
+function ribbon(pts, w, y, vScale = 4) { // Polylinie -> Band (Strasse, Weg)
+  const pos = [], uv = [], nor = []; let acc = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [x1, z1] = pts[i], [x2, z2] = pts[i + 1], dx = x2 - x1, dz = z2 - z1, L = Math.hypot(dx, dz); if (L < .01) continue;
+    const nx = -dz / L * w / 2, nz = dx / L * w / 2, v1 = acc / vScale, v2 = (acc + L) / vScale; acc += L;
+    const A = [x1 + nx, y, z1 + nz], Bq = [x1 - nx, y, z1 - nz], Cq = [x2 + nx, y, z2 + nz], D = [x2 - nx, y, z2 - nz];
+    pos.push(...A, ...Cq, ...Bq, ...Bq, ...Cq, ...D); uv.push(0, v1, 0, v2, 1, v1, 1, v1, 0, v2, 1, v2); for (let k = 0; k < 6; k++) nor.push(0, 1, 0);
+    if (i < pts.length - 2) { // Gelenk füllen
+      const c = new THREE.CircleGeometry(w / 2, 10).rotateX(-Math.PI / 2).toNonIndexed(); const p = c.attributes.position; for (let k = 0; k < p.count; k++) { pos.push(p.getX(k) + x2, y - .002, p.getZ(k) + z2); uv.push(.5, (acc) / vScale); nor.push(0, 1, 0); }
+    }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); return g;
+}
+function polyShapeGeo(flat, y) { const sh = new THREE.Shape(); for (let i = 0; i < flat.length; i += 2) { if (i === 0) sh.moveTo(flat[i], -flat[i + 1]); else sh.lineTo(flat[i], -flat[i + 1]); } const g = new THREE.ShapeGeometry(sh); g.rotateX(-Math.PI / 2); g.translate(0, y, 0); const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 4, p.getZ(i) / 4); return g; }
+function obb(pts) { // minimales umschliessendes Rechteck
+  let best = null;
+  for (let i = 0; i < pts.length; i++) { const [x1, z1] = pts[i], [x2, z2] = pts[(i + 1) % pts.length]; const a = Math.atan2(z2 - z1, x2 - x1), c = Math.cos(a), s = Math.sin(a); let mnu = 1e9, mxu = -1e9, mnv = 1e9, mxv = -1e9; for (const [x, z] of pts) { const u = x * c + z * s, v = -x * s + z * c; mnu = Math.min(mnu, u); mxu = Math.max(mxu, u); mnv = Math.min(mnv, v); mxv = Math.max(mxv, v); } const ar = (mxu - mnu) * (mxv - mnv); if (!best || ar < best.ar) { const cu = (mnu + mxu) / 2, cv = (mnv + mxv) / 2; best = { ar, a, L: mxu - mnu, W: mxv - mnv, x: cu * c - cv * s, z: cu * s + cv * c }; } }
+  return best;
+}
+export function buildCityOSM(dest, D) {
+  const C = CITY[dest.id] || CITY.volketswil, scene = new THREE.Scene(), colliders = [], circles = [], houses = [], anim = [], paths = { car: [], walk: [] };
+  scene.fog = new THREE.FogExp2(dest.snow ? 0x1a2a48 : 0x1a2034, .006);
+  const sky = makeSky(); scene.add(sky); anim.push(t => { sky.material.uniforms.uTime.value = t; });
+  scene.add(new THREE.HemisphereLight(0xa8c4f0, 0x3a3a48, 1.1));
+  const moon = new THREE.DirectionalLight(0xc8d8ff, 1.4); moon.position.set(30, 60, 20); moon.castShadow = true; moon.shadow.mapSize.set(1024, 1024); Object.assign(moon.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 200 }); moon.shadow.bias = -.0005; scene.add(moon);
+  const EXT = 440, snow = !!dest.snow;
+  // Boden
+  const gn = snow ? 'snow' : 'pave', gr = (EXT * 2 + 200) / 6;
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(EXT * 2 + 200, EXT * 2 + 200), new THREE.MeshStandardMaterial({ map: MD.photo(gn, 'd', [gr, gr]), normalMap: MD.photo(gn, 'n', [gr, gr]), roughness: .9, color: snow ? 0xf4f8ff : 0x9aa89a })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  const grp = new THREE.Group();
+  // Grünflächen, Wasser
+  const greenM = M3('osmgreen', snow ? 0xe8f0f4 : 0x4a7a3a, { map: MD.photo(snow ? 'snow' : 'pave', 'd', [1, 1]) }), waterM = M3('osmwater', 0x1a3a58, { roughness: .06, metalness: .55 });
+  const treeP = [];
+  for (const [forest, f] of D.g || []) { grp.add(new THREE.Mesh(polyShapeGeo(f, .03), greenM)); const pts = []; for (let i = 0; i < f.length; i += 2) pts.push([f[i], f[i + 1]]); const bb = obb(pts); if (bb) { const n = Math.min(60, Math.round(bb.ar / (forest ? 60 : 250))); for (let i = 0; i < n; i++) { const u = (Math.random() - .5) * bb.L * .8, v = (Math.random() - .5) * bb.W * .8, c = Math.cos(bb.a), s = Math.sin(bb.a); treeP.push([bb.x + u * c - v * s, bb.z + u * s + v * c, Math.random() * 6, 0, .8 + Math.random() * .6]); } } }
+  for (const f of D.w || []) grp.add(new THREE.Mesh(polyShapeGeo(f, .06), waterM));
+  for (const [w, f] of D.ww || []) { const pts = []; for (let i = 0; i < f.length; i += 2) pts.push([f[i], f[i + 1]]); grp.add(new THREE.Mesh(ribbon(pts, w, .06), waterM)); }
+  // Strassen, Wege, Schienen
+  const an = 'asph', roadM = new THREE.MeshStandardMaterial({ map: MD.photo(an, 'd', [1, 1]), normalMap: MD.photo(an, 'n', [1, 1]), roughness: .7, color: snow ? 0x9a9ca4 : 0xb0b0b0, polygonOffset: true, polygonOffsetFactor: -2 });
+  const pv = (C.mode === 'old' || C.mode === 'haussmann' || C.mode === 'terrace') ? 'cobl' : 'pave', footM = new THREE.MeshStandardMaterial({ map: MD.photo(pv, 'd', [.5, 1]), normalMap: MD.photo(pv, 'n', [.5, 1]), roughness: .85, color: snow ? 0xe8eef6 : 0xffffff, polygonOffset: true, polygonOffsetFactor: -1 });
+  const lineM = new THREE.MeshBasicMaterial({ color: 0xf0f0e8, polygonOffset: true, polygonOffsetFactor: -3 });
+  const lamps = [], benches = [], parked = [], roadPts = [];
+  for (const [w, kind, name, f] of D.r || []) {
+    const pts = []; for (let i = 0; i < f.length; i += 2) pts.push([f[i], f[i + 1]]); if (pts.length < 2) continue;
+    if (kind === 1) { grp.add(new THREE.Mesh(ribbon(pts, w, .04, 2), footM)); paths.walk.push(pts); continue; }
+    grp.add(new THREE.Mesh(ribbon(pts, w, .05), roadM)); if (kind === 0) { paths.car.push({ pts, w }); // Trottoirs beidseits
+      for (const sd of [-1, 1]) { const off = pts.map((p, i) => { const q = pts[Math.min(i + 1, pts.length - 1)], r = pts[Math.max(i - 1, 0)], dx = q[0] - r[0], dz = q[1] - r[1], L = Math.hypot(dx, dz) || 1; return [p[0] - dz / L * (w / 2 + 1.1) * sd, p[1] + dx / L * (w / 2 + 1.1) * sd]; }); grp.add(new THREE.Mesh(ribbon(off, 2.2, .045, 2), footM)); paths.walk.push(off); } }
+    // Mittellinie, Laternen, parkierte Autos
+    let acc = 0; for (let i = 0; i < pts.length - 1; i++) { const [x1, z1] = pts[i], [x2, z2] = pts[i + 1], L = Math.hypot(x2 - x1, z2 - z1); if (L < .1) continue; const ux = (x2 - x1) / L, uz = (z2 - z1) / L;
+      for (let s = (25 - acc % 25); s < L; s += 25) { const px = x1 + ux * s, pz = z1 + uz * s; roadPts.push([px, pz]); if (kind === 0) { lamps.push([px - uz * (w / 2 + .5), pz + ux * (w / 2 + .5), Math.atan2(ux, uz), 0]); if (w >= 7 && Math.random() < .35 && !C.nocars) parked.push([px + uz * (w / 2 - 1.2), pz - ux * (w / 2 - 1.2), Math.atan2(ux, uz)]); } }
+      if (kind === 0 && w >= 7) for (let s = 0; s < L; s += 6) { const px = x1 + ux * (s + 1.5), pz = z1 + uz * (s + 1.5); const dl = new THREE.PlaneGeometry(.15, 3).rotateX(-Math.PI / 2).rotateY(-Math.atan2(uz, ux) + Math.PI / 2); dl.translate(px, .07, pz); grp.add(new THREE.Mesh(dl, lineM)); }
+      acc += L; }
+  }
+  for (const [tram, f] of D.rl || []) { const pts = []; for (let i = 0; i < f.length; i += 2) pts.push([f[i], f[i + 1]]); grp.add(new THREE.Mesh(ribbon(pts, tram ? 1.6 : 3, .055), M3('gravel', 0x6a6460))); for (const sd of [-.72, .72]) { const off = pts.map((p, i) => { const q = pts[Math.min(i + 1, pts.length - 1)], r = pts[Math.max(i - 1, 0)], dx = q[0] - r[0], dz = q[1] - r[1], L = Math.hypot(dx, dz) || 1; return [p[0] - dz / L * sd, p[1] + dx / L * sd]; }); grp.add(new THREE.Mesh(ribbon(off, .1, .1), iron0())); } }
+  function iron0() { return M3('rail', 0x8a8e94, { metalness: .8, roughness: .3 }); }
+  // Nähe zur nächsten Strasse (für Haustüren)
+  const nearRoad = (x, z) => { let b = 1e9, bp = null; for (const p of roadPts) { const d = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (d < b) { b = d; bp = p; } } return bp; };
+  // ---- Gebäude: echte Grundrisse ----
+  const lmPos = {}; for (const k in LMLL) { const c = CEN[dest.id]; if (!c) continue; const x = (LMLL[k][1] - c[1]) * 111320 * Math.cos(c[0] * Math.PI / 180), z = -(LMLL[k][0] - c[0]) * 110540; if (Math.abs(x) < EXT && Math.abs(z) < EXT) lmPos[k] = [x, z]; }
+  const myLm = dest.landmark && lmPos[dest.landmark];
+  const town = new THREE.Group(); let idx = 0;
+  const roofSnow = M3('osmroofsnow', 0xf0f4fa, { map: MD.photo('snow', 'd', [.3, .3]) }), flatRoof = M3('osmflat', 0x7a7e84, { map: MD.photo('pave', 'd', [.25, .25]) });
+  const roofTile = M3('osmrooft' + C.mode, (C.mode === 'old' || C.mode === 'suburb' || C.mode === 'chalet') ? 0xffffff : 0x9aa0a8, { map: MD.photo((C.mode === 'old' || C.mode === 'suburb') ? 'roofc' : 'roofg', 'd', [.3, .3]), normalMap: MD.photo((C.mode === 'old' || C.mode === 'suburb') ? 'roofc' : 'roofg', 'n', [.3, .3]) });
+  const defLv = { suburb: [2, 4], old: [4, 5], chalet: [3, 3], haussmann: [6, 7], terrace: [3, 4], towers: [8, 30], tokyo: [3, 8] }[C.mode] || [3, 4];
+  for (const [hT, lvT, kind, rs, name, f] of D.b || []) {
+    const pts = []; for (let i = 0; i < f.length - 2; i += 2) pts.push([f[i], f[i + 1]]); if (pts.length < 3) continue;
+    let area = 0; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; area += a[0] * b[1] - b[0] * a[1]; } const ccw = area > 0; area = Math.abs(area / 2); if (area < 8) continue;
+    const bb = obb(pts); if (!bb) continue;
+    if (myLm && Math.hypot(bb.x - myLm[0], bb.z - myLm[1]) < 45) continue; // Platz fürs Wahrzeichen
+    const rnd = k => { const x = Math.sin((idx + 1) * 91.3 + k * 47.7) * 43758.5; return x - Math.floor(x); };
+    const fh = C.mode === 'haussmann' ? 3.2 : C.mode === 'towers' ? 3.4 : 3;
+    let lv = lvT || (kind === 4 ? 1 : kind === 0 ? Math.min(defLv[0], 2) + (rnd(1) < .3 ? 1 : 0) : defLv[0] + Math.floor(rnd(2) * (defLv[1] - defLv[0] + 1)));
+    if (C.mode === 'towers' && !lvT && !hT && area > 400) lv = 8 + Math.floor(rnd(3) * 30);
+    let h = hT || lv * fh + (kind === 4 ? 0 : .5); if (kind === 3 && !hT) h = 16;
+    const pitched = rs === 1 || (rs === 0 && (kind === 0 || kind === 3 || (C.mode !== 'towers' && C.mode !== 'tokyo' && C.mode !== 'haussmann' && area < 450))) && bb.ar < area * 1.35 && bb.W < 26;
+    const wallH = pitched ? Math.max(3, h - Math.min(bb.W * .4, 6)) : h;
+    // Fassade: Wände Kante für Kante (UV in Metern -> Fenster stimmen)
+    const fs = C.mode === 'terrace' || (C.mode === 'towers' && rnd(4) < .5) ? 'brick' : '', win = C.mode === 'haussmann' ? 'tall' : C.mode === 'chalet' ? 'small' : C.mode === 'tokyo' || kind === 2 ? 'modern' : rnd(5) < .3 ? 'arch' : 'sq';
+    const shut = (C.mode === 'old' || C.mode === 'suburb' || C.mode === 'chalet') && kind !== 2 && rnd(6) < .6 ? ['#3a6a4a', '#8a2a2a', '#2a4a7a', '#e8e0d0', '#5a3a24'][Math.floor(rnd(7) * 5)] : null;
+    const fmat = kind === 4 ? M3('osmshed', 0x8a7a6a, { map: MD.photo('woodf', 'd', [.3, .3]) }) : facadeMat(fs, win, shut, idx);
+    const wc = new THREE.Color(kind === 3 ? '#e8e2d4' : C.walls[Math.floor(rnd(8) * C.walls.length)]); { const hsl = {}; wc.getHSL(hsl); wc.setHSL(hsl.h + (rnd(9) - .5) * .05, hsl.s * (.75 + rnd(10) * .5), Math.min(.92, hsl.l * (.9 + rnd(11) * .15))); }
+    const pos = [], uv = [], col = [], tH = fh * 4;
+    let ucc = 0; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; const L = Math.hypot(b[0] - a[0], b[1] - a[1]); let p1 = a, p2 = b; { const dx = b[0] - a[0], dz = b[1] - a[1], mx = (a[0] + b[0]) / 2 - bb.x, mz = (a[1] + b[1]) / 2 - bb.z; if (-dz * mx + dx * mz < 0) { p1 = b; p2 = a; } } const u1 = ucc / 12.8, u2 = (ucc + L) / 12.8; ucc += L;
+      pos.push(p1[0], 0, p1[1], p2[0], 0, p2[1], p2[0], wallH, p2[1], p1[0], 0, p1[1], p2[0], wallH, p2[1], p1[0], wallH, p1[1]); uv.push(u1, 0, u2, 0, u2, wallH / tH, u1, 0, u2, wallH / tH, u1, wallH / tH); for (let k = 0; k < 6; k++) col.push(wc.r, wc.g, wc.b); }
+    const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); wg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); wg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); wg.computeVertexNormals();
+    town.add(new THREE.Mesh(wg, fmat));
+    // Dach
+    if (pitched) { const c = Math.cos(bb.a), s = Math.sin(bb.a), L2 = bb.L / 2 + .4, W2 = bb.W / 2 + .5, rh = h - wallH; const P = (u, v, y) => [bb.x + u * c - v * s, y, bb.z + u * s + v * c];
+      const q = (A, B, Cc, Dd, m) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([...A, ...B, ...Cc, ...A, ...Cc, ...Dd], 3)); const U = Math.hypot(B[0] - A[0], B[2] - A[2]), V = Math.hypot(Dd[0] - A[0], Dd[1] - A[1], Dd[2] - A[2]); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, U / 4, 0, U / 4, V / 4, 0, 0, U / 4, V / 4, 0, V / 4], 2)); g.computeVertexNormals(); town.add(new THREE.Mesh(g, m)); };
+      const rm = snow ? roofSnow : roofTile;
+      q(P(-L2, -W2, wallH), P(L2, -W2, wallH), P(L2, 0, h), P(-L2, 0, h), rm); q(P(L2, W2, wallH), P(-L2, W2, wallH), P(-L2, 0, h), P(L2, 0, h), rm);
+      for (const e of [-1, 1]) { const g = new THREE.BufferGeometry(); const A = P(e * bb.L / 2, -bb.W / 2, wallH), B = P(e * bb.L / 2, bb.W / 2, wallH), T = P(e * bb.L / 2, 0, h); g.setAttribute('position', new THREE.Float32BufferAttribute(e > 0 ? [...A, ...T, ...B] : [...A, ...B, ...T], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, wallH / tH, bb.W / 12.8, wallH / tH, bb.W / 25.6, h / tH], 2)); g.setAttribute('color', new THREE.Float32BufferAttribute([wc.r, wc.g, wc.b, wc.r, wc.g, wc.b, wc.r, wc.g, wc.b], 3)); g.computeVertexNormals(); town.add(new THREE.Mesh(g, fmat)); }
+      if (kind !== 4 && rnd(12) < .7) { const ch = new THREE.Mesh(new THREE.BoxGeometry(.7, rh * .6 + 1.2, .7), M3('chimp', 0xd8d0c4)); const cp = P((rnd(13) - .5) * bb.L * .6, (rnd(14) - .5) * bb.W * .3, h - rh * .25); ch.position.set(cp[0], cp[1], cp[2]); town.add(ch); }
+      if (kind === 3) { const tw = new THREE.Mesh(new THREE.BoxGeometry(5, h * 1.9, 5), fmat); const tp = P(bb.L / 2 - 3, 0, h * .95); tw.position.set(tp[0], tp[1], tp[2]); tw.geometry = tint(tw.geometry, wc); town.add(tw); const sp = new THREE.Mesh(new THREE.ConeGeometry(3.8, 12, 4), roofTile); sp.position.set(tp[0], h * 1.9 + 6, tp[2]); sp.rotation.y = Math.PI / 4 - bb.a; town.add(sp); }
+    } else { const g = polyShapeGeo(f.slice(0, f.length - 2), h); town.add(new THREE.Mesh(g, snow ? roofSnow : flatRoof)); }
+    colliders.push({ x: bb.x, z: bb.z, hw: bb.L / 2, hd: bb.W / 2, ry: -bb.a, top: pitched ? wallH : h, roof: pitched ? { rh: h - wallH, half: bb.W / 2 + .5 } : undefined });
+    // Haustür zur nächsten Strasse hin
+    if (kind !== 4) { const rp = nearRoad(bb.x, bb.z); if (rp) { let best = null; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 2.5) continue; const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, d = Math.hypot(mx - rp[0], mz - rp[1]); if (!best || d < best.d) best = { d, mx, mz, a, b, L }; }
+      if (best) { let nx = best.b[1] - best.a[1], nz = -(best.b[0] - best.a[0]); const nl = Math.hypot(nx, nz); nx /= nl; nz /= nl; if ((bb.x - best.mx) * nx + (bb.z - best.mz) * nz > 0) { nx = -nx; nz = -nz; } const ry = Math.atan2(nx, nz);
+        const shop = (kind === 2 || (C.mode !== 'suburb' && C.mode !== 'chalet' && rnd(15) < .45)) && best.L > 5;
+        const dg = new THREE.Group(); dg.position.set(best.mx + nx * .05, 0, best.mz + nz * .05); dg.rotation.y = ry;
+        if (shop) { const sw = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(best.L * .75, 9), 2.4), SMAT.get('shopwin') || M3('shopwin2', 0x9ac0d8, { emissive: 0xffd08a, emissiveIntensity: .4 })); sw.position.y = 1.5; dg.add(sw); const nm = C.shops[Math.floor(rnd(16) * C.shops.length)]; const t = signTex(nm, '#2a2a34', '#ffe6a0'); const sg = new THREE.Mesh(new THREE.BoxGeometry(Math.min(best.L * .6, 7), .9, .15), sharedMat('sg' + nm, () => new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .9 }))); sg.position.set(0, 3.2, .1); dg.add(sg); }
+        else { const dr = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.3, .2), M3('door' + (idx % 4), [0x4a2e1a, 0x1a3a5a, 0x5a1a1a, 0x1a4a2a][idx % 4])); dr.position.y = 1.15; dg.add(dr); const st = new THREE.Mesh(new THREE.BoxGeometry(1.8, .2, .8), M3('stone', 0xb8b0a4)); st.position.set(0, .1, .45); dg.add(st); if (rnd(17) < .5) { const wr = new THREE.Mesh(new THREE.TorusGeometry(.32, .1, 8, 16), M3('wreath', 0x1e5a2a, { roughness: 1 })); wr.position.set(0, 1.75, .15); dg.add(wr); }
+          if ((kind === 0 || kind === 1) && houses.length < 16 && rnd(18) < .6) houses.push({ pos: new THREE.Vector3(best.mx + nx * 1.4, 0, best.mz + nz * 1.4), ry, name: ['Familie Meier', 'Familie Keller', 'Familie Huber', 'Familie Brunner', 'Familie Frei', 'Familie Gerber', 'Familie Moser', 'Familie Baumann', 'Familie Weber', 'Familie Schmid', 'Familie Steiner', 'Familie Fischer'][houses.length % 12], variant: idx }); }
+        town.add(dg); } } }
+    idx++;
+  }
+  scene.add(mergeStatic(town)); scene.add(mergeStatic(grp));
+  // Strassenmöbel instanziert
+  const lampGeo = mergedGeo([[new THREE.CylinderGeometry(.08, .12, 6, 8), 0, 3, 0], [new THREE.BoxGeometry(.15, .15, 1.6), 0, 6, -.7]]);
+  if (lamps.length) { scene.add(instanced(lampGeo, M3('lampm', 0x2a2e34, { metalness: .6, roughness: .4 }), lamps)); scene.add(instanced(new THREE.BoxGeometry(.5, .2, .9), M3('lamph', 0xfff0c0, { emissive: 0xffd890, emissiveIntensity: 2.4 }), lamps.map(p => [p[0] + Math.sin(p[2] + Math.PI / 2) * 0, p[1], p[2], 5.9]))); lamps.forEach(p => circles.push({ x: p[0], z: p[1], r: .2 })); }
+  if (treeP.length) { scene.add(instanced(mergedGeo([[new THREE.CylinderGeometry(.18, .25, 3, 7), 0, 1.5, 0]]), M3('trunk', 0x4a3424), treeP, true)); scene.add(instanced(snow ? mergedGeo([[new THREE.ConeGeometry(2.2, 6, 9), 0, 5.5, 0]]) : mergedGeo([[new THREE.SphereGeometry(2.4, 10, 8), 0, 5, 0]]), M3('crown' + snow, snow ? 0x2a4a34 : 0x3a6a34), treeP, true)); treeP.forEach(p => circles.push({ x: p[0], z: p[1], r: .4 })); }
+  const carCols = [0xc4161c, 0x2a4a8a, 0xe8e8e8, 0x1a1a1a, 0x4a6a3a, 0x8a8e94, 0xd8a62a, 0x6a2a5a];
+  parked.slice(0, 40).forEach(([x, z, ry], i) => { const c = carGeo(C.taxi && i % 3 === 0 ? 0xf4c20d : carCols[i % 8], C.taxi && i % 3 === 0 ? 'taxi' : null); c.position.set(x, 0, z); c.rotation.y = ry; scene.add(c); colliders.push({ x, z, hw: 1, hd: 2.3, ry: -ry, top: 1.7 }); });
+  // Wahrzeichen am echten Ort
+  if (dest.landmark) { const lm = landmark(dest.landmark); const box = new THREE.Box3().setFromObject(lm), hh = box.max.y - box.min.y; const want = { eiffel: 300, bigben: 96, liberty: 93, grossmuenster: 64, pagoda: 48, matterhorn: 900, station: 14 }[dest.landmark] || 40; const k = want / Math.max(1, hh); lm.scale.setScalar(k); const p = myLm || (dest.landmark === 'matterhorn' ? [300, -1400] : [EXT * .8, -EXT * .8]); lm.position.set(p[0], 0, p[1]); scene.add(lm); const sz = (lm.userData.size || 8) * k; colliders.push({ x: p[0], z: p[1], hw: Math.min(sz, 40), hd: Math.min(sz, 40), ry: 0, top: 999 }); if (lm.userData.anim) anim.push(lm.userData.anim); houses.landmark = new THREE.Vector3(p[0], 0, p[1]); }
+  if (snow) { const sn = makeSnowfall(900); scene.add(sn); anim.push((t, dt) => sn.userData.update(dt, LIFE.focus.x, LIFE.focus.z, t)); }
+  // Landeplatz: Gehweg nahe der Mitte
+  let padP = new THREE.Vector3(0, 0, 0); { let b = 1e9; for (const w of paths.walk) for (const p of w) { const d = p[0] * p[0] + p[1] * p[1]; if (d < b) { b = d; padP.set(p[0], 0, p[1]); } } }
+  const pad = new THREE.Mesh(new THREE.CylinderGeometry(4, 4.2, .25, 32), new THREE.MeshStandardMaterial({ map: MD.T.stone, roughness: .9 })); pad.position.set(padP.x * 6.3, .4, padP.z * 6.3); scene.add(pad);
+  const pring = new THREE.Mesh(new THREE.TorusGeometry(3.7, .08, 8, 48), new THREE.MeshStandardMaterial({ color: 0x9fe6ff, emissive: 0x6fd6ff, emissiveIntensity: 2 })); pring.rotation.x = Math.PI / 2; pring.position.set(padP.x * 6.3, .55, padP.z * 6.3); scene.add(pring);
+  const marks = houses.map(hh => { const m = new THREE.Mesh(new THREE.RingGeometry(1, 1.25, 32), new THREE.MeshBasicMaterial({ color: 0x9fffd8, transparent: true, opacity: .8, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(hh.pos.x * 6.3, .45, hh.pos.z * 6.3); scene.add(m); return m; });
+  anim.push(t => marks.forEach(m => m.material.opacity = .45 + Math.sin(t * 3) * .3));
+  return { scene, colliders, circles, houses, anim, spawn: padP.clone().add(new THREE.Vector3(.6, 0, .6)), pad: padP.clone(), dest, W: 999, D: 999, osm: true, paths, city: { P: 0, ST: 0, N: 0, EXT, C }, keepSmall: [pad, pring, ...marks] };
 }

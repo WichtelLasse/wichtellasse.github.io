@@ -1,11 +1,11 @@
 // Wichtel 3D – Das Leben im Wichteldorf
 import * as THREE from './three.min.js';
-import { makeTextures } from './w3d-tex.js?v=13';
-import * as MD from './w3d-models.js?v=13';
-import * as W from './w3d-world.js?v=13';
-import { Particles, Footprints, candyFly } from './w3d-fx.js?v=13';
-import * as TR from './w3d-travel.js?v=13';
-import * as CH from './w3d-chars.js?v=13';
+import { makeTextures } from './w3d-tex.js?v=14';
+import * as MD from './w3d-models.js?v=14';
+import * as W from './w3d-world.js?v=14';
+import { Particles, Footprints, candyFly } from './w3d-fx.js?v=14';
+import * as TR from './w3d-travel.js?v=14';
+import * as CH from './w3d-chars.js?v=14';
 
 const $ = s => document.querySelector(s);
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -817,6 +817,7 @@ function waitExpress() {
 function updateExpress() { const left = nextExpress() - Date.now(); const ed = expressDest(); $('#extext').textContent = 'Wichtel-Express nach ' + ed.name + ' · Abfahrt in ' + mmss(left); if (left < 900) { $('#expressbar').classList.remove('on'); mobil.remove(player); player.scale.setScalar(1); travelTo(TR.DEST[Math.floor(Date.now() / EXPRESS_MS) % TR.DEST.length], true); } }
 $('#exLeave').onclick = () => { $('#expressbar').classList.remove('on'); mobil.remove(player); player.scale.setScalar(1); village.add(player); P.mode = 'walk'; P.pos.set(W.PAD.x + 3, 0, W.PAD.z + 3); };
 function travelTo(dest, express) {
+  if (dest && dest.style !== 'polar') TR.loadOSM(dest.id);
   fade(() => {
     if (player.parent) player.parent.remove(player);
     FL = FL || TR.buildFlight(); FL.scene.add(player); player.position.set(-.5, .55, 0); player.rotation.set(0, Math.PI / 2, 0); player.scale.setScalar(1.2); FL.mobil.add(player);
@@ -827,7 +828,7 @@ function travelTo(dest, express) {
   });
 }
 function arrive() {
-  const dest = TRV.dest; $('#travelbar').classList.remove('on');
+  const dest = TRV.dest; { const o = dest && TR.OSM[dest.id]; if (o && typeof o.then === 'function') { $('#trtext').textContent = 'Karte wird geladen …'; o.then(() => arrive()); return; } } $('#travelbar').classList.remove('on');
   fade(() => {
     FL.mobil.remove(player); player.scale.setScalar(1); player.rotation.set(0, 0, 0);
     if (!dest) { TOWN = null; village.add(player); P.scene = village; FX.move(village); P.mode = 'walk'; P.pos.set(W.PAD.x + 3, 0, W.PAD.z + 3); mobil.position.set(W.PAD.x, W.H(W.PAD.x, W.PAD.z) + .7, W.PAD.z); $('#quest').style.display = ''; toast('Willkommen zurück im Wichteldorf!'); return; }
@@ -851,6 +852,7 @@ function setupPass(dest) {
   setTimeout(() => toast(`🎫 Wichtel-Pass ${dest.name}: ${ps.g.length}/5 goldene Päckli · ${ps.foto ? '✅' : '⬜'} Foto beim Wahrzeichen · ${ps.streich ? '✅' : '⬜'} Streich im Kinderhaus`, 5500), 5200);
 }
 function updatePass(dt) {
+  { let at = document.getElementById('osmattr'); if (!at) { at = document.createElement('div'); at.id = 'osmattr'; at.textContent = '© OpenStreetMap-Mitwirkende'; at.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(4px + env(safe-area-inset-bottom));font:600 10px system-ui;color:#fff;opacity:.6;z-index:6;pointer-events:none'; document.body.appendChild(at); } at.style.display = TOWN && P.scene === TOWN.scene && TOWN.osm ? 'block' : 'none'; }
   if (!TOWN || P.scene !== TOWN.scene || P.mode !== 'town') return; const dest = TOWN.dest, ps = passOf(dest.id);
   for (const g of TOWN.gifts || []) { if (!g.visible) continue; g.rotation.y += dt; if (Math.abs(P.pos.y - g.position.y) < 3 && Math.hypot(P.pos.x - g.position.x, P.pos.z - g.position.z) < 2.4) { g.visible = false; ps.g.push(g.userData.i); FX.emit(g.position, 40, { speed: 4, life: 1, size: .5, glow: 1, color: 0xffd27a }); sfx('star'); addCandy(10); addXP(10); toast(`🎁 Goldenes Päckli! ${ps.g.length}/5 in ${dest.name}`); passCheck(dest); save(); } }
   const lm = TOWN.houses.landmark; if (lm && !ps.foto) { const lmS = lm.clone().multiplyScalar(6.3); if (Math.hypot(P.pos.x - lmS.x, P.pos.z - lmS.z) < 300) { ps.foto = true; const f = $('#fade'); f.style.transition = 'none'; f.style.background = '#fff'; f.style.opacity = .8; requestAnimationFrame(() => { f.style.transition = 'opacity .6s'; f.style.opacity = 0; setTimeout(() => f.style.background = '', 650); }); sfx('click'); addCandy(15); addXP(20); toast('📸 Wichtel-Selfie beim Wahrzeichen! Stempel erhalten.', 3500); passCheck(dest); save(); } }
@@ -875,7 +877,18 @@ function drawMap() {
   x.save(); x.translate(tx(P.pos.x), tx(P.pos.z)); x.rotate(-player.rotation.y + Math.PI); x.fillStyle = '#ff2a2a'; x.beginPath(); x.moveTo(0, -9); x.lineTo(6, 7); x.lineTo(-6, 7); x.closePath(); x.fill(); x.restore();
 }
 $('#hMap').onclick = toggleMap; $('#map').onclick = toggleMap;
-$('#hTasks').onclick = () => { renderTasks(); $('#taskbox').classList.toggle('on'); };
+$('#hTasks').onclick = () => book();
+function book(tab = 'jetzt') {
+  ensureDay(); const q = qState(), ch = Q[q.ch], step = ch && ch.steps[q.st];
+  const tabs = { jetzt: '⭐ Jetzt', heute: '📅 Heute', welt: '🌍 Welt', ich: '🧝 Ich' };
+  let body = '';
+  if (tab === 'jetzt') body = ch ? `<div class="bk-main"><small>${ch.t}</small><b>${step ? step.txt : 'Kapitel geschafft!'}</b><span>Schritt ${Math.min(q.st + 1, ch.steps.length)} von ${ch.steps.length}</span><i style="display:block;height:6px;border-radius:4px;background:#ffffff22;margin-top:6px"><i style="display:block;height:100%;width:${Math.round(q.st / ch.steps.length * 100)}%;background:#ffd27a;border-radius:4px"></i></i></div><p style="font-size:.78rem;opacity:.75">Folge dem Pfeil oben. Kapitel ${q.ch + 1} von ${Q.length}.</p>` : '<p>🎉 Du hast die ganze Geschichte geschafft! Mach Streiche in der ganzen Welt.</p>';
+  else if (tab === 'heute') body = '<ul class="bk-list">' + S.tasks.map(k => `<li class="${taskDone(k) ? 'ok' : ''}">${taskDone(k) ? '✅' : '⬜'} ${TASKS[k][0]} <b>${Math.min(S.tp[k] || 0, TASKS[k][1])}/${TASKS[k][1]}</b></li>`).join('') + `</ul><p style="font-size:.78rem;opacity:.75">🔥 Serie: ${S.streak} Tage · Neue Aufträge jeden Tag</p>`;
+  else if (tab === 'welt') body = '<ul class="bk-list">' + TR.DEST.filter(d => d.id !== 'nordpol').map(d => { const ps = (S.pass || {})[d.id]; const vis = (S.visited || []).includes(d.id); return `<li>${ps && ps.done ? '🏅' : vis ? '📍' : '❔'} <b>${d.name}</b> <span style="opacity:.8">${ps ? `🎁 ${ps.g.length}/5 · ${ps.foto ? '📸✅' : '📸⬜'} · ${ps.streich ? '😈✅' : '😈⬜'}` : vis ? 'noch nichts' : 'noch nicht besucht'}</span></li>`; }).join('') + '</ul>';
+  else body = `<div class="bk-main"><b>${S.name}</b><span>${RANKS[rank()][1]} · ${S.xp} XP</span></div><ul class="bk-list"><li>🍬 Zuckerstangen: <b>${S.candy}</b></li><li>😈 Streiche geschafft: <b>${S.missions || 0}</b></li><li>✨ Glitzersterne: <b>${(S.stars || []).length}/30</b></li><li>🌍 Orte besucht: <b>${(S.visited || []).length}</b></li><li>🎒 Erfindungen: <b>${Object.keys(S.inv || {}).filter(k => S.inv[k]).length}</b></li><li>🍪 Hunger ${Math.round(S.food)} % · ⚡ Energie ${Math.round(S.energy)} %</li></ul><p style="font-size:.8rem;text-align:left;margin:6px 2px">💛 Freunde im Dorf (jeden Tag grüssen):</p><ul class="bk-list">${NPCS.map(d => `<li>${d.n} <b style="float:right;color:#ffd27a">${'♥'.repeat(Math.ceil(((S.fr || {})[d.n] || 0) / 2))}${'♡'.repeat(5 - Math.ceil(((S.fr || {})[d.n] || 0) / 2))}</b></li>`).join('')}</ul>`;
+  const p = panel(`<h2>📖 Wichtel-Buch</h2><div class="sw">${Object.entries(tabs).map(([k, v]) => `<button class="opt ${k === tab ? 'on' : ''}" data-bt="${k}">${v}</button>`).join('')}</div>${body}<button class="btn ghost" data-close>Schliessen</button>`);
+  p.addEventListener('click', e => { const b = e.target.closest('[data-bt]'); if (b) { sfx('click'); book(b.dataset.bt); } });
+}
 $('#hMenu').onclick = () => {
   const p = panel(`<h2>☰ Pause</h2><div class="sw" id="mGfx">Grafik: ${['auto', 'nice', 'fast'].map(g => `<button class="opt ${S.gfx === g ? 'on' : ''}" data-g="${g}">${{ auto: 'Automatisch', nice: 'Schön', fast: 'Schnell' }[g]}</button>`).join('')}</div><button class="btn ghost" id="mCode">💾 Speichercode (für anderes Gerät)</button><div id="mCodeBox"></div><button class="btn" id="mSound">${S.sound ? '🔊 Ton an' : '🔇 Ton aus'}</button><button class="btn" id="mMusic">${S.music ? '🎵 Musik an' : '🎵 Musik aus'}</button><div class="help"><h3>Steuerung</h3><p><b>Handy:</b> Joystick links = laufen (weit drücken = rennen) · Bildschirm wischen = Kamera · ✋ = Aktion · ⤒ = Springen (2x = Doppelsprung, halten = gleiten) · Schneeball-Knopf = werfen</p><p><b>Computer:</b> WASD/Pfeile = laufen · Shift = rennen/schleichen · Maus ziehen = Kamera · Mausrad = Zoom · E = Aktion · Leertaste = Springen (2x = Doppelsprung, gedrückt halten = mit der Mütze gleiten) · F = Schneeball · B = Bauen · M = Karte</p><p><b>Tipp:</b> Über Kisten kommst du auf die Dächer!</p><p><b>Wichtelmobil:</b> lenken & steigen mit Joystick/WASD · ⬇ = sinken · 🚀/Leertaste = Turbo</p></div><a class="btn ghost" href="index.html">Zurück zur Website</a><button class="btn ghost" id="mReset">Spielstand löschen</button><button class="btn" data-close>Weiterspielen</button>`, 'wide');
   $('#mGfx').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; S.gfx = b.dataset.g; save(); toast('Grafik wird neu geladen …'); setTimeout(() => location.reload(), 600); };
@@ -1137,7 +1150,7 @@ function frame(now) {
     if (d > 70) { m.visible = false; continue; } m.visible = true;
     // Wichtel grüssen, schauen dich an und reagieren
     n.greetT = (n.greetT || 0) - dt; if (n.bub) { n.bubT -= dt; if (n.bubT <= 0) { m.remove(n.bub); n.bub = null; } }
-    if (d < 3.6 && n.greetT <= 0 && P.mode === 'walk' && !n.asleep) { n.greetT = 25 + Math.random() * 20; const g = PHASE === 'nacht' ? ['Gähn … noch wach?', 'Pssst, alle schlafen!'] : PHASE === 'tag' ? ['Hoi ' + S.name + '!', 'Viel Arbeit heute!', 'Grüezi!', 'Schön dich zu sehen!'] : ['Schöner Abend, oder?', 'Hoi ' + S.name + '!', 'Gehst du auch zum Markt?']; say(n, g[Math.floor(Math.random() * g.length)]); }
+    if (d < 3.6 && n.greetT <= 0 && P.mode === 'walk' && !n.asleep) { n.greetT = 25 + Math.random() * 20; const g = PHASE === 'nacht' ? ['Gähn … noch wach?', 'Pssst, alle schlafen!'] : PHASE === 'tag' ? ['Hoi ' + S.name + '!', 'Viel Arbeit heute!', 'Grüezi!', 'Schön dich zu sehen!'] : ['Schöner Abend, oder?', 'Hoi ' + S.name + '!', 'Gehst du auch zum Markt?']; say(n, g[Math.floor(Math.random() * g.length)]); S.fr = S.fr || {}; const fk = n.d.n, td = today(); if (!S.frd) S.frd = {}; if (S.frd[fk] !== td) { S.frd[fk] = td; S.fr[fk] = Math.min(10, (S.fr[fk] || 0) + 1); if (S.fr[fk] % 3 === 0) toast('💛 Du und ' + fk + ' werdet bessere Freunde! (' + S.fr[fk] + '/10)', 2500); save(); } }
     if (d < 3.2 && !n.target && !n.working) { const a = Math.atan2(P.pos.x - m.position.x, P.pos.z - m.position.z); m.rotation.y += Math.atan2(Math.sin(a - m.rotation.y), Math.cos(a - m.rotation.y)) * Math.min(1, dt * 4); }
     if (n.hitT > 0) { n.hitT -= dt; MD.animateWichtel(m, dt, 0, { work: 'Hit_Chest' }); continue; }
     if (n.hitT > 0) { n.hitT -= dt; m.rotation.y += dt * 10; MD.animateWichtel(m, dt, 0, { cheer: n.hitT }); continue; }

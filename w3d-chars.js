@@ -2,7 +2,7 @@
 import * as THREE from './three.min.js';
 import { GLTFLoader } from './pp-GLTFLoader.js';
 import * as SU from './pp-SkeletonUtils.js';
-import * as MD from './w3d-models.js?v=13';
+import * as MD from './w3d-models.js?v=14';
 
 const A = { man: null, woman: null, anims: null, fox: null };
 export let ready = false;
@@ -11,7 +11,7 @@ const RIGS = new Set();
 export async function load(base = '', onProg) {
   const L = new GLTFLoader(); let n = 0;
   const get = (f) => L.loadAsync(base + f).then(g => { n++; onProg && onProg(n / 4); return g; });
-  const [man, woman, anims, fox] = await Promise.all([get('wm-man.glb?v=13'), get('wm-woman.glb?v=13'), get('wm-anims.glb?v=13'), get('wm-fox.glb?v=13')]);
+  const [man, woman, anims, fox] = await Promise.all([get('wm-man.glb?v=14'), get('wm-woman.glb?v=14'), get('wm-anims.glb?v=14'), get('wm-fox.glb?v=14')]);
   A.man = man; A.woman = woman; A.fox = fox;
   A.clips = {}; anims.animations.forEach(c => A.clips[c.name] = c);
   A.foxClips = {}; fox.animations.forEach(c => A.foxClips[c.name] = c);
@@ -25,12 +25,12 @@ function outfitMaterial(src, o, H, X) {
   const u = {
     uTop: { value: new THREE.Color(o.top) }, uPants: { value: new THREE.Color(o.pants) }, uBoot: { value: new THREE.Color(o.boot) },
     uTrim: { value: new THREE.Color(o.trim ?? o.top) }, uBelt: { value: new THREE.Color(o.belt ?? o.top) }, uMit: { value: new THREE.Color(o.mit ?? 0) },
-    uOpt: { value: new THREE.Vector4(o.elf ? 1 : 0, o.mit != null ? 1 : 0, o.stripes ? 1 : 0, 0) }, uH: { value: H }, uX: { value: X }
+    uOpt: { value: new THREE.Vector4(o.elf ? 1 : 0, o.mit != null ? 1 : 0, o.stripes ? 1 : 0, 0) }, uH: { value: H }, uX: { value: X }, uSkin: { value: new THREE.Color(o.skin ?? 0xffffff).multiply(new THREE.Color(1.3, 1.18, 1.1)) }
   };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = 'varying vec3 vBind;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvBind = position;');
-    s.fragmentShader = 'varying vec3 vBind; uniform vec3 uTop,uPants,uBoot,uTrim,uBelt,uMit; uniform vec4 uOpt; uniform float uH,uX;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    s.fragmentShader = 'varying vec3 vBind; uniform vec3 uTop,uPants,uBoot,uTrim,uBelt,uMit; uniform vec4 uOpt; uniform float uH,uX; uniform vec3 uSkin;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
     {
       vec3 p = vBind; float y = p.y / uH; float ax = abs(p.x) / uX;
       bool head = y > (uOpt.x > .5 ? .835 : .84);
@@ -50,10 +50,10 @@ function outfitMaterial(src, o, H, X) {
         if (uOpt.z > .5 && c != uBoot && !hand) c *= .82 + .18 * step(.5, fract(p.y * 18.));  // Pyjama-Streifen
         float knit = .9 + .1 * abs(sin(p.x * 700.) * sin(p.y * 700. + p.z * 300.));
         diffuseColor.rgb = c * knit;
-      } else diffuseColor.rgb *= vec3(1.3, 1.18, 1.1);
+      } else diffuseColor.rgb *= uSkin;
     }`);
   };
-  m.customProgramCacheKey = () => 'outfit';
+  m.customProgramCacheKey = () => 'outfit2';
   return m;
 }
 
@@ -172,17 +172,54 @@ export function animateWichtel(w, dt, speed, st = {}) {
 }
 
 // ---------- Menschen (Eltern im Pyjama) ----------
+// Zufällige, unterschiedliche Menschen (Alter, Grösse, Haut, Haare, Kleider, Zubehör)
+export function randomPerson(seed) {
+  const R = k => { const x = Math.sin((seed + 1) * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); }, pick = (a, k) => a[Math.floor(R(k) * a.length)];
+  const age = R(1) < .18 ? 'kind' : R(2) < .2 ? 'alt' : 'erw', fem = R(3) < .5;
+  const skin = pick([0xffe0cc, 0xf2c8a8, 0xe0b090, 0xc08a64, 0x9a6a48, 0x6a4430, 0xf8d8c0], 4);
+  const hairC = age === 'alt' ? pick([0xd8d8d8, 0xb8b8b8, 0xf0f0f0], 5) : pick([0x2a1a10, 0x4a2e1a, 0x8a5a2a, 0xd8b070, 0x1a1a1a, 0xa83a1a, 0x6a4a3a], 5);
+  const coat = pick([0x1e2a44, 0x7a1e22, 0x2e4a2e, 0x4a3a2a, 0x2a2a2e, 0xc8a050, 0x8a8e94, 0x5a2a5a, 0xd86a2a, 0x2a6aa8, 0xe8e0d0], 6);
+  const pants = pick([0x26344e, 0x2e2e32, 0x4a3e30, 0x3a4a5a, 0x1a1a1a, 0x6a5a48], 7);
+  return { fem, hair: fem ? 1 : 0, age, skin, hairC, hairStyle: fem ? pick(['long', 'bun', 'bob', 'pony'], 8) : pick(['short', 'short', 'bald', 'curly', 'cap'], 8), pj: coat, pants, beanie: R(9) < .35, scarf: R(10) < .45, scarfC: pick([0xc4161c, 0xe8e0d0, 0x2a6a3a, 0xd8a62a, 0x2a4a8a], 11), glasses: R(12) < .25, bag: R(13) < .3, beard: !fem && age !== 'kind' && R(14) < .3, h: age === 'kind' ? .55 + R(15) * .15 : age === 'alt' ? .9 + R(15) * .08 : .92 + R(15) * .16, wide: .9 + R(16) * .25, gait: age === 'alt' ? 'Walk_Formal_Loop' : 'Walk_Loop', street: true };
+}
+function decorate(r, g, head, o, H, S) {
+  const hm = new THREE.MeshStandardMaterial({ color: o.hairC ?? 0x3a2414, roughness: .85 });
+  // Frisur
+  const st = o.hairStyle || 'short';
+  if (st === 'long' || st === 'pony' || st === 'bob') { const back = new THREE.Mesh(new THREE.CapsuleGeometry(.085, st === 'long' ? .22 : st === 'bob' ? .08 : .14, 6, 12), hm); attach(r.model, head, back, new THREE.Vector3(0, (H - (st === 'long' ? .24 : .17)) * S, -.06 * S)); back.scale.multiplyScalar(S); back.scale.z *= .55; }
+  if (st === 'bun') { const b = new THREE.Mesh(new THREE.SphereGeometry(.05, 12, 10), hm); attach(r.model, head, b, new THREE.Vector3(0, (H - .01) * S, -.07 * S)); b.scale.multiplyScalar(S); }
+  if (st === 'curly') { for (let i = 0; i < 7; i++) { const c = new THREE.Mesh(new THREE.SphereGeometry(.04, 8, 6), hm); const a = i / 7 * Math.PI * 2; attach(r.model, head, c, new THREE.Vector3(Math.cos(a) * .07 * S, (H - .05) * S, (Math.sin(a) * .06 - .01) * S)); c.scale.multiplyScalar(S); } }
+  // Mütze oder Kappe
+  if (o.beanie || st === 'cap') { const bm = new THREE.MeshStandardMaterial({ color: o.scarfC ?? 0xc4161c, roughness: 1 }); const be = new THREE.Mesh(new THREE.SphereGeometry(.118, 16, 10, 0, Math.PI * 2, 0, Math.PI * .5), bm); attach(r.model, head, be, new THREE.Vector3(0, (H - .085) * S, -.01 * S)); be.scale.multiplyScalar(S); if (st !== 'cap') { const pp = new THREE.Mesh(new THREE.SphereGeometry(.035, 8, 6), bm); attach(r.model, head, pp, new THREE.Vector3(0, (H + .03) * S, -.01 * S)); pp.scale.multiplyScalar(S); } else { const vz = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, .01, 16, 1, false, -Math.PI / 2, Math.PI), bm); attach(r.model, head, vz, new THREE.Vector3(0, (H - .085) * S, .06 * S)); vz.scale.multiplyScalar(S); } }
+  else if (st !== 'bald') { const cap = new THREE.Mesh(new THREE.SphereGeometry(.112, 18, 12, 0, Math.PI * 2, 0, Math.PI * .55), hm); attach(r.model, head, cap, new THREE.Vector3(0, (H - .1) * S, -.012 * S)); cap.scale.multiplyScalar(S); }
+  // Schal
+  if (o.scarf) { const nb = bone(r.model, 'neck_01') || head; const sc = new THREE.Mesh(new THREE.TorusGeometry(.07, .03, 8, 16), new THREE.MeshStandardMaterial({ color: o.scarfC, roughness: 1 })); attach(r.model, nb, sc, new THREE.Vector3(0, (H * .835) * S, .005 * S)); sc.scale.multiplyScalar(S); sc.rotation.x = Math.PI / 2; }
+  // Brille
+  if (o.glasses) { const gm = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, metalness: .5 }); for (const sx of [-1, 1]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(.022, .005, 6, 14), gm); attach(r.model, head, ring, new THREE.Vector3(sx * .034 * S, (H - .105) * S, .1 * S)); ring.scale.multiplyScalar(S); } }
+  // Bart
+  if (o.beard) { const bd = new THREE.Mesh(new THREE.SphereGeometry(.06, 12, 8), hm); bd.scale.set(1, 1.2, .55); attach(r.model, head, bd, new THREE.Vector3(0, (H - .225) * S, .055 * S)); bd.scale.multiplyScalar(S); }
+  // Winterjacke: echtes Volumen über dem Oberkörper
+  { const sp = bone(r.model, 'spine_02'), jm = new THREE.MeshStandardMaterial({ color: o.pj ?? 0x2a3a5a, roughness: .85 });
+    if (sp) { const j = new THREE.Mesh(new THREE.CapsuleGeometry(.19, .28, 6, 14), jm); attach(r.model, sp, j, new THREE.Vector3(0, H * .66 * S, -.005 * S)); j.scale.multiplyScalar(S); j.scale.x *= o.fem ? 1.0 : 1.15; j.scale.z *= .82;
+      const hem = new THREE.Mesh(new THREE.CylinderGeometry(.19, .2, .16, 16, 1, true), jm); hem.material.side = THREE.DoubleSide; const pv = bone(r.model, 'pelvis'); if (pv) { attach(r.model, pv, hem, new THREE.Vector3(0, H * .52 * S, 0)); hem.scale.multiplyScalar(S); hem.scale.x *= o.fem ? 1 : 1.1; hem.scale.z *= .82; }
+      const col = new THREE.Mesh(new THREE.TorusGeometry(.075, .028, 8, 16), jm); const nb = bone(r.model, 'neck_01'); if (nb) { attach(r.model, nb, col, new THREE.Vector3(0, H * .82 * S, 0)); col.scale.multiplyScalar(S); col.rotation.x = Math.PI / 2; } } }
+  // Rucksack / Tasche
+  if (o.bag) { const sp = bone(r.model, 'spine_03') || bone(r.model, 'spine_02'); if (sp) { const bg = new THREE.Mesh(new THREE.BoxGeometry(.28, .36, .14), new THREE.MeshStandardMaterial({ color: o.scarfC ?? 0x2a4a8a, roughness: .8 })); attach(r.model, sp, bg, new THREE.Vector3(0, (H * .7) * S, -.2 * S)); bg.scale.multiplyScalar(S); } }
+  // erst jetzt Grösse/Statur anpassen (Zubehör wächst mit)
+  r.model.scale.set(S * (o.wide || 1) * (o.h || 1), S * (o.h || 1), S * (o.h || 1) * ((o.wide || 1) * .5 + .5));
+  if (o.age === 'kind') head.scale.setScalar(1.18);
+}
 export function makeHuman(o = {}) {
   const fem = o.hair === 1;
   const src = fem ? A.woman : A.man, S = 6.3, H = fem ? 1.767 : 1.81, X = fem ? .834 : .929;
   const r = rig(src, A.clips, S);
-  r.model.traverse(m => { if (m.isMesh && /Superhero/i.test(m.material.name)) m.material = outfitMaterial(m.material, o.street ? { top: o.pj, pants: [0x2a3a5a, 0x3a3a3a, 0x5a4a3a][(o.hair || 0) % 3], boot: 0x1a1a1a } : { top: o.pj || 0x5a7ab8, pants: o.pj || 0x5a7ab8, boot: 0x8a2a2a, stripes: 1 }, H, X); });
+  r.model.traverse(m => { if (m.isMesh && /Superhero/i.test(m.material.name)) m.material = outfitMaterial(m.material, o.street ? { top: o.pj, pants: o.pants ?? [0x2a3a5a, 0x3a3a3a, 0x5a4a3a][(o.hair || 0) % 3], boot: 0x1a1a1a, skin: o.skin } : { top: o.pj || 0x5a7ab8, pants: o.pj || 0x5a7ab8, boot: 0x8a2a2a, stripes: 1 }, H, X); });
   const g = new THREE.Group(); g.add(r.model);
   // Haare
   const head = bone(r.model, 'Head');
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(.112, 20, 14, 0, Math.PI * 2, 0, Math.PI * .55), new THREE.MeshStandardMaterial({ color: [0x3a2414, 0xc89a5a, 0x1a1a1a][o.hair || 0], roughness: .9 }));
-  attach(r.model, head, hair, new THREE.Vector3(0, (H - .1) * S, -.01 * S)); hair.scale.multiplyScalar(S); hair.rotateX(-.25);
-  if (o.street) { play(r, 'Walk_Loop', 0); g.userData = { rig: r, legs: [], arms: [new THREE.Object3D(), new THREE.Object3D()], t: 0 }; r.root = g; RIGS.add(r); return g; }
+  if (!o.street) { const hair = new THREE.Mesh(new THREE.SphereGeometry(.112, 20, 14, 0, Math.PI * 2, 0, Math.PI * .55), new THREE.MeshStandardMaterial({ color: [0x3a2414, 0xc89a5a, 0xc8c8c8][o.hair || 0], roughness: .9 }));
+  attach(r.model, head, hair, new THREE.Vector3(0, (H - .1) * S, -.01 * S)); hair.scale.multiplyScalar(S); hair.rotateX(-.25); }
+  if (o.street) { decorate(r, g, head, o, H, S); play(r, o.gait || 'Walk_Loop', 0); g.userData = { rig: r, legs: [], arms: [new THREE.Object3D(), new THREE.Object3D()], t: 0, gait: o.gait }; r.root = g; RIGS.add(r); return g; }
   // Taschenlampe mit Lichtkegel (am Körper, nicht an der Hand -> ruhiger)
   const lamp = new THREE.Mesh(new THREE.CylinderGeometry(.25, .3, 1, 10), new THREE.MeshStandardMaterial({ color: 0x2a2a2a, metalness: .6, roughness: .4 }));
   lamp.position.set(2.1, 6, 1.2); lamp.rotation.x = Math.PI / 2; g.add(lamp);
@@ -198,7 +235,7 @@ export function makeHuman(o = {}) {
 export function animateHuman(h, dt, speed) {
   const r = h.userData.rig;
   if (speed > 5.5) play(r, 'Jog_Fwd_Loop', .3, Math.max(.5, speed / 16));
-  else if (speed > .3) play(r, 'Walk_Loop', .3, Math.max(.45, speed / 7.5));
+  else if (speed > .3) play(r, h.userData.gait || 'Walk_Loop', .3, Math.max(.45, speed / 7.5));
   else play(r, 'Idle_Torch_Loop', .4);
   r.ticked = true;
 }
