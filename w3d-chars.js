@@ -2,7 +2,7 @@
 import * as THREE from './three.min.js';
 import { GLTFLoader } from './pp-GLTFLoader.js';
 import * as SU from './pp-SkeletonUtils.js';
-import * as MD from './w3d-models.js?v=10';
+import * as MD from './w3d-models.js?v=11';
 
 const A = { man: null, woman: null, anims: null, fox: null };
 export let ready = false;
@@ -11,7 +11,7 @@ const RIGS = new Set();
 export async function load(base = '', onProg) {
   const L = new GLTFLoader(); let n = 0;
   const get = (f) => L.loadAsync(base + f).then(g => { n++; onProg && onProg(n / 4); return g; });
-  const [man, woman, anims, fox] = await Promise.all([get('wm-man.glb?v=10'), get('wm-woman.glb?v=10'), get('wm-anims.glb?v=10'), get('wm-fox.glb?v=10')]);
+  const [man, woman, anims, fox] = await Promise.all([get('wm-man.glb?v=11'), get('wm-woman.glb?v=11'), get('wm-anims.glb?v=11'), get('wm-fox.glb?v=11')]);
   A.man = man; A.woman = woman; A.fox = fox;
   A.clips = {}; anims.animations.forEach(c => A.clips[c.name] = c);
   A.foxClips = {}; fox.animations.forEach(c => A.foxClips[c.name] = c);

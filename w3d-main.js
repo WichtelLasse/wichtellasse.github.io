@@ -1,11 +1,11 @@
 // Wichtel 3D – Das Leben im Wichteldorf
 import * as THREE from './three.min.js';
-import { makeTextures } from './w3d-tex.js?v=10';
-import * as MD from './w3d-models.js?v=10';
-import * as W from './w3d-world.js?v=10';
-import { Particles, Footprints, candyFly } from './w3d-fx.js?v=10';
-import * as TR from './w3d-travel.js?v=10';
-import * as CH from './w3d-chars.js?v=10';
+import { makeTextures } from './w3d-tex.js?v=11';
+import * as MD from './w3d-models.js?v=11';
+import * as W from './w3d-world.js?v=11';
+import { Particles, Footprints, candyFly } from './w3d-fx.js?v=11';
+import * as TR from './w3d-travel.js?v=11';
+import * as CH from './w3d-chars.js?v=11';
 
 const $ = s => document.querySelector(s);
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -73,6 +73,8 @@ const renderer = new THREE.WebGLRenderer({ antialias: !LOW, powerPreference: 'hi
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, LOW ? 1.25 : 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = !QP.has('ns') && GFX !== 'fast'; renderer.shadowMap.type = LOW ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+// Umgebungslicht für echte Spiegelungen (Autos, Fenster, Eis)
+const ENV = (() => { const es = new THREE.Scene(); const sg = new THREE.SphereGeometry(10, 32, 16); const c = new Float32Array(sg.attributes.position.count * 3); for (let i = 0; i < sg.attributes.position.count; i++) { const y = sg.attributes.position.getY(i) / 10; const top = [.16, .24, .42], hor = [.55, .5, .55], gnd = [.12, .13, .16]; const k = y > 0 ? y : -y, a = y > 0 ? top : gnd; for (let j = 0; j < 3; j++) c[i * 3 + j] = hor[j] + (a[j] - hor[j]) * Math.pow(k, .6); } sg.setAttribute('color', new THREE.BufferAttribute(c, 3)); es.add(new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide }))); const pm = new THREE.PMREMGenerator(renderer); const rt = pm.fromScene(es, .04); pm.dispose(); return rt.texture; })();
 const PRMAX = renderer.getPixelRatio(); let PR = PRMAX, fpsAcc = 0, fpsN = 0, PREVF = 0;
 if (QP.has('ns')) renderer.setPixelRatio(.5);
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1; renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -89,7 +91,7 @@ if (!QP.has('proc')) {
   try { await CH.load('', f => { const b = document.getElementById('ldbar'); if (b) b.style.width = (5 + f * 95) + '%'; }); } catch (e) { console.warn('Figuren konnten nicht geladen werden', e); }
   ld.remove();
 }
-const village = new THREE.Scene();
+const village = new THREE.Scene(); village.environment = ENV;
 village.fog = new THREE.FogExp2(0x0d1a36, .0075);
 const sky = W.makeSky(); village.add(sky);
 const hemi = new THREE.HemisphereLight(0xa8c4f0, 0x2a3550, 1.1); village.add(hemi);
@@ -152,6 +154,11 @@ const NPCS = [
 ];
 const npcs = NPCS.map((d, i) => { const m = MD.makeWichtel({ coat: d.coat, hat: d.hat, beard: d.beard, female: d.female }); const door = V.doors.find(x => x.id === d.home) || V.doors[0]; m.position.set(door.pos.x, 0, door.pos.z); if (d.stay) m.position.set(d.stay[0], W.H(d.stay[0], d.stay[1]), d.stay[1]); village.add(m); return { d, m, target: null, wait: Math.random() * 3, talkedToday: false }; });
 let PHASE = 'abend';
+function say(n, txt) {
+  if (n.bub) n.m.remove(n.bub);
+  const c = document.createElement('canvas'); c.width = 320; c.height = 96; const g = c.getContext('2d'); g.font = '700 30px system-ui'; const w = Math.min(310, g.measureText(txt).width + 40); g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.roundRect((320 - w) / 2, 4, w, 66, 22); g.fill(); g.beginPath(); g.moveTo(150, 68); g.lineTo(160, 92); g.lineTo(172, 68); g.fill(); g.fillStyle = '#1a1a24'; g.textAlign = 'center'; g.fillText(txt, 160, 47);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false })); sp.scale.set(2.4, .72, 1); sp.position.y = 2.35; sp.renderOrder = 10; n.m.add(sp); n.bub = sp; n.bubT = 2.8;
+}
 function npcHome(n) { return (V.doors.find(x => x.id === n.d.home) || V.doors[0]).pos.clone(); }
 function npcTarget(n) {
   const sleeper = npcs.indexOf(n) % 3 !== 0;
@@ -323,8 +330,9 @@ function updateBalls(dt) {
     const b = balls[i], v = b.userData.v; v.y -= 14 * dt; b.position.addScaledVector(v, dt); b.userData.t -= dt;
     let hit = false; const gy = P.scene === village ? W.H(b.position.x, b.position.z) : 0;
     if (b.position.y < gy + .1) hit = true;
-    if (P.scene === village) {
-      for (const n of npcs) if (n.m.visible && n.m.position.distanceTo(b.position.clone().setY(b.position.y - .8)) < .7) { hit = true; n.hitT = 1.2; n.wait = 1.5; toast('❄️ ' + n.d.n + ': «' + ['Hey! Na warte!', 'Hihi, getroffen!', 'Das gibt Revanche!', 'Brrr, kalt!'][Math.floor(Math.random() * 4)] + '»'); addXP(1); QUEST && QUEST.ev('hitnpc', n.d.n); }
+    if (b.userData.fromNpc) { if (b.position.distanceTo(P.pos.clone().setY(P.pos.y + .7)) < .8) { hit = true; P.cheer = 0; P.vy = 3; sfx('fail'); toast('❄️ Erwischt! Schneeballschlacht!', 1500); } }
+    else if (P.scene === village) {
+      for (const n of npcs) if (n.m.visible && n.m.position.distanceTo(b.position.clone().setY(b.position.y - .8)) < .7) { hit = true; n.hitT = 1.2; n.wait = 1.5; { const tx = ['Hey! Na warte!', 'Hihi, getroffen!', 'Das gibt Revanche!', 'Brrr, kalt!'][Math.floor(Math.random() * 4)]; say(n, tx); n.greetT = 8; if (Math.random() < .5) setTimeout(() => { if (P.mode === 'walk' && n.m.visible) { const b = new THREE.Mesh(ballGeo, ballMat); b.position.copy(n.m.position).setY(n.m.position.y + 1.4); const v = P.pos.clone().sub(b.position); v.y += 3; b.userData.v = v.normalize().multiplyScalar(13); b.userData.v.y += 2.5; b.userData.t = 2.2; b.userData.fromNpc = true; P.scene.add(b); balls.push(b); } }, 900); } addXP(1); QUEST && QUEST.ev('hitnpc', n.d.n); }
       for (const t of [...targets]) { const rp = t.userData.root.position; if (t.userData.root.visible && Math.hypot(rp.x - b.position.x, rp.z - b.position.z) < 1.1 && Math.abs(rp.y + 1.6 - b.position.y) < 1.1) { hit = true; QUEST && QUEST.ev('target', t); } }
       for (const c of colliders) { const dx = b.position.x - c.x, dz = b.position.z - c.z, cs = Math.cos(c.ry), sn = Math.sin(c.ry), lx = dx * cs - dz * sn, lz = dx * sn + dz * cs; if (Math.abs(lx) < c.hw && Math.abs(lz) < c.hd && b.position.y < (c.top > 500 ? 30 : topAt(c, dx, dz))) { hit = true; break; } }
     }
@@ -381,7 +389,7 @@ const INSIDE_JOB = { baeckerei: 'bake', werkstatt: 'toy', schule: 'school', post
 const ROOMS = {}; let IN = null;
 function enterBuilding(d) {
   fade(() => {
-    IN = ROOMS[d.id] || (ROOMS[d.id] = W.buildInterior(d.id, d.name)); IN.door = d;
+    IN = ROOMS[d.id] || (ROOMS[d.id] = W.buildInterior(d.id, d.name)); IN.door = d; IN.scene.environment = ENV;
     village.remove(player); IN.scene.add(player); P.scene = IN.scene; P.mode = 'inside'; P.pos.copy(IN.spawn); P.vel.set(0, 0, 0); P.vy = 0; player.rotation.y = Math.PI; CAM.yaw = 0; CAM.pitch = .55; CAM.dist = 4.2; FX.move(IN.scene);
     $('#quest').style.display = 'none'; sfx('bell');
     if (d.id === 'home' && S.energy < 90) { S.energy = 100; setTimeout(() => toast('😴 Du hast dich in dein Wichtelbett gekuschelt. Energie voll!', 3500), 400); needs(); }
@@ -525,7 +533,7 @@ const MS = { kh: null, todo: [], done: [], noise: 0, t: 0, hold: 0, cat: null, o
 function startMission(opt = {}) {
   if (P.mode === 'mission') return;
   fade(() => {
-    MS.kh = W.buildKidHouse(opt.variant !== undefined ? opt.variant : Math.floor(Math.random() * 5));
+    MS.kh = W.buildKidHouse(opt.variant !== undefined ? opt.variant : Math.floor(Math.random() * 5)); MS.kh.scene.environment = ENV;
     const keys = Object.keys(MS.kh.spots).sort(() => Math.random() - .5); MS.todo = keys.slice(0, Math.min(5, 3 + Math.floor(S.missions / 3))); MS.done = []; MS.noise = 0; MS.t = 240; MS.over = false; MS.hearts = 3; MS.parState = 'sleep'; MS.catState = 'sleep'; MS.seenT = 0;
     MS.origin = opt.town ? { town: opt.town, pos: opt.pos.clone() } : null;
     if (player.parent) player.parent.remove(player); player.scale.setScalar(1); MS.kh.scene.add(player); FX.move(MS.kh.scene); P.scene = MS.kh.scene; P.mode = 'mission'; P.pos.copy(MS.kh.start); P.vy = 0; player.rotation.y = 0; CAM.yaw = Math.PI; CAM.pitch = .6; CAM.dist = 7;
@@ -543,6 +551,7 @@ function renderMission() { $('#mlist').innerHTML = MS.todo.map(k => `<li class="
 function endMission(win, why) {
   if (MS.over) return; MS.over = true;
   const back = MS.origin ? 'Zurück nach ' + MS.origin.town.dest.name : 'Zurück ins Wichteldorf';
+  if (win && MS.origin && MS.origin.town && MS.origin.town.dest) { const ps = passOf(MS.origin.town.dest.id); if (!ps.streich) { ps.streich = true; setTimeout(() => { toast('🎫 Stempel «Streich» im Wichtel-Pass ' + MS.origin.town.dest.name + '!'); }, 3000); } passCheck(MS.origin.town.dest); }
   if (win) { const st = MS.todo.reduce((a, k) => a + (MS.kh.spots[k].stars || 1), 0); const rew = (Math.min(90, 35 + S.missions * 3) + MS.hearts * 5 + st * 6) * (FEST.list.includes('heilig') ? 2 : 1); const photo = morningPhoto(); S.missions++; addCandy(rew); addXP(70 + MS.todo.length * 8); progress('mission'); sfx('rank'); panel(`<h2>🌟 Streich gelungen!</h2>${photo ? `<img src="${photo}" alt="Am Morgen" style="width:100%;border-radius:12px;margin:6px 0"><p style="font-size:.8rem;opacity:.7">📸 Am Morgen: So findet das Kind die Wohnung vor.</p>` : ''}<p class="say">${MS.hearts === 3 ? 'Niemand hat dich bemerkt!' : 'Knapp, aber geschafft!'} ${'★'.repeat(st)}</p><p class="big">+${rew} 🍬</p><button class="btn" data-close>${back}</button>`); }
   else { sfx('fail'); addCandy(3); panel(`<h2>😱 Erwischt!</h2><p class="say">${why}</p><p>Zum Glück bist du gerade noch durch die Wichteltür entkommen. Versuch es nochmal!</p><button class="btn" data-close>${back}</button>`); }
   P.prev = 'walk';
@@ -705,6 +714,7 @@ function updateTraps(dt) {
   if (MS.lure && MS.cat && MS.catState === 'hunt') { const to = MS.lure.pos.clone().sub(MS.cat.position).setY(0); if (to.length() > 1) { MS.cat.position.addScaledVector(to.normalize(), dt * 6); MS.cat.rotation.y = Math.atan2(-to.z, to.x); } }
 }
 function updateGear(dt) {
+  if (!(TOWN && P.scene === TOWN.scene)) { const sb = document.getElementById('seenbar'); if (sb) sb.style.display = 'none'; }
   GEAR.invisCd = Math.max(0, GEAR.invisCd - dt); GEAR.boostCd = Math.max(0, GEAR.boostCd - dt); GEAR.sleepCd = Math.max(0, (GEAR.sleepCd || 0) - dt);
   if (GEAR.invisT > 0) { GEAR.invisT -= dt; player.traverse(o => { if (o.material && !o.userData.keepOp) { o.material.transparent = true; o.material.opacity = GEAR.invisT > 0 ? .22 : 1; } }); }
   if (GEAR.boostT > 0) { GEAR.boostT -= dt; FX.emit(P.pos.clone().setY(P.pos.y + .4).addScaledVector(new THREE.Vector3(Math.sin(player.rotation.y), 0, Math.cos(player.rotation.y)), -.6), 3, { speed: 1, life: .4, size: .3, grav: -1, glow: true, color: 0xff8a2a }); }
@@ -786,12 +796,31 @@ function arrive() {
   fade(() => {
     FL.mobil.remove(player); player.scale.setScalar(1); player.rotation.set(0, 0, 0);
     if (!dest) { TOWN = null; village.add(player); P.scene = village; FX.move(village); P.mode = 'walk'; P.pos.set(W.PAD.x + 3, 0, W.PAD.z + 3); mobil.position.set(W.PAD.x, W.H(W.PAD.x, W.PAD.z) + .7, W.PAD.z); $('#quest').style.display = ''; toast('Willkommen zurück im Wichteldorf!'); return; }
-    TOWN = TOWNS[dest.id] || (TOWNS[dest.id] = TR.buildTown(dest));
+    TOWN = TOWNS[dest.id] || (TOWNS[dest.id] = TR.buildTown(dest)); TOWN.scene.environment = ENV;
     TOWN.scene.add(player); P.scene = TOWN.scene; FX.move(TOWN.scene); P.mode = 'town'; P.pos.copy(TOWN.spawn); P.vel.set(0, 0, 0); CAM.yaw = 0; CAM.dist = 8; CAM.pitch = .35;
+    setupPass(dest);
     if (!S.visited) S.visited = []; if (!S.visited.includes(dest.id)) { S.visited.push(dest.id); addXP(25); addCandy(15); save(); toast('🌍 Neuer Ort entdeckt: ' + dest.name + '! Leuchtende Ringe an den Türen = Kinderhäuser für Streiche.', 5000); } else toast('Willkommen in ' + dest.name + '!');
   });
 }
 let orderT = 0;
+// ================= Wichtel-Pass: 3 Stempel pro Stadt =================
+function passOf(id) { S.pass = S.pass || {}; return S.pass[id] = S.pass[id] || { g: [], foto: false, streich: false }; }
+function setupPass(dest) {
+  const ps = passOf(dest.id);
+  if (!TOWN.gifts) {
+    TOWN.gifts = []; let seed = dest.id.length * 977; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const low = TOWN.colliders.filter(c => c.top < 999 && c.top > 5);
+    for (let i = 0; i < 5; i++) { let x, y, z; if (low.length && i % 2 === 0) { const c = low[Math.floor(rnd() * low.length)]; x = c.x; z = c.z; y = c.roof ? c.top + c.roof.rh : c.top; } else { const a = rnd() * Math.PI * 2, d = 60 + rnd() * 700; x = Math.cos(a) * d; z = Math.sin(a) * d; y = 0; } const gm = MD.makeGift([0xd8a62a, 0xc4161c, 0x2a8a4a][i % 3]); gm.scale.setScalar(1.3); gm.position.set(x, y + .05, z); gm.userData.i = i; TOWN.scene.add(gm); TOWN.gifts.push(gm); }
+  }
+  TOWN.gifts.forEach(g => g.visible = !ps.g.includes(g.userData.i));
+  setTimeout(() => toast(`🎫 Wichtel-Pass ${dest.name}: ${ps.g.length}/5 goldene Päckli · ${ps.foto ? '✅' : '⬜'} Foto beim Wahrzeichen · ${ps.streich ? '✅' : '⬜'} Streich im Kinderhaus`, 5500), 5200);
+}
+function updatePass(dt) {
+  if (!TOWN || P.scene !== TOWN.scene || P.mode !== 'town') return; const dest = TOWN.dest, ps = passOf(dest.id);
+  for (const g of TOWN.gifts || []) { if (!g.visible) continue; g.rotation.y += dt; if (Math.abs(P.pos.y - g.position.y) < 3 && Math.hypot(P.pos.x - g.position.x, P.pos.z - g.position.z) < 2.4) { g.visible = false; ps.g.push(g.userData.i); FX.emit(g.position, 40, { speed: 4, life: 1, size: .5, glow: 1, color: 0xffd27a }); sfx('star'); addCandy(10); addXP(10); toast(`🎁 Goldenes Päckli! ${ps.g.length}/5 in ${dest.name}`); passCheck(dest); save(); } }
+  const lm = TOWN.houses.landmark; if (lm && !ps.foto) { const lmS = lm.clone().multiplyScalar(6.3); if (Math.hypot(P.pos.x - lmS.x, P.pos.z - lmS.z) < 300) { ps.foto = true; const f = $('#fade'); f.style.transition = 'none'; f.style.background = '#fff'; f.style.opacity = .8; requestAnimationFrame(() => { f.style.transition = 'opacity .6s'; f.style.opacity = 0; setTimeout(() => f.style.background = '', 650); }); sfx('click'); addCandy(15); addXP(20); toast('📸 Wichtel-Selfie beim Wahrzeichen! Stempel erhalten.', 3500); passCheck(dest); save(); } }
+}
+function passCheck(dest) { const ps = passOf(dest.id); if (ps.g.length >= 5 && ps.foto && ps.streich && !ps.done) { ps.done = true; addCandy(80); addXP(80); sfx('win'); toast(`🏅 Wichtel-Pass ${dest.name} komplett! +80 🍬`, 5000); } }
 
 // ================= Stern einsammeln =================
 function collectStar(s) { FX.emit(s.position, 40, { speed: 4, life: 1.1, size: .5, glow: 1, color: 0xffd27a, grav: 1 }); P.cheer = 1; s.visible = false; village.remove(s); S.stars.push(s.userData.i); addCandy(5); addXP(10); progress('stars'); sfx('star'); toast('✨ Glitzerstern gefunden! (' + S.stars.length + '/' + W.STAR_SPOTS.length + ')'); if (S.stars.length === W.STAR_SPOTS.length) { addCandy(100); toast('🌟 ALLE Glitzersterne gefunden! +100 🍬', 5000); } }
@@ -1008,7 +1037,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(.05, (now - last) / 1000); last = now; T += dt;
   if (kakaoT > 0) kakaoT -= dt;
-  updateNeeds(dt); updateWeather(dt); updateFest(dt); updateGear(dt);
+  updateNeeds(dt); updateWeather(dt); updateFest(dt); updateGear(dt); updatePass(dt);
   { const ws = (P.mode === 'town' || P.mode === 'mission') ? .72 : 1; if (P.mode !== 'express' && P.mode !== 'travel' && player.scale.x !== ws) player.scale.setScalar(ws); }
   // Tag/Nacht (Polarnacht mit kurzer Dämmerung)
   fpsAcc += now - (PREVF || now); PREVF = now; fpsN++; if (fpsAcc > 2500 && !TEST) { const fps = fpsN * 1000 / fpsAcc; fpsAcc = 0; fpsN = 0; const np = fps < 28 ? Math.max(.6, PR - .15) : fps > 55 ? Math.min(PRMAX, PR + .1) : PR; if (Math.abs(np - PR) > .01) { PR = np; renderer.setPixelRatio(PR); fit(); } }
@@ -1071,6 +1100,11 @@ function frame(now) {
     const m = n.m, d = m.position.distanceTo(P.pos);
     if (n.asleep) { if (PHASE !== 'nacht') { n.asleep = false; n.target = null; } else { m.visible = false; continue; } }
     if (d > 70) { m.visible = false; continue; } m.visible = true;
+    // Wichtel grüssen, schauen dich an und reagieren
+    n.greetT = (n.greetT || 0) - dt; if (n.bub) { n.bubT -= dt; if (n.bubT <= 0) { m.remove(n.bub); n.bub = null; } }
+    if (d < 3.6 && n.greetT <= 0 && P.mode === 'walk' && !n.asleep) { n.greetT = 25 + Math.random() * 20; const g = PHASE === 'nacht' ? ['Gähn … noch wach?', 'Pssst, alle schlafen!'] : PHASE === 'tag' ? ['Hoi ' + S.name + '!', 'Viel Arbeit heute!', 'Grüezi!', 'Schön dich zu sehen!'] : ['Schöner Abend, oder?', 'Hoi ' + S.name + '!', 'Gehst du auch zum Markt?']; say(n, g[Math.floor(Math.random() * g.length)]); }
+    if (d < 3.2 && !n.target && !n.working) { const a = Math.atan2(P.pos.x - m.position.x, P.pos.z - m.position.z); m.rotation.y += Math.atan2(Math.sin(a - m.rotation.y), Math.cos(a - m.rotation.y)) * Math.min(1, dt * 4); }
+    if (n.hitT > 0) { n.hitT -= dt; MD.animateWichtel(m, dt, 0, { work: 'Hit_Chest' }); continue; }
     if (n.hitT > 0) { n.hitT -= dt; m.rotation.y += dt * 10; MD.animateWichtel(m, dt, 0, { cheer: n.hitT }); continue; }
     if (d < 2.6 && P.mode === 'walk') { const a = Math.atan2(P.pos.x - m.position.x, P.pos.z - m.position.z); m.rotation.y += (a - m.rotation.y) * .1; MD.animateWichtel(m, dt, 0, { talk: true }); continue; }
     if (n.wait > 0 || n.d.stay) { n.wait -= dt; MD.animateWichtel(m, dt, 0, n.working ? { work: n.working } : {}); continue; }
@@ -1090,7 +1124,18 @@ function frame(now) {
   }
   if (P.mode === 'mission') updateMission(dt);
   if (IN && P.scene === IN.scene) IN.anim.forEach(f => f(T, dt));
-  if (TOWN && P.scene === TOWN.scene) { TR.LIFE.focus.copy(P.pos); TR.LIFE.day = day; TR.LIFE.push = null; TR.LIFE.honk = null; TOWN.anim.forEach(f => f(T, dt)); if (TR.LIFE.push && P.mode === 'town') { P.pos.x += TR.LIFE.push.x * dt * 6; P.pos.z += TR.LIFE.push.z * dt * 6; } if (TR.LIFE.honk && P.mode === 'town' && !GEAR.invisT) { const c = TR.LIFE.honk; P.vy = 9; P.onG = false; P.pos.x += (P.pos.x - c.position.x) * .3; P.pos.z += (P.pos.z - c.position.z) * .3; if (!P.honkT || T - P.honkT > 3) { P.honkT = T; sfx('fail'); toast('🚗 Huuup! Pass auf die Autos auf – geh auf dem Trottoir!', 2200); } } if (orderT > 0) { orderT -= dt; if (orderT <= 0) { toast('🛷 Dein Wichtelmobil ist da!'); worldMap(true); } } }
+  if (TOWN && P.scene === TOWN.scene) { TR.LIFE.focus.copy(P.pos); TR.LIFE.day = day; TR.LIFE.push = null; TR.LIFE.honk = null; TR.LIFE.bump = null; TR.LIFE.flash = null;
+    TR.LIFE.sneak = P.speed < 4.6; TR.LIFE.hidden = GEAR.invisT > 0 || P.mode !== 'town' || (TOWN.colliders.some(c => c.top < 16 && Math.abs(P.pos.x - c.x) < c.hw + 1.2 && Math.abs(P.pos.z - c.z) < c.hd + 1.2));
+    TOWN.anim.forEach(f => f(T, dt));
+    if (P.mode === 'town') {
+      if (TR.LIFE.push) { P.pos.x += TR.LIFE.push.x * dt * 6; P.pos.z += TR.LIFE.push.z * dt * 6; }
+      if (TR.LIFE.honk && (!P.honkT || T - P.honkT > 4)) { P.honkT = T; sfx('fail'); toast('🚗 Huuup! Das Auto bremst für dich. Geh lieber aufs Trottoir!', 2200); }
+      if (TR.LIFE.bump && TR.LIFE.bump.userData.p.cur > 8 && !GEAR.invisT) { const c = TR.LIFE.bump; P.vy = 8; P.onG = false; P.pos.x += (P.pos.x - c.position.x) * .25; P.pos.z += (P.pos.z - c.position.z) * .25; }
+      if (TR.LIFE.flash) { const f = $('#fade'); f.style.transition = 'none'; f.style.background = '#fff'; f.style.opacity = .55; requestAnimationFrame(() => { f.style.transition = 'opacity .4s'; f.style.opacity = 0; setTimeout(() => f.style.background = '', 450); }); sfx('click'); }
+      let sb = document.getElementById('seenbar'); if (!sb) { sb = document.createElement('div'); sb.id = 'seenbar'; sb.style.cssText = 'position:fixed;left:50%;top:calc(58px + env(safe-area-inset-top));transform:translateX(-50%);z-index:6;font:700 .7rem system-ui;color:#fff;background:#0008;border-radius:10px;padding:4px 10px;display:flex;gap:6px;align-items:center;pointer-events:none'; sb.innerHTML = '👀 Gesehen <i style="width:90px;height:6px;border-radius:4px;background:#ffffff30;overflow:hidden;display:block"><b id="seenfill" style="display:block;height:100%;width:0;background:#ff6a4a"></b></i>'; document.body.appendChild(sb); }
+      TR.LIFE.seen = Math.max(0, TR.LIFE.seen - dt * 4); $('#seenfill').style.width = Math.min(100, TR.LIFE.seen) + '%'; sb.style.display = day > .25 ? 'flex' : 'none';
+      if (TR.LIFE.seen >= 100) { TR.LIFE.seen = 0; addCandy(-Math.min(S.candy, 15)); sfx('fail'); toast('📸 Oh nein! Ein Foto von dir ist im Internet gelandet. Wichtel-Regel Nr. 1: Nicht gesehen werden! (-15 🍬) Versteck dich hinter Autos, schleich oder nimm die Unsichtbarkeits-Mütze.', 6000); P.pos.copy(TOWN.spawn); }
+    } else { const sb = document.getElementById('seenbar'); if (sb) sb.style.display = 'none'; } if (orderT > 0) { orderT -= dt; if (orderT <= 0) { toast('🛷 Dein Wichtelmobil ist da!'); worldMap(true); } } }
   if (P.mode === 'travel' && FL && TRV.self) { let ix = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0) + joy.x, iy = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0) + joy.y; const left = FL.steer(T, dt, ix, iy, (K.Space || holdJ) ? 1 : 0, (MOBILS[S.mob] || MOBILS.classic).sp); const bd = FL.beacon.position; const rel = Math.atan2(bd.x, bd.z) - FL.V.yaw; $('#trtext').innerHTML = (TRV.dest ? TRV.dest.name : 'Wichteldorf') + ' · noch ' + Math.round(left) + ' m <span style="display:inline-block;transform:rotate(' + (-rel) + 'rad)">⬆️</span>'; if (left < 40 && !TRV.done) { TRV.done = true; arrive(); } }
   else if (P.mode === 'travel' && FL) { FL.tick(T, dt); TRV.t += dt; if (TRV.t >= TRV.dur && !TRV.done) { TRV.done = true; arrive(); } }
   if (P.mode === 'express') updateExpress();
@@ -1121,4 +1166,4 @@ function frame(now) {
 }
 ensureDay(); hud(); needs(); festivals(); renderTool(); $('#mission').addEventListener('click', () => $('#mission').classList.toggle('mini')); title();
 requestAnimationFrame(frame);
-window.__dbg = { TR, travelTo, getTOWN: () => TOWN, worldMap, waitExpress, enterBuilding, exitBuilding, REG, getIN: () => IN, Q, qState, setupStep, stepDone, questEvent, questTalk, QS, targets, npcs, throwBall, renderer, village, S, P, V, MS, startMission, endMission, useTool, S, setDay: v => { dayT = v; }, getTRV: () => TRV, startFly, land, JOBS, toggleMap, CAM, interact, findNear: () => near };
+window.__dbg = { TR, travelTo, getTOWN: () => TOWN, worldMap, waitExpress, enterBuilding, exitBuilding, REG, getIN: () => IN, Q, qState, setupStep, stepDone, questEvent, questTalk, QS, targets, npcs, throwBall, renderer, village, S, P, V, MS, startMission, endMission, useTool, S, setDay: v => { dayT = v; }, get TOWN() { return TOWN; }, getTRV: () => TRV, startFly, land, JOBS, toggleMap, CAM, interact, findNear: () => near };

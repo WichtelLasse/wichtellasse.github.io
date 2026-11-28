@@ -1,6 +1,6 @@
 // Realistische, prozedurale 3D-Modelle für Wichtel 3D
 import * as THREE from './three.min.js';
-import { signTexture, windowTexture } from './w3d-tex.js?v=10';
+import { signTexture, windowTexture } from './w3d-tex.js?v=11';
 
 export let T = null;
 export let RIG = null; export function setRig(r) { RIG = r; }
