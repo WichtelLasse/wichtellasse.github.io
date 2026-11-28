@@ -1,6 +1,6 @@
 // Realistische, prozedurale 3D-Modelle für Wichtel 3D
 import * as THREE from './three.min.js';
-import { signTexture, windowTexture } from './w3d-tex.js?v=9';
+import { signTexture, windowTexture } from './w3d-tex.js?v=10';
 
 export let T = null;
 export let RIG = null; export function setRig(r) { RIG = r; }
@@ -301,7 +301,7 @@ export function makeWichtelmobil() {
   const g = new THREE.Group();
   const side = new THREE.Shape(); side.moveTo(-1.6, .2); side.lineTo(1.1, .2); side.quadraticCurveTo(1.9, .25, 2.0, 1.2); side.quadraticCurveTo(1.6, 1.0, 1.2, 1.0); side.lineTo(-.6, 1.0); side.quadraticCurveTo(-1.3, 1.6, -1.8, 1.7); side.quadraticCurveTo(-1.9, .9, -1.6, .2);
   const bodyG = new THREE.ExtrudeGeometry(side, { depth: 1.5, bevelEnabled: true, bevelSize: .08, bevelThickness: .08, bevelSegments: 3, curveSegments: 16 }); bodyG.translate(0, 0, -.75);
-  const lac = new THREE.MeshStandardMaterial({ color: 0xa8141a, metalness: .45, roughness: .28 });
+  const lac = new THREE.MeshStandardMaterial({ color: 0xa8141a, metalness: .45, roughness: .28 }); lac.userData.body = true;
   g.add(new THREE.Mesh(bodyG, lac));
   const gold = std('gold', { color: 0xd8a62a, metalness: .9, roughness: .3 });
   for (const s of [-1, 1]) {

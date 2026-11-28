@@ -1,21 +1,22 @@
 // Wichtel 3D – Das Leben im Wichteldorf
 import * as THREE from './three.min.js';
-import { makeTextures } from './w3d-tex.js?v=9';
-import * as MD from './w3d-models.js?v=9';
-import * as W from './w3d-world.js?v=9';
-import { Particles, Footprints, candyFly } from './w3d-fx.js?v=9';
-import * as TR from './w3d-travel.js?v=9';
-import * as CH from './w3d-chars.js?v=9';
+import { makeTextures } from './w3d-tex.js?v=10';
+import * as MD from './w3d-models.js?v=10';
+import * as W from './w3d-world.js?v=10';
+import { Particles, Footprints, candyFly } from './w3d-fx.js?v=10';
+import * as TR from './w3d-travel.js?v=10';
+import * as CH from './w3d-chars.js?v=10';
 
 const $ = s => document.querySelector(s);
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 const QP = new URLSearchParams(location.search), TEST = QP.has('test');
-const LOW = TEST || isTouch || (navigator.hardwareConcurrency || 8) <= 4;
+let GFX = 'auto'; try { GFX = (JSON.parse(localStorage.getItem('wl3d_save_v1')) || {}).gfx || 'auto'; } catch (e) { }
+const LOW = TEST || (GFX === 'fast') || (GFX !== 'nice' && (isTouch || (navigator.hardwareConcurrency || 8) <= 4));
 document.body.classList.toggle('touch', isTouch);
 
 // ================= Spielstand =================
 const SKEY = 'wl3d_save_v1';
-const def = () => ({ name: '', coat: 'coatRed', hat: 0xc4161c, beard: false, candy: 25, xp: 0, stars: [], built: [], missions: 0, rings: 0, ringIdx: 0, tut: 0, day: '', tasks: [], tp: {}, tclaimed: false, streak: 0, lastDone: '', facts: [], music: true, sound: true, jobs: 0 });
+const def = () => ({ name: '', coat: 'coatRed', hat: 0xc4161c, beard: false, candy: 25, xp: 0, stars: [], built: [], missions: 0, rings: 0, ringIdx: 0, tut: 0, day: '', tasks: [], tp: {}, tclaimed: false, streak: 0, lastDone: '', facts: [], music: true, sound: true, jobs: 0, food: 100, energy: 100, gfx: 'auto', fest: {}, inv: {}, tool: null, mobils: ['classic'], mob: 'classic' });
 let S; try { S = Object.assign(def(), JSON.parse(localStorage.getItem(SKEY)) || {}); } catch (e) { S = def(); }
 const save = () => { try { localStorage.setItem(SKEY, JSON.stringify(S)); } catch (e) { } };
 const RANKS = [[0, 'Wichtel-Lehrling'], [120, 'Junior-Wichtel'], [350, 'Wichtel'], [800, 'Meister-Wichtel'], [1600, 'Ober-Wichtel'], [3000, 'Nordpol-Legende']];
@@ -58,6 +59,8 @@ function sfx(k) {
   else if (k === 'step') noiseBurst(.07, 900, .05);
   else if (k === 'click') tone(1200, .05, 'square', .03);
   else if (k === 'bell') { tone(880, 1.2, 'sine', .08); tone(1760, .8, 'sine', .03); }
+  else if (k === 'creak') { if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(140, t); o.frequency.linearRampToValueAtTime(95, t + .45); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.09, t + .05); g.gain.exponentialRampToValueAtTime(.0001, t + .5); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + .55); }
+  else if (k === 'bark') { tone(320, .09, 'sawtooth', .12); tone(260, .12, 'sawtooth', .1, .12); noiseBurst(.08, 600, .08); }
   else if (k === 'meow') { if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(600, t); o.frequency.linearRampToValueAtTime(900, t + .15); o.frequency.linearRampToValueAtTime(500, t + .5); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.06, t + .05); g.gain.exponentialRampToValueAtTime(.0001, t + .55); o.connect(g); g.connect(master); o.start(t); o.stop(t + .6); }
 }
 function wind() { const b = AC.createBuffer(1, AC.sampleRate * 4, AC.sampleRate), a = b.getChannelData(0); let l = 0; for (let i = 0; i < a.length; i++) { l = (l + .02 * (Math.random() * 2 - 1)) / 1.02; a[i] = l * 3; } const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = b; s.loop = true; fl.type = 'lowpass'; fl.frequency.value = 500; g.gain.value = .25; s.connect(fl); fl.connect(g); g.connect(master); s.start(); }
@@ -69,7 +72,8 @@ function music() { let t = AC.currentTime + 1; const beat = .42; const loop = ()
 const renderer = new THREE.WebGLRenderer({ antialias: !LOW, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, LOW ? 1.25 : 2));
 renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = !QP.has('ns'); renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = !QP.has('ns') && GFX !== 'fast'; renderer.shadowMap.type = LOW ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+const PRMAX = renderer.getPixelRatio(); let PR = PRMAX, fpsAcc = 0, fpsN = 0, PREVF = 0;
 if (QP.has('ns')) renderer.setPixelRatio(.5);
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1; renderer.outputColorSpace = THREE.SRGBColorSpace;
 $('#game').appendChild(renderer.domElement);
@@ -147,7 +151,13 @@ const NPCS = [
   { n: 'Lotte', female: 1, coat: 'coatRed', hat: 0xff4fa8, beard: false, home: 'bib', say: ['In der Bibliothek gibt es Wichtel-Wissen. Lies alles, dann wirst du schlauer!', 'Auf dem gefrorenen See kann man rutschen. Juhuu!', 'Hast du schon alle Glitzersterne gefunden?'] },
 ];
 const npcs = NPCS.map((d, i) => { const m = MD.makeWichtel({ coat: d.coat, hat: d.hat, beard: d.beard, female: d.female }); const door = V.doors.find(x => x.id === d.home) || V.doors[0]; m.position.set(door.pos.x, 0, door.pos.z); if (d.stay) m.position.set(d.stay[0], W.H(d.stay[0], d.stay[1]), d.stay[1]); village.add(m); return { d, m, target: null, wait: Math.random() * 3, talkedToday: false }; });
-function npcTarget(n) { const all = V.doors.filter(x => x.job); const t = Math.random() < .35 ? new THREE.Vector3((Math.random() - .5) * 20, 0, (Math.random() - .5) * 20) : all[Math.floor(Math.random() * all.length)].pos.clone(); n.target = t; }
+let PHASE = 'abend';
+function npcHome(n) { return (V.doors.find(x => x.id === n.d.home) || V.doors[0]).pos.clone(); }
+function npcTarget(n) {
+  const sleeper = npcs.indexOf(n) % 3 !== 0;
+  if (PHASE === 'nacht' && sleeper) { n.target = npcHome(n); n.goSleep = true; return; }
+  if (PHASE === 'tag' && Math.random() < .7) { const h = npcHome(n); n.target = h.add(new THREE.Vector3((Math.random() - .5) * 3, 0, (Math.random() - .5) * 3)); n.goWork = true; return; }
+  const all = V.doors.filter(x => x.job); const t = Math.random() < .35 ? new THREE.Vector3((Math.random() - .5) * 20, 0, (Math.random() - .5) * 20) : all[Math.floor(Math.random() * all.length)].pos.clone(); n.target = t; }
 
 // ================= Glitzersterne =================
 const starMeshes = [];
@@ -195,6 +205,18 @@ S.built.forEach(placeBuilt);
 let toastT = 0;
 function toast(m, ms = 2600) { if (isTouch) ms = Math.min(ms, 2200); const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
 function floatText(m) { const e = document.createElement('div'); e.className = 'float'; e.textContent = m; document.body.appendChild(e); setTimeout(() => e.remove(), 1400); }
+function needs() {
+  let e = document.getElementById('needs');
+  if (!e) { e = document.createElement('div'); e.id = 'needs'; e.style.cssText = 'display:flex;gap:6px;margin-top:5px;font-size:.62rem;align-items:center'; e.innerHTML = '<span>🍪</span><i style="flex:1;height:5px;border-radius:4px;background:#ffffff22;overflow:hidden"><b id="nfood" style="display:block;height:100%;background:#ffb347"></b></i><span>⚡</span><i style="flex:1;height:5px;border-radius:4px;background:#ffffff22;overflow:hidden"><b id="nen" style="display:block;height:100%;background:#7ad0ff"></b></i>'; const me = document.querySelector('.card.me'); if (me) me.appendChild(e); }
+  const f = document.getElementById('nfood'), n = document.getElementById('nen'); if (f) f.style.width = S.food + '%'; if (n) n.style.width = S.energy + '%';
+}
+let needT = 0, needWarn = 0;
+function updateNeeds(dt) {
+  if (P.mode === 'title' || P.mode === 'ui') return;
+  S.food = Math.max(0, S.food - dt / 9); S.energy = Math.max(0, S.energy - dt * (P.speed > 7 ? 1 / 5 : 1 / 14));
+  needT += dt; if (needT > 1) { needT = 0; needs(); }
+  needWarn -= dt; if (needWarn <= 0 && (S.food < 15 || S.energy < 15)) { needWarn = 60; toast(S.food < 15 ? '🍪 Dein Bauch knurrt! Iss etwas im Café oder in der Bäckerei.' : '😪 Du bist müde! Schlaf in deinem Wichtelhaus, sonst wirst du langsam.', 4200); }
+}
 function hud() { $('#candy').textContent = S.candy; $('#starsN').textContent = S.stars.length + '/' + W.STAR_SPOTS.length; const r = rank(), lo = RANKS[r][0], hi = RANKS[r + 1] ? RANKS[r + 1][0] : lo + 1; $('#rank').textContent = RANKS[r][1]; $('#xpbar').style.width = Math.min(100, (S.xp - lo) / (hi - lo) * 100) + '%'; $('#pname').textContent = S.name || 'Wichtel'; }
 function renderTasks() { ensureDay(); $('#tasks').innerHTML = S.tasks.map(k => `<li class="${taskDone(k) ? 'ok' : ''}">${taskDone(k) ? '✅' : '⬜'} ${TASKS[k][0]} <b>${Math.min(S.tp[k] || 0, TASKS[k][1])}/${TASKS[k][1]}</b></li>`).join('') + `<li class="streak">🔥 Serie: ${S.streak} Tag${S.streak === 1 ? '' : 'e'}</li>`; }
 function panel(html, cls = '') { const old = $('#panel'), p = old.cloneNode(false); old.replaceWith(p); p.className = 'panel on ' + cls; p.innerHTML = html; P.prev = P.mode === 'ui' ? P.prev : P.mode; P.mode = 'ui'; return p; }
@@ -208,7 +230,7 @@ function tutStep(n) { if (S.tut === n) { S.tut++; save(); } }
 
 // ================= Eingabe =================
 const K = {}; let joy = { x: 0, y: 0, on: false }, actionPressed = false, jumpPressed = false;
-addEventListener('keydown', e => { K[e.code] = true; if (e.code === 'KeyE' || e.code === 'Enter') actionPressed = true; if (e.code === 'Space') { jumpPressed = true; if (P.mode !== 'ui') e.preventDefault(); } if (e.code === 'KeyB' && P.mode === 'walk') openBuild(); if (e.code === 'KeyM') toggleMap(); if (e.code === 'KeyF') throwBall(); if (e.code === 'Escape') { if (P.mode === 'ui') closePanel(); else if (P.mode === 'build') endBuild(); } if (e.code === 'KeyR' && P.mode === 'build') BUILD.r += Math.PI / 8; });
+addEventListener('keydown', e => { K[e.code] = true; if (e.code === 'KeyG' && P.mode !== 'ui') useTool(); if (e.code === 'KeyC' && P.mode !== 'ui') cycleTool(); if (e.code === 'KeyL' && P.mode !== 'ui') shop(); if (e.code === 'KeyE' || e.code === 'Enter') actionPressed = true; if (e.code === 'Space') { jumpPressed = true; if (P.mode !== 'ui') e.preventDefault(); } if (e.code === 'KeyB' && P.mode === 'walk') openBuild(); if (e.code === 'KeyM') toggleMap(); if (e.code === 'KeyF') throwBall(); if (e.code === 'Escape') { if (P.mode === 'ui') closePanel(); else if (P.mode === 'build') endBuild(); } if (e.code === 'KeyR' && P.mode === 'build') BUILD.r += Math.PI / 8; });
 addEventListener('keyup', e => { K[e.code] = false; });
 // Kamera ziehen (Maus/Touch ausserhalb der Steuerung)
 let drag = null;
@@ -230,7 +252,8 @@ let holdA = false; addEventListener('pointerup', () => { holdA = false; });
 $('#btnJ').addEventListener('pointerdown', e => { e.preventDefault(); jumpPressed = true; holdJ = true; });
 let holdJ = false; addEventListener('pointerup', () => { holdJ = false; });
 $('#btnD').addEventListener('pointerdown', e => { e.preventDefault(); holdD = true; });
-$('#btnS').addEventListener('pointerdown', e => { e.preventDefault(); throwBall(); }); let holdD = false; addEventListener('pointerup', () => { holdD = false; });
+$('#btnS').addEventListener('pointerdown', e => { e.preventDefault(); throwBall(); });
+$('#btnT').addEventListener('pointerdown', e => { e.preventDefault(); useTool(); }); $('#btnTs').addEventListener('pointerdown', e => { e.preventDefault(); cycleTool(); }); $('#hShop').onclick = () => shop(); let holdD = false; addEventListener('pointerup', () => { holdD = false; });
 
 // ================= Kollision =================
 function collide(p, cols, circs, r = .42) {
@@ -279,9 +302,9 @@ function camBlock(from, to) {
 // ================= Schneebälle =================
 const balls = [];
 const ballGeo = new THREE.SphereGeometry(.16, 12, 10), ballMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .8 });
-function throwBall() {
+function throwBall(kind = 'snow', spread = 0) {
   if (P.mode !== 'walk' && P.mode !== 'mission' && P.mode !== 'town') return;
-  const yaw = player.rotation.y, m = new THREE.Mesh(ballGeo, ballMat); m.castShadow = true;
+  const yaw = player.rotation.y + spread, m = new THREE.Mesh(ballGeo, kind === 'schlaf' ? GEARMAT.schlaf : kind === 'feder' ? GEARMAT.feder : ballMat); m.castShadow = true; m.userData.kind = kind;
   m.position.set(P.pos.x + Math.sin(yaw) * .4, P.pos.y + 1.1, P.pos.z + Math.cos(yaw) * .4);
   m.userData.v = new THREE.Vector3(Math.sin(yaw) * 16 + P.vel.x * .5, 5, Math.cos(yaw) * 16 + P.vel.z * .5); m.userData.t = 3;
   // Zielhilfe: nächstes Ziel vor dem Wichtel automatisch anvisieren
@@ -291,8 +314,9 @@ function throwBall() {
     for (const c of cands) { const d = c.clone().sub(m.position); const hd = Math.hypot(d.x, d.z); if (hd > 28 || hd < 1) continue; const dot = (d.x * fw.x + d.z * fw.z) / hd; if (dot < .6) continue; const sc = hd * (1.6 - dot); if (sc < bs) { bs = sc; best = c; } }
     if (best) { const d = best.clone().sub(m.position), hd = Math.hypot(d.x, d.z), t = hd / 17; m.userData.v.set(d.x / t, (d.y + .5 * 14 * t * t) / t, d.z / t); player.rotation.y = Math.atan2(d.x, d.z); }
   }
-  else if (P.mode === 'mission' && MS.cat && MS.catState !== 'sleep') { const c = MS.cat.position.clone().setY(2); const d = c.sub(m.position), hd = Math.hypot(d.x, d.z); if (hd < 30) { const t = hd / 17; m.userData.v.set(d.x / t, (d.y + .5 * 14 * t * t) / t, d.z / t); player.rotation.y = Math.atan2(d.x, d.z); } }
-  P.scene.add(m); balls.push(m); P.throwT = .35; sfx('jump'); if (P.mode === 'mission') MS.noise += 10;
+  else if (P.mode === 'mission' && ((MS.cat && MS.catState !== 'sleep') || (MS.dog && MS.dogState !== 'sleep' && MS.dogState !== 'back'))) { const an = (MS.dog && MS.dogState !== 'sleep' && MS.dogState !== 'back' && (MS.catState === 'sleep' || MS.dog.position.distanceTo(P.pos) < MS.cat.position.distanceTo(P.pos))) ? MS.dog : MS.cat; const c = an.position.clone().setY(2); const d = c.sub(m.position), hd = Math.hypot(d.x, d.z); if (hd < 30) { const t = hd / 17; m.userData.v.set(d.x / t, (d.y + .5 * 14 * t * t) / t, d.z / t); player.rotation.y = Math.atan2(d.x, d.z); } }
+  if (spread) m.userData.v.applyAxisAngle(new THREE.Vector3(0, 1, 0), spread);
+  P.scene.add(m); balls.push(m); P.throwT = .35; sfx('jump'); if (P.mode === 'mission') MS.noise += kind === 'snow' ? 10 : 3;
 }
 function updateBalls(dt) {
   for (let i = balls.length - 1; i >= 0; i--) {
@@ -304,7 +328,10 @@ function updateBalls(dt) {
       for (const t of [...targets]) { const rp = t.userData.root.position; if (t.userData.root.visible && Math.hypot(rp.x - b.position.x, rp.z - b.position.z) < 1.1 && Math.abs(rp.y + 1.6 - b.position.y) < 1.1) { hit = true; QUEST && QUEST.ev('target', t); } }
       for (const c of colliders) { const dx = b.position.x - c.x, dz = b.position.z - c.z, cs = Math.cos(c.ry), sn = Math.sin(c.ry), lx = dx * cs - dz * sn, lz = dx * sn + dz * cs; if (Math.abs(lx) < c.hw && Math.abs(lz) < c.hd && b.position.y < (c.top > 500 ? 30 : topAt(c, dx, dz))) { hit = true; break; } }
     }
-    if (P.mode === 'mission' && MS.cat && b.position.distanceTo(MS.cat.position.clone().setY(2)) < 2.6) { hit = true; if (MS.catState !== 'sleep') { MS.catState = 'scared'; MS.catT = 4; toast('❄️ Treffer! Die Katze rennt davon.'); sfx('meow'); } }
+    const kd = b.userData.kind || 'snow';
+    if (P.mode === 'mission' && MS.dog && MS.dogState !== 'sleep' && b.position.distanceTo(MS.dog.position.clone().setY(2)) < 3) { hit = true; gearHit('dog', kd); }
+    if (P.mode === 'mission' && MS.cat && b.position.distanceTo(MS.cat.position.clone().setY(1.5)) < 2.6) { hit = true; gearHit('cat', kd); }
+    if (P.mode === 'mission' && MS.par && MS.par.visible && Math.hypot(b.position.x - MS.par.position.x, b.position.z - MS.par.position.z) < 2.4 && b.position.y < 14) { hit = true; gearHit('par', kd); }
     if (hit || b.userData.t < 0) { FX.emit(b.position, 14, { speed: 2.5, life: .7, size: .35, grav: 6 }); P.scene.remove(b); balls.splice(i, 1); }
   }
 }
@@ -357,6 +384,8 @@ function enterBuilding(d) {
     IN = ROOMS[d.id] || (ROOMS[d.id] = W.buildInterior(d.id, d.name)); IN.door = d;
     village.remove(player); IN.scene.add(player); P.scene = IN.scene; P.mode = 'inside'; P.pos.copy(IN.spawn); P.vel.set(0, 0, 0); P.vy = 0; player.rotation.y = Math.PI; CAM.yaw = 0; CAM.pitch = .55; CAM.dist = 4.2; FX.move(IN.scene);
     $('#quest').style.display = 'none'; sfx('bell');
+    if (d.id === 'home' && S.energy < 90) { S.energy = 100; setTimeout(() => toast('😴 Du hast dich in dein Wichtelbett gekuschelt. Energie voll!', 3500), 400); needs(); }
+    if (d.id === 'baeckerei' && S.food < 80 && (!S.lastSnack || Date.now() - S.lastSnack > 120000)) { S.lastSnack = Date.now(); S.food = Math.min(100, S.food + 30); setTimeout(() => toast('🍪 Oma Zimt schenkt dir einen warmen Zimtstern. Mmmh!', 3500), 400); needs(); }
   });
 }
 function exitBuilding() {
@@ -411,7 +440,7 @@ JOBS.stall = () => {
 let kakaoT = 0;
 JOBS.cafe = () => {
   const p = panel(`<h2>☕ Kakao-Café</h2><p class="say">«Hereinspaziert! Was darf's sein?»</p><div class="shop"><button class="buy" data-b="kakao">☕ Heisser Kakao<br><small>Schneller laufen und fliegen (2 Min)</small><b>8 🍬</b></button><button class="buy" data-b="lebkuchen">🍪 Lebkuchen<br><small>+15 Erfahrung</small><b>6 🍬</b></button><button class="buy" data-b="milchreis">🍚 Milchreis mit Zimt<br><small>+40 Erfahrung</small><b>15 🍬</b></button></div><button class="btn ghost" data-close>Tschüss</button>`);
-  p.addEventListener('click', e => { const b = e.target.closest('.buy'); if (!b) return; const k = b.dataset.b, price = { kakao: 8, lebkuchen: 6, milchreis: 15 }[k]; if (S.candy < price) { sfx('fail'); toast('Zu wenig Zuckerstangen!'); return; } addCandy(-price); sfx('coin'); if (k === 'kakao') { kakaoT = 120; toast('☕ Mmmh! Du bist jetzt superschnell.'); } else addXP(k === 'lebkuchen' ? 15 : 40); });
+  p.addEventListener('click', e => { const b = e.target.closest('.buy'); if (!b) return; const k = b.dataset.b, price = { kakao: 8, lebkuchen: 6, milchreis: 15 }[k]; if (S.candy < price) { sfx('fail'); toast('Zu wenig Zuckerstangen!'); return; } addCandy(-price); sfx('coin'); S.food = Math.min(100, S.food + (k === 'milchreis' ? 70 : 35)); if (k === 'kakao') { kakaoT = 120; toast('☕ Mmmh! Du bist jetzt superschnell.'); } else { addXP(k === 'lebkuchen' ? 15 : 40); toast('😋 Lecker! Dein Bauch ist wieder voller.'); } needs(); });
 };
 JOBS.rathaus = () => {
   ensureDay(); const all = S.tasks.every(taskDone);
@@ -472,7 +501,7 @@ function land() {
 function updateFly(dt) {
   const ix = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0) + joy.x, iy = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0) + joy.y;
   const down = holdD || K.ShiftLeft || K.KeyQ;
-  const boost = (K.Space || holdJ) ? 1 : 0, target = (kakaoT > 0 ? 24 : 18) + boost * 18;
+  const boost = (K.Space || holdJ) ? 1 : 0, target = ((kakaoT > 0 ? 24 : 18) + boost * 18) * ((MOBILS[S.mob] || MOBILS.classic).sp);
   F.speed += (target - F.speed) * Math.min(1, dt * 2);
   F.yaw -= ix * dt * 1.4; F.roll += (-ix * .5 - F.roll) * Math.min(1, dt * 4);
   F.pitch += ((iy - (down ? 1 : 0)) * .55 - F.pitch) * Math.min(1, dt * 3);
@@ -503,24 +532,37 @@ function startMission(opt = {}) {
     MS.marks = {}; for (const k of MS.todo) { const sp = MS.kh.spots[k], m = new THREE.Mesh(new THREE.RingGeometry(1.6, 2.1, 40), new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: .85, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(sp.pos.x, .06, sp.pos.z); MS.kh.scene.add(m); MS.marks[k] = m; }
     MS.hideMarks = MS.kh.hides.map(h => { const m = new THREE.Mesh(new THREE.RingGeometry(h.r - .25, h.r, 40), new THREE.MeshBasicMaterial({ color: 0x7ad0ff, transparent: true, opacity: .35, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(h.x, .05, h.z); MS.kh.scene.add(m); return m; });
     MS.cat = TR.makeCat(); MS.cat.position.set(-18, 0, -14); MS.cat.rotation.y = 1; MS.kh.scene.add(MS.cat);
+    MS.dog = null; MS.dogState = 'sleep'; MS.trail = []; MS.trailT = 0; MS.onCreak = false; MS.creakWarn = false;
+    if (MS.kh.hasDog && CH.ready) { MS.dog = CH.makeAnimal('dog'); MS.dog.position.copy(MS.kh.dogBed); MS.kh.scene.add(MS.dog); }
     MS.par = TR.makeHuman({ pj: [0x5a7ab8, 0x7a4a8a, 0x3a6a4a][Math.floor(Math.random() * 3)], hair: Math.floor(Math.random() * 3) }); MS.par.visible = false; MS.kh.scene.add(MS.par);
-    $('#mission').classList.add('on'); $('#quest').style.display = 'none'; $('#btnJ').textContent = '⤒'; $('#btnD').classList.remove('on'); renderMission(); tutStep(3);
-    toast('🌙 Psst! Die Katze schläft auf dem Teppich. Schleich dich an ihr vorbei (Joystick nur leicht / Shift).', 5000);
+    $('#mission').classList.add('on'); $('#mission').classList.remove('mini'); if (isTouch) setTimeout(() => $('#mission').classList.add('mini'), 7000); $('#quest').style.display = 'none'; $('#btnJ').textContent = '⤒'; $('#btnD').classList.remove('on'); renderMission(); tutStep(3);
+    toast('🌙 Psst! Die Katze schläft auf dem Teppich.' + (MS.dog ? ' Und im Korb schläft ein Hund – der hat eine gute Nase!' : '') + ' Schleich dich vorbei und meide die dunklen, knarrenden Dielen.', 5500);
   });
 }
-function renderMission() { $('#mlist').innerHTML = MS.todo.map(k => `<li class="${MS.done.includes(k) ? 'ok' : ''}">${MS.done.includes(k) ? '✅' : '⬜'} ${MS.kh.spots[k].name}</li>`).join('') + (MS.done.length === MS.todo.length ? '<li class="go">➡️ Zurück zur Wichteltür!</li>' : ''); }
+function renderMission() { $('#mlist').innerHTML = MS.todo.map(k => `<li class="${MS.done.includes(k) ? 'ok' : ''}">${MS.done.includes(k) ? '✅' : '⬜'} ${MS.kh.spots[k].name} <span style="color:#ffd27a">${'★'.repeat(MS.kh.spots[k].stars || 1)}</span></li>`).join('') + (MS.done.length === MS.todo.length ? '<li class="go">➡️ Zurück zur Wichteltür!</li>' : ''); }
 function endMission(win, why) {
   if (MS.over) return; MS.over = true;
   const back = MS.origin ? 'Zurück nach ' + MS.origin.town.dest.name : 'Zurück ins Wichteldorf';
-  if (win) { const rew = Math.min(90, 35 + S.missions * 3) + MS.hearts * 5; S.missions++; addCandy(rew); addXP(70 + MS.todo.length * 8); progress('mission'); sfx('rank'); panel(`<h2>🌟 Streich gelungen!</h2><p class="say">Am Morgen wird das Kind staunen. ${MS.hearts === 3 ? 'Niemand hat dich bemerkt!' : 'Knapp, aber geschafft!'}</p><p class="big">+${rew} 🍬</p><button class="btn" data-close>${back}</button>`); }
+  if (win) { const st = MS.todo.reduce((a, k) => a + (MS.kh.spots[k].stars || 1), 0); const rew = (Math.min(90, 35 + S.missions * 3) + MS.hearts * 5 + st * 6) * (FEST.list.includes('heilig') ? 2 : 1); const photo = morningPhoto(); S.missions++; addCandy(rew); addXP(70 + MS.todo.length * 8); progress('mission'); sfx('rank'); panel(`<h2>🌟 Streich gelungen!</h2>${photo ? `<img src="${photo}" alt="Am Morgen" style="width:100%;border-radius:12px;margin:6px 0"><p style="font-size:.8rem;opacity:.7">📸 Am Morgen: So findet das Kind die Wohnung vor.</p>` : ''}<p class="say">${MS.hearts === 3 ? 'Niemand hat dich bemerkt!' : 'Knapp, aber geschafft!'} ${'★'.repeat(st)}</p><p class="big">+${rew} 🍬</p><button class="btn" data-close>${back}</button>`); }
   else { sfx('fail'); addCandy(3); panel(`<h2>😱 Erwischt!</h2><p class="say">${why}</p><p>Zum Glück bist du gerade noch durch die Wichteltür entkommen. Versuch es nochmal!</p><button class="btn" data-close>${back}</button>`); }
   P.prev = 'walk';
   setTimeout(() => fade(() => {
-    MS.kh.scene.remove(player); if (MS.cat) CH.forget(MS.cat); if (MS.par) CH.forget(MS.par);
+    MS.kh.scene.remove(player); if (MS.cat) CH.forget(MS.cat); if (MS.par) CH.forget(MS.par); if (MS.dog) CH.forget(MS.dog);
     if (MS.origin) { const T2 = MS.origin.town; T2.scene.add(player); P.scene = T2.scene; FX.move(T2.scene); P.pos.copy(MS.origin.pos); P.prev = 'town'; }
     else { village.add(player); P.scene = village; FX.move(village); P.pos.set(W.PAD.x + 3, 0, W.PAD.z + 4); mobil.position.set(W.PAD.x, W.H(W.PAD.x, W.PAD.z) + .7, W.PAD.z); }
     $('#mission').classList.remove('on'); MS.kh = null; $('#quest').style.display = '';
   }), 50);
+}
+function morningPhoto() {
+  try {
+    const sc = MS.kh.scene, bg = sc.background.clone(), fogC = sc.fog.color.clone(); const was = player.visible; player.visible = false; if (MS.par) MS.par.visible = false;
+    const sunL = new THREE.HemisphereLight(0xfff4e0, 0x806040, 2.6); sc.add(sunL); sc.background.set(0xcfe4ff); sc.fog.color.set(0xcfe4ff);
+    const cam = new THREE.PerspectiveCamera(55, 16 / 9, .5, 300); cam.position.set(6, 24, 34); cam.lookAt(0, 0, -10);
+    const w = 640, h = 360, oldSize = renderer.getSize(new THREE.Vector2()), pr = renderer.getPixelRatio(); renderer.setPixelRatio(1); renderer.setSize(w, h, false);
+    renderer.render(sc, cam); const url = renderer.domElement.toDataURL('image/jpeg', .82);
+    renderer.setPixelRatio(pr); renderer.setSize(oldSize.x, oldSize.y, false); fit();
+    sc.remove(sunL); sc.background.copy(bg); sc.fog.color.copy(fogC); player.visible = was; return url;
+  } catch (e) { return null; }
 }
 function loseHeart(why) {
   MS.hearts--; sfx('fail'); P.land = 1; if (navigator.vibrate) try { navigator.vibrate(200); } catch (e) { }
@@ -531,8 +573,8 @@ function sees(from, yaw, to, range, cosA) { const d = to.clone().sub(from); d.y 
 function updateMission(dt) {
   const K2 = MS.kh; MS.t -= dt; MS.noise = Math.max(0, MS.noise - dt * 7);
   // Versteckt?
-  const hz = K2.hides.find(h => Math.hypot(P.pos.x - h.x, P.pos.z - h.z) < h.r); MS.hidden = !!hz && P.speed < 4.6;
-  if (MS.hidden && MS.hideName !== hz.n) { MS.hideName = hz.n; toast('🤫 Versteckt: ' + hz.n); } if (!MS.hidden) MS.hideName = '';
+  const hz = K2.hides.find(h => Math.hypot(P.pos.x - h.x, P.pos.z - h.z) < h.r); MS.hidden = (!!hz && P.speed < 4.6) || GEAR.invisT > 0;
+  const hn = hz ? hz.n : 'Unsichtbar'; if (MS.hidden && MS.hideName !== hn) { MS.hideName = hn; toast('🤫 Versteckt: ' + hn); } if (!MS.hidden) MS.hideName = '';
   MS.hideMarks.forEach(m => m.material.opacity = MS.parState !== 'sleep' || MS.catState === 'hunt' ? .5 + Math.sin(T * 6) * .3 : .25);
   // ---- Katze ----
   const c = MS.cat, cu = c.userData; cu.t += dt;
@@ -548,6 +590,26 @@ function updateMission(dt) {
     if (target && MS.catState !== 'pause') { const to = target.clone().sub(c.position); to.y = 0; if (to.length() > .5) { to.normalize(); c.position.addScaledVector(to, dt * sp); c.rotation.y = Math.atan2(-to.z, to.x); collide(c.position, K2.colliders, K2.circles, 1.6); cu.legs.forEach((l, i) => l.rotation.z = Math.sin(cu.t * 14 + i * 1.6) * .6); } }
     if (MS.catState === 'hunt' && dP < 2.4 && !MS.hidden) { sfx('meow'); const away = toP.normalize(); P.pos.addScaledVector(away, 9); P.vy = 6; P.onG = false; MS.catState = 'pause'; MS.catT = 2; FX.emit(c.position.clone().setY(2), 20, { speed: 3, life: .6, size: .4, color: 0xd8823a, grav: 4 }); if (loseHeart('Die Katze hat dich geschnappt!')) return; }
   }
+  updateTraps(dt);
+  // ---- Knarrende Dielen ----
+  const onCr = P.onG && K2.creaks.some(c => Math.abs(P.pos.x - c.x) < c.hw && Math.abs(P.pos.z - c.z) < c.hd);
+  if (onCr && !MS.onCreak && P.speed > .8) { const loud = P.speed > 4.6 ? 22 : 10; MS.noise += loud; sfx('creak'); if (!MS.creakWarn) { MS.creakWarn = true; toast('🪵 Knaaarz! Diese Diele knarrt. Geh drumherum!', 2600); } }
+  MS.onCreak = onCr;
+  // ---- Spur für den Hund ----
+  MS.trailT -= dt; if (MS.trailT <= 0) { MS.trailT = .25; MS.trail.push(P.pos.clone()); if (MS.trail.length > 400) MS.trail.shift(); }
+  // ---- Hund (folgt der Spur mit der Nase) ----
+  if (MS.dog) {
+    const dg = MS.dog, dd = dg.position.distanceTo(P.pos); dg.userData.sleep = MS.dogState === 'sleep';
+    if (MS.dogState === 'sleep') { if (MS.dogNap > 0) MS.dogNap -= dt; else if (MS.noise > 30 || (dd < 6 && P.speed > 3)) { MS.dogState = 'sniff'; MS.dogI = Math.max(0, MS.trail.length - 60); sfx('bark'); MS.noise += 8; toast('🐶 Der Hund ist wach und schnüffelt deiner Spur nach! Wirf einen Schneeball oder versteck dich.', 3500); } }
+    else {
+      let tg = null, sp = 0;
+      if (MS.dogState === 'sniff') { if (dd < 9 && !MS.hidden) { MS.dogState = 'chase'; sfx('bark'); MS.noise += 12; } else { const pt = MS.trail[Math.min(MS.dogI, MS.trail.length - 1)]; tg = pt; sp = 5.2; if (pt && dg.position.distanceTo(pt) < 1.2) MS.dogI = Math.min(MS.dogI + 1, MS.trail.length - 1); if (MS.hidden && dd < 4) { MS.dogState = 'back'; toast('🐶 «Hmm …» Der Hund verliert die Spur.'); } } }
+      else if (MS.dogState === 'chase') { tg = P.pos; sp = 7.4; if (Math.random() < dt * .8) { sfx('bark'); MS.noise += 6; } if (MS.hidden) { MS.dogState = 'sniff'; MS.dogI = Math.max(0, MS.trail.length - 8); } if (dd < 2.2) { const away = P.pos.clone().sub(dg.position).setY(0).normalize(); P.pos.addScaledVector(away, 8); P.vy = 6; P.onG = false; MS.dogState = 'back'; if (loseHeart('Der Hund hat dich angestupst und gebellt!')) return; } }
+      else if (MS.dogState === 'back') { tg = K2.dogBed; sp = 4; if (dg.position.distanceTo(K2.dogBed) < 1.2) { MS.dogState = 'sleep'; MS.trail = []; } }
+      if (MS.dogStun > 0) { MS.dogStun -= dt; tg = null; } else if (MS.lure && MS.dogState !== 'back') tg = MS.lure.pos;
+      if (tg) { const to = tg.clone().sub(dg.position); to.y = 0; if (to.length() > .4) { to.normalize(); dg.position.addScaledVector(to, dt * sp); dg.rotation.y = Math.atan2(-to.z, to.x); collide(dg.position, K2.colliders, K2.circles, 1.8); } }
+    }
+  }
   // ---- Eltern ----
   const p = MS.par, pu = p.userData;
   if (MS.parState === 'sleep') { if (MS.noise >= 55) { MS.parState = 'search'; MS.parI = 0; MS.alertT = 35; p.visible = true; p.position.copy(K2.parentPath[0]); K2.kidLight.material.opacity = 1; sfx('fail'); toast('😨 Zu laut! Mama/Papa ist aufgewacht und sucht mit der Taschenlampe. Versteck dich!', 4000); } }
@@ -556,6 +618,9 @@ function updateMission(dt) {
     if (MS.parState === 'search') { target = K2.parentPath[MS.parI]; if (p.position.distanceTo(target) < 1.5) MS.parI = (MS.parI + 1) % K2.parentPath.length; MS.alertT -= dt; if (MS.alertT <= 0) MS.parState = 'back'; }
     else if (MS.parState === 'chase') { target = P.pos; sp = 6.2; if (MS.hidden) { MS.lostT += dt; if (MS.lostT > 2) { MS.parState = 'search'; toast('🤔 «Hm … war wohl nichts.»'); } } else MS.lostT = 0; }
     else if (MS.parState === 'back') { target = K2.parentPath[0]; if (p.position.distanceTo(target) < 1.5) { MS.parState = 'sleep'; p.visible = false; MS.noise = 20; K2.kidLight.material.opacity = 0; toast('😴 Alle schlafen wieder. Weiter geht\'s!'); } }
+    if (MS.lure && MS.parState !== 'back') { target = MS.lure.pos; sp = 5; }
+    for (const tr of MS.traps || []) if (tr.k === 'banane' && !tr.used && p.visible && p.position.distanceTo(tr.pos) < 2.5) { tr.used = true; P.scene.remove(tr.m); MS.parStun = 4; MS.parState = 'back'; sfx('fail'); toast('🍌 Rutsch! Mama/Papa ist ausgerutscht und schlurft brummelnd zurück ins Bett.', 3500); }
+    if (MS.parStun > 0) { MS.parStun -= dt; target = null; TR.animateHuman(p, dt, 0); }
     if (target) { const to = target.clone().sub(p.position); to.y = 0; if (to.length() > .3) { to.normalize(); p.position.addScaledVector(to, dt * sp); const ry = Math.atan2(to.x, to.z); let dd = ry - p.rotation.y; while (dd > Math.PI) dd -= Math.PI * 2; while (dd < -Math.PI) dd += Math.PI * 2; p.rotation.y += dd * Math.min(1, dt * 4); collide(p.position, K2.colliders, [], 2); TR.animateHuman(p, dt, sp); } }
     pu.cone.material.opacity = .08 + Math.sin(T * 7) * .015;
     if (MS.parState !== 'back' && !MS.hidden && sees(p.position, p.rotation.y, P.pos, 22, .88)) { MS.seenT += dt; if (MS.seenT > .5 && MS.parState === 'search') { MS.parState = 'chase'; toast('😲 «Was war das?!» Lauf und versteck dich!', 2500); sfx('fail'); } } else MS.seenT = Math.max(0, MS.seenT - dt);
@@ -567,8 +632,106 @@ function updateMission(dt) {
   $('#noisebar').style.width = Math.min(100, MS.noise / .55) + '%'; $('#noisebar').style.background = MS.noise > 40 ? '#ff4a4a' : MS.noise > 25 ? '#ffb347' : '#6fe39a';
   // Streich halten
   const holding = (holdA || K.KeyE) && near && near.t === 'prank';
-  if (holding) { MS.hold += dt; MS.noise += dt * 3; $('#hold').style.width = Math.min(100, MS.hold / 2.2 * 100) + '%'; if (MS.hold >= 2.2) { const s = K2.spots[near.k]; s.done(); MS.done.push(near.k); if (MS.marks[near.k]) K2.scene.remove(MS.marks[near.k]); MS.hold = 0; sfx('star'); toast('✨ ' + s.name + ' – erledigt!'); renderMission(); } } else { MS.hold = Math.max(0, MS.hold - dt * 2); $('#hold').style.width = Math.min(100, MS.hold / 2.2 * 100) + '%'; }
+  if (holding) { MS.hold += dt; MS.noise += dt * 3; const need = 1.2 + (K2.spots[near.k].stars || 1) * .6; $('#hold').style.width = Math.min(100, MS.hold / need * 100) + '%'; if (MS.hold >= need) { const s = K2.spots[near.k]; s.done(); MS.done.push(near.k); if (MS.marks[near.k]) K2.scene.remove(MS.marks[near.k]); MS.hold = 0; sfx('star'); toast('✨ ' + s.name + ' – erledigt!'); renderMission(); } } else { MS.hold = Math.max(0, MS.hold - dt * 2); $('#hold').style.width = Math.min(100, MS.hold / 2.2 * 100) + '%'; }
 }
+
+// ================= Wichtel-Laden: Gadgets & Wichtelmobile =================
+const GEARMAT = { schlaf: new THREE.MeshStandardMaterial({ color: 0xc89aff, emissive: 0x8a4aff, emissiveIntensity: 1.6 }), feder: new THREE.MeshStandardMaterial({ color: 0xfff6d0, emissive: 0xffd27a, emissiveIntensity: .6 }) };
+const GEAR = { invisT: 0, invisCd: 0, boostT: 0, boostCd: 0, fuel: 4, riding: false, deer: null };
+const ITEMS = {
+  kanone: { i: '🌨️', n: 'Schneeball-Kanone', p: 60, d: 'Feuert 6 Schneebälle auf einmal.', tool: 1 },
+  konfetti: { i: '🎉', n: 'Konfetti-Blaster', p: 80, d: 'Katze und Hund erschrecken und rennen weg.', tool: 1 },
+  feder: { i: '🪶', n: 'Kitzelfeder-Werfer', p: 70, d: 'Getroffene Tiere müssen lachen und bleiben 5 Sekunden liegen.', tool: 1 },
+  schlaf: { i: '💤', n: 'Schlafstaub-Pistole', p: 140, d: 'Wer getroffen wird, schläft sofort ein – sogar Mama und Papa!', tool: 1 },
+  muetze: { i: '🎩', n: 'Unsichtbarkeits-Mütze', p: 150, d: '8 Sekunden unsichtbar für Menschen und Tiere.', tool: 1 },
+  schlitten: { i: '🛷', n: 'Raketen-Schlitten', p: 180, d: '6 Sekunden Turbo mit Raketenflammen.', tool: 1 },
+  jetpack: { i: '🚀', n: 'Wichtel-Jetpack', p: 220, d: 'Sprung-Knopf gedrückt halten = hochfliegen. Lädt sich von selbst auf.' },
+  rentier: { i: '🦌', n: 'Eigenes Rentier', p: 400, d: 'Zum Reiten: doppelt so schnell und hohe Sprünge. Taste R / 🦌-Knopf.', tool: 1 },
+  magnet: { i: '🧲', n: 'Glitzer-Magnet', p: 120, d: 'Glitzersterne werden aus grosser Entfernung angezogen.' },
+  leim: { i: '🍯', n: 'Leim-Falle', p: 25, d: 'Hinlegen: Katze oder Hund kleben 8 Sekunden fest.', tool: 1, cons: 1 },
+  wecker: { i: '⏰', n: 'Wecker-Ablenkung', p: 35, d: 'Hinlegen: klingelt nach 3 Sekunden, alle laufen hin.', tool: 1, cons: 1 },
+  banane: { i: '🍌', n: 'Bananenschale', p: 20, d: 'Hinlegen: Mama/Papa rutscht aus und geht zurück ins Bett.', tool: 1, cons: 1 },
+  doppel: { i: '⛄', n: 'Schneemann-Doppelgänger', p: 45, d: 'Ein Mini-Schneemann lenkt Katze und Hund ab.', tool: 1, cons: 1 }
+};
+const MOBILS = { classic: { n: 'Klassik-Wichtelmobil', p: 0, sp: 1, c: 0xc4161c, d: 'Das gute alte Wichtelmobil.' }, turbo: { n: 'Turbo-Schlitten', p: 250, sp: 1.3, c: 0x1a7a4a, d: '30 % schneller, grüner Lack.' }, jet: { n: 'Polar-Jet', p: 600, sp: 1.65, c: 0xc8d0dc, d: 'Silberner Düsen-Schlitten, 65 % schneller.' }, gold: { n: 'Gold-Express', p: 1000, sp: 2, c: 0xd8a62a, d: 'Doppelt so schnell und glänzt wie ein Stern.' } };
+const has = k => ITEMS[k].cons ? (S.inv[k] || 0) > 0 : !!S.inv[k];
+function toolList() { return Object.keys(ITEMS).filter(k => ITEMS[k].tool && has(k)); }
+function renderTool() {
+  const b = document.getElementById('btnT'), sw = document.getElementById('btnTs'); const L = toolList();
+  if (!L.length) { b.style.display = sw.style.display = 'none'; return; }
+  if (!L.includes(S.tool)) S.tool = L[0];
+  b.style.display = 'grid'; sw.style.display = L.length > 1 ? 'grid' : 'none';
+  b.innerHTML = ITEMS[S.tool].i + (ITEMS[S.tool].cons ? `<small>${S.inv[S.tool]}</small>` : '');
+}
+function cycleTool() { const L = toolList(); if (L.length < 2) return; S.tool = L[(L.indexOf(S.tool) + 1) % L.length]; renderTool(); toast(ITEMS[S.tool].i + ' ' + ITEMS[S.tool].n, 1200); sfx('click'); }
+function useTool() {
+  const k = S.tool; if (!k || !has(k) || P.mode === 'ui' || P.mode === 'title') return;
+  const fw = new THREE.Vector3(Math.sin(player.rotation.y), 0, Math.cos(player.rotation.y));
+  if (k === 'kanone') { for (let i = 0; i < 6; i++) setTimeout(() => throwBall('snow', (i - 2.5) * .07), i * 70); }
+  else if (k === 'feder' || k === 'schlaf') { if (k === 'schlaf' && (GEAR.sleepCd || 0) > 0) { toast('💤 Lädt noch …', 1000); return; } throwBall(k); if (k === 'schlaf') GEAR.sleepCd = 6; }
+  else if (k === 'konfetti') {
+    for (let i = 0; i < 4; i++) FX.emit(P.pos.clone().addScaledVector(fw, 1 + i * 1.2).setY(P.pos.y + 1), 18, { speed: 4, life: 1.2, size: .3, grav: 3, glow: true, color: [0xff4a6a, 0xffd27a, 0x6ad8ff, 0x8aff6a][i] });
+    sfx('star');
+    if (P.mode === 'mission') { MS.noise += 4; for (const [an, nm] of [[MS.cat, 'cat'], [MS.dog, 'dog']]) if (an) { const d = an.position.clone().sub(P.pos); if (d.length() < 11 && d.normalize().dot(fw) > .3) gearHit(nm, 'konfetti'); } }
+  }
+  else if (k === 'muetze') { if (GEAR.invisCd > 0) { toast('🎩 Die Mütze muss sich noch aufladen (' + Math.ceil(GEAR.invisCd) + ' s)', 1400); return; } GEAR.invisT = 8; GEAR.invisCd = 30; sfx('star'); toast('🎩 Unsichtbar! 8 Sekunden …', 1600); }
+  else if (k === 'schlitten') { if (GEAR.boostCd > 0) { toast('🛷 Raketen kühlen ab (' + Math.ceil(GEAR.boostCd) + ' s)', 1400); return; } GEAR.boostT = 6; GEAR.boostCd = 20; sfx('whoosh'); if (P.mode === 'mission') MS.noise += 15; }
+  else if (k === 'rentier') toggleRide();
+  else if (ITEMS[k].cons) {
+    if (P.mode !== 'mission' && k !== 'doppel') { toast(ITEMS[k].i + ' Das legst du am besten in einem Kinderhaus hin.', 1800); return; }
+    S.inv[k]--; save(); renderTool();
+    const pos = P.pos.clone().setY(0), m = k === 'doppel' ? MD.makeSnowman(.3) : new THREE.Mesh(k === 'leim' ? new THREE.CircleGeometry(1.1, 20) : k === 'wecker' ? new THREE.CylinderGeometry(.4, .4, .25, 16) : new THREE.TorusGeometry(.35, .12, 6, 12, 3.4), new THREE.MeshStandardMaterial({ color: { leim: 0xd8a020, wecker: 0xc4161c, banane: 0xf4d030 }[k] || 0xffffff, roughness: .4, transparent: k === 'leim', opacity: .8 }));
+    if (k === 'leim') { m.rotation.x = -Math.PI / 2; pos.y = .05; } else if (k === 'wecker') { m.rotation.x = Math.PI / 2; pos.y = .3; } else if (k === 'banane') { m.rotation.x = -Math.PI / 2; pos.y = .1; }
+    m.position.copy(pos); P.scene.add(m);
+    if (P.mode === 'mission') { MS.traps = MS.traps || []; MS.traps.push({ k, pos, m, t: k === 'wecker' ? 3 : 0 }); }
+    toast(ITEMS[k].i + ' ' + ITEMS[k].n + ' liegt bereit.', 1400); sfx('click');
+  }
+}
+function gearHit(who, kd) {
+  const nm = who === 'cat' ? 'Die Katze' : who === 'dog' ? 'Der Hund' : 'Mama/Papa';
+  if (who === 'par') { if (kd === 'schlaf') { MS.parState = 'back'; MS.parStun = 2.5; toast('💤 Volltreffer! Mama/Papa gähnt riesig und schlurft schlafend zurück ins Bett.', 3500); sfx('star'); } return; }
+  if (kd === 'schlaf') { if (who === 'cat') { MS.catState = 'sleep'; MS.catT = 25; } else { MS.dogState = 'sleep'; MS.dogNap = 25; } toast('💤 ' + nm + ' schläft tief und fest ein. Zzz …', 2500); sfx('star'); }
+  else if (kd === 'feder') { if (who === 'cat') { MS.catState = 'pause'; MS.catT = 5; } else MS.dogStun = 5; toast('🪶 Kitzel-kitzel! ' + nm + ' kugelt sich vor Lachen.', 2200); }
+  else if (kd === 'konfetti') { if (who === 'cat') { if (MS.catState !== 'sleep') { MS.catState = 'scared'; MS.catT = 5; } } else MS.dogState = 'back'; toast('🎉 ' + nm + ' erschrickt und rennt weg!', 2000); }
+  else { if (who === 'cat') { if (MS.catState !== 'sleep') { MS.catState = 'scared'; MS.catT = 4; sfx('meow'); toast('❄️ Treffer! Die Katze rennt davon.'); } } else if (MS.dogState !== 'sleep') { MS.dogState = 'back'; sfx('bark'); toast('❄️ Treffer! Der Hund trottet beleidigt in seinen Korb.'); } }
+}
+function updateTraps(dt) {
+  MS.lure = null;
+  for (const tr of MS.traps || []) {
+    if (tr.k === 'wecker' && !tr.used) { tr.t -= dt; if (tr.t <= 0) { if (!tr.ring) { tr.ring = 8; sfx('bell'); toast('⏰ RRRING! Alle wollen wissen, was da klingelt …', 2500); MS.noise += 10; if (MS.parState === 'sleep') { MS.parState = 'search'; MS.alertT = 12; MS.par.visible = true; MS.par.position.copy(MS.kh.parentPath[0]); } if (MS.catState === 'sleep') MS.catState = 'hunt'; } tr.ring -= dt; tr.m.rotation.z = Math.sin(T * 40) * .3; MS.lure = tr; if (tr.ring <= 0) { tr.used = true; P.scene.remove(tr.m); } } }
+    if (tr.k === 'doppel' && !tr.used) { tr.t += dt; if (tr.t < 12) { if (!MS.lure) MS.lure = tr; } else { tr.used = true; P.scene.remove(tr.m); } }
+    if (tr.k === 'leim' && !tr.used) for (const [an, nm] of [[MS.cat, 'cat'], [MS.dog, 'dog']]) if (an && an.position.distanceTo(tr.pos) < 1.6) { tr.used = true; P.scene.remove(tr.m); if (nm === 'cat') { MS.catState = 'pause'; MS.catT = 8; } else MS.dogStun = 8; toast('🍯 Pappig! ' + (nm === 'cat' ? 'Die Katze' : 'Der Hund') + ' klebt fest.', 2200); }
+  }
+  if (MS.lure && MS.cat && MS.catState === 'hunt') { const to = MS.lure.pos.clone().sub(MS.cat.position).setY(0); if (to.length() > 1) { MS.cat.position.addScaledVector(to.normalize(), dt * 6); MS.cat.rotation.y = Math.atan2(-to.z, to.x); } }
+}
+function updateGear(dt) {
+  GEAR.invisCd = Math.max(0, GEAR.invisCd - dt); GEAR.boostCd = Math.max(0, GEAR.boostCd - dt); GEAR.sleepCd = Math.max(0, (GEAR.sleepCd || 0) - dt);
+  if (GEAR.invisT > 0) { GEAR.invisT -= dt; player.traverse(o => { if (o.material && !o.userData.keepOp) { o.material.transparent = true; o.material.opacity = GEAR.invisT > 0 ? .22 : 1; } }); }
+  if (GEAR.boostT > 0) { GEAR.boostT -= dt; FX.emit(P.pos.clone().setY(P.pos.y + .4).addScaledVector(new THREE.Vector3(Math.sin(player.rotation.y), 0, Math.cos(player.rotation.y)), -.6), 3, { speed: 1, life: .4, size: .3, grav: -1, glow: true, color: 0xff8a2a }); }
+  // Jetpack: Sprung gedrückt halten
+  if (S.inv.jetpack && (P.mode === 'walk' || P.mode === 'town' || P.mode === 'mission') && (K.Space || holdJ) && !P.onG && GEAR.fuel > 0 && P.vy < 7) { P.vy += 26 * dt; GEAR.fuel -= dt; FX.emit(P.pos.clone().setY(P.pos.y + .2), 2, { speed: .6, life: .35, size: .25, grav: -2, glow: true, color: 0xffb040 }); }
+  else if (P.onG) GEAR.fuel = Math.min(4, GEAR.fuel + dt * 1.5);
+  if (GEAR.riding && GEAR.deer) { const d = GEAR.deer; d.position.set(P.pos.x, P.pos.y - .05, P.pos.z); d.rotation.y = player.rotation.y; d.userData.legs && d.userData.legs.forEach((l, i) => l.rotation.x = Math.sin(T * 12 + i * 1.6) * Math.min(1, P.speed / 6) * .6); }
+}
+function speedMul() { return (GEAR.boostT > 0 ? 2.2 : 1) * (GEAR.riding ? 1.9 : 1); }
+function toggleRide() {
+  if (!(P.mode === 'walk' || P.mode === 'town')) { toast('🦌 Dein Rentier wartet draussen.', 1500); return; }
+  GEAR.riding = !GEAR.riding;
+  if (GEAR.riding) { if (!GEAR.deer) { GEAR.deer = MD.makeReindeer(); GEAR.deer.scale.setScalar(.75); } P.scene.add(GEAR.deer); toast('🦌 Hü! Du reitest auf deinem Rentier.', 1500); }
+  else { if (GEAR.deer && GEAR.deer.parent) GEAR.deer.parent.remove(GEAR.deer); toast('🦌 Abgestiegen.', 1000); }
+}
+function shop(tab = 'gear') {
+  const L = tab === 'gear' ? Object.entries(ITEMS).map(([k, it]) => `<div class="shopit"><b>${it.i} ${it.n}</b><span>${it.d}</span><button class="btn ${has(k) && !it.cons ? 'ghost' : ''}" data-buy="${k}" ${has(k) && !it.cons ? 'disabled' : ''}>${has(k) && !it.cons ? '✓ Gekauft' : it.p + ' 🍬' + (it.cons ? ` (hast ${S.inv[k] || 0})` : '')}</button></div>`).join('')
+    : Object.entries(MOBILS).map(([k, m]) => `<div class="shopit"><b>✈️ ${m.n}</b><span>${m.d}</span><button class="btn ${S.mob === k ? 'ghost' : ''}" data-mob="${k}">${S.mobils.includes(k) ? (S.mob === k ? '✓ Aktiv' : 'Benutzen') : m.p + ' 🍬'}</button></div>`).join('');
+  const p = panel(`<h2>🛒 Wichtel-Laden</h2><div class="sw"><button class="opt ${tab === 'gear' ? 'on' : ''}" data-tab="gear">Erfindungen</button><button class="opt ${tab === 'mob' ? 'on' : ''}" data-tab="mob">Wichtelmobile</button></div><p style="font-size:.8rem;opacity:.75">Du hast ${S.candy} 🍬. Alles ist harmlos: Niemand wird verletzt, alle werden nur ausgetrickst.</p><div class="shoplist">${L}</div><button class="btn ghost" id="shopX">Schliessen</button>`);
+  p.addEventListener('click', e => {
+    const t = e.target.closest('[data-tab]'); if (t) { shop(t.dataset.tab); return; }
+    const b = e.target.closest('[data-buy]'); if (b) { const k = b.dataset.buy, it = ITEMS[k]; if (S.candy < it.p) { sfx('fail'); toast('Zu wenig Zuckerstangen!'); return; } addCandy(-it.p); if (it.cons) S.inv[k] = (S.inv[k] || 0) + 1; else S.inv[k] = 1; S.tool = it.tool ? k : S.tool; save(); renderTool(); sfx('coin'); toast('🎁 ' + it.n + ' gekauft!'); shop('gear'); return; }
+    const mb = e.target.closest('[data-mob]'); if (mb) { const k = mb.dataset.mob, m = MOBILS[k]; if (!S.mobils.includes(k)) { if (S.candy < m.p) { sfx('fail'); toast('Zu wenig Zuckerstangen!'); return; } addCandy(-m.p); S.mobils.push(k); sfx('coin'); toast('✈️ ' + m.n + ' gehört jetzt dir!'); } S.mob = k; save(); paintMobil(); shop('mob'); return; }
+    if (e.target.id === 'shopX') closePanel();
+  });
+}
+function paintMobil() { const m = MOBILS[S.mob] || MOBILS.classic; [mobil, FL && FL.mobil].forEach(o => o && o.traverse(x => { if (x.isMesh && x.material && x.material.userData && x.material.userData.body) x.material.color.set(m.c); })); }
 
 // ================= Weltreise =================
 const TOWNS = {}; let TOWN = null, FL = null, TRV = null;
@@ -612,7 +775,8 @@ function travelTo(dest, express) {
   fade(() => {
     if (player.parent) player.parent.remove(player);
     FL = FL || TR.buildFlight(); FL.scene.add(player); player.position.set(-.5, .55, 0); player.rotation.set(0, Math.PI / 2, 0); player.scale.setScalar(1.2); FL.mobil.add(player);
-    TRV = { dest, t: 0, dur: 6, express }; P.scene = FL.scene; P.mode = 'travel'; FX.move(FL.scene);
+    TRV = { dest, t: 0, dur: 6, express, self: !express }; P.scene = FL.scene; P.mode = 'travel'; FX.move(FL.scene); FL.beacon.visible = false; FL.mobil.rotation.set(0, Math.PI / 2, 0);
+    if (TRV.self) { const from = TOWN ? TOWN.dest : { x: .5, y: .08 }, to = dest || { x: .5, y: .08 }; const md = Math.hypot(to.x - from.x, (to.y - from.y) * .5); TRV.dist = 500 + md * 2200; FL.setup(TRV.dist, Math.random() * Math.PI * 2); TRV.dur = 9999; setTimeout(() => toast('🧭 Du fliegst selbst! Lenk mit Joystick/WASD zum leuchtenden Turm. Springen = Turbo.', 5000), 700); }
     $('#travelbar').classList.add('on'); $('#trtext').textContent = (dest ? 'Flug nach ' + dest.name : 'Flug nach Hause ins Wichteldorf') + (express ? ' (Wichtel-Express)' : '');
     $('#quest').style.display = 'none'; sfx('bell');
   });
@@ -649,7 +813,9 @@ function drawMap() {
 $('#hMap').onclick = toggleMap; $('#map').onclick = toggleMap;
 $('#hTasks').onclick = () => { renderTasks(); $('#taskbox').classList.toggle('on'); };
 $('#hMenu').onclick = () => {
-  const p = panel(`<h2>☰ Menü</h2><button class="btn" id="mSound">${S.sound ? '🔊 Ton an' : '🔇 Ton aus'}</button><button class="btn" id="mMusic">${S.music ? '🎵 Musik an' : '🎵 Musik aus'}</button><div class="help"><h3>Steuerung</h3><p><b>Handy:</b> Joystick links = laufen (weit drücken = rennen) · Bildschirm wischen = Kamera · ✋ = Aktion · ⤒ = Springen (2x = Doppelsprung, halten = gleiten) · Schneeball-Knopf = werfen</p><p><b>Computer:</b> WASD/Pfeile = laufen · Shift = rennen/schleichen · Maus ziehen = Kamera · Mausrad = Zoom · E = Aktion · Leertaste = Springen (2x = Doppelsprung, gedrückt halten = mit der Mütze gleiten) · F = Schneeball · B = Bauen · M = Karte</p><p><b>Tipp:</b> Über Kisten kommst du auf die Dächer!</p><p><b>Wichtelmobil:</b> lenken & steigen mit Joystick/WASD · ⬇ = sinken · 🚀/Leertaste = Turbo</p></div><a class="btn ghost" href="index.html">Zurück zur Website</a><button class="btn ghost" id="mReset">Spielstand löschen</button><button class="btn" data-close>Weiterspielen</button>`, 'wide');
+  const p = panel(`<h2>☰ Pause</h2><div class="sw" id="mGfx">Grafik: ${['auto', 'nice', 'fast'].map(g => `<button class="opt ${S.gfx === g ? 'on' : ''}" data-g="${g}">${{ auto: 'Automatisch', nice: 'Schön', fast: 'Schnell' }[g]}</button>`).join('')}</div><button class="btn ghost" id="mCode">💾 Speichercode (für anderes Gerät)</button><div id="mCodeBox"></div><button class="btn" id="mSound">${S.sound ? '🔊 Ton an' : '🔇 Ton aus'}</button><button class="btn" id="mMusic">${S.music ? '🎵 Musik an' : '🎵 Musik aus'}</button><div class="help"><h3>Steuerung</h3><p><b>Handy:</b> Joystick links = laufen (weit drücken = rennen) · Bildschirm wischen = Kamera · ✋ = Aktion · ⤒ = Springen (2x = Doppelsprung, halten = gleiten) · Schneeball-Knopf = werfen</p><p><b>Computer:</b> WASD/Pfeile = laufen · Shift = rennen/schleichen · Maus ziehen = Kamera · Mausrad = Zoom · E = Aktion · Leertaste = Springen (2x = Doppelsprung, gedrückt halten = mit der Mütze gleiten) · F = Schneeball · B = Bauen · M = Karte</p><p><b>Tipp:</b> Über Kisten kommst du auf die Dächer!</p><p><b>Wichtelmobil:</b> lenken & steigen mit Joystick/WASD · ⬇ = sinken · 🚀/Leertaste = Turbo</p></div><a class="btn ghost" href="index.html">Zurück zur Website</a><button class="btn ghost" id="mReset">Spielstand löschen</button><button class="btn" data-close>Weiterspielen</button>`, 'wide');
+  $('#mGfx').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; S.gfx = b.dataset.g; save(); toast('Grafik wird neu geladen …'); setTimeout(() => location.reload(), 600); };
+  $('#mCode').onclick = () => { const code = btoa(unescape(encodeURIComponent(JSON.stringify(S)))); $('#mCodeBox').innerHTML = `<p style="font-size:.8rem">Kopiere diesen Code und füge ihn auf dem anderen Gerät hier ein:</p><textarea id="mCodeT" style="width:100%;height:70px;font-size:.6rem;border-radius:8px">${code}</textarea><button class="btn ghost" id="mLoad">Code laden</button>`; $('#mLoad').onclick = () => { try { const o = JSON.parse(decodeURIComponent(escape(atob($('#mCodeT').value.trim())))); if (!o || typeof o.xp !== 'number') throw 0; localStorage.setItem(SKEY, JSON.stringify(Object.assign(def(), o))); toast('✅ Spielstand geladen!'); setTimeout(() => location.reload(), 700); } catch (e) { toast('❌ Der Code stimmt nicht.'); } }; };
   $('#mSound').onclick = () => { S.sound = !S.sound; if (master) master.gain.value = S.sound ? .9 : 0; save(); $('#mSound').textContent = S.sound ? '🔊 Ton an' : '🔇 Ton aus'; };
   $('#mMusic').onclick = () => { S.music = !S.music; if (musicGain) musicGain.gain.value = S.music ? .12 : 0; save(); $('#mMusic').textContent = S.music ? '🎵 Musik an' : '🎵 Musik aus'; };
   $('#mReset').onclick = () => { if ($('#mReset').dataset.sure) { localStorage.removeItem(SKEY); location.reload(); } else { $('#mReset').dataset.sure = 1; $('#mReset').textContent = 'Wirklich? Nochmal tippen'; } };
@@ -778,6 +944,39 @@ function questTarget() {
 }
 function renderQuest() { const s = curStep(), q = qState(), el = $('#quest'); if (!el) return; if (!s) { el.innerHTML = '<small>Dorfheld</small><b>Alle Kapitel geschafft! Tagesaufgaben gibt es im Rathaus.</b>'; return; } el.innerHTML = `<small>${Q[q.ch].t}</small><b>${s.txt}${s.n ? ' <span>' + q.n + '/' + s.n + '</span>' : ''}</b><i id="qtimer"></i>`; }
 function renderQuestTimer() { const e = $('#qtimer'); if (e) e.textContent = Math.max(0, Math.ceil(QS.timer)) + ' s'; }
+// ================= Wetter =================
+const WX = { kind: 'schnee', t: 90, fog: .0075, snowMul: 1, wind: 0, tgt: { fog: .0075, snowMul: 1, wind: 0 } };
+const WXK = { klar: { fog: .0045, snowMul: .15, wind: 0, txt: '🌌 Klare Polarnacht – perfekt für Nordlichter!' }, schnee: { fog: .0075, snowMul: 1, wind: .3, txt: '❄️ Es schneit leise im Wichteldorf.' }, sturm: { fog: .02, snowMul: 3.2, wind: 5, txt: '🌨️ Schneesturm! Kaum Sicht – bleib in der Nähe der Häuser.' }, nebel: { fog: .03, snowMul: .3, wind: .2, txt: '🌫️ Dichter Nebel zieht über den See.' } };
+function updateWeather(dt) {
+  WX.t -= dt; if (WX.t <= 0) { const ks = Object.keys(WXK); let k; do k = ks[Math.floor(Math.random() * ks.length)]; while (k === WX.kind); if (k === 'sturm' && Math.random() < .5) k = 'schnee'; WX.kind = k; WX.t = 100 + Math.random() * 120; Object.assign(WX.tgt, WXK[k]); if (P.scene === village && P.mode !== 'title') toast(WXK[k].txt, 3500); }
+  const L = (a, b) => a + (b - a) * Math.min(1, dt * .25);
+  WX.fog = L(WX.fog, WX.tgt.fog); WX.snowMul = L(WX.snowMul, WX.tgt.snowMul); WX.wind = L(WX.wind, WX.tgt.wind);
+  village.fog.density = WX.fog; snow.userData.mul = WX.snowMul; snow.userData.wind = WX.wind;
+  snow.material.opacity = Math.min(1, .35 + WX.snowMul * .3);
+}
+
+// ================= Feste (nach echtem Datum) =================
+const FEST = { list: [], objs: [] };
+function festivals() {
+  const d = new Date(), m = d.getMonth() + 1, day = d.getDate(), key = d.getFullYear() + '-';
+  const say = [];
+  if ((m === 11 && day >= 1) || (m === 12 && day <= 5)) { FEST.list.push('laterne'); say.push('🏮 Laternen-Zeit! Am Abend laufen die Wichtel mit Laternen durchs Dorf.'); }
+  if (m === 12 && day >= 1 && day <= 6) { FEST.list.push('klaus'); say.push('🎅 Der Samichlaus ist im Dorf! Er wartet beim Rathaus.' + (day === 6 ? ' Heute ist Samichlaustag!' : '')); }
+  if (m === 12 && day >= 7 && day <= 23) { FEST.list.push('markt'); say.push('🎄 Weihnachtsmarkt-Nächte: Auf dem Markt gibt es heute doppelte Belohnungen beim Café.'); }
+  if (m === 12 && day >= 24 && day <= 26) { FEST.list.push('heilig'); say.push('🎁 Heiligabend! Streiche bei Kindern geben heute doppelt Zuckerstangen.'); }
+  if ((m === 12 && day === 31) || (m === 1 && day === 1)) { FEST.list.push('silvester'); say.push('🎆 Silvester! Um Mitternacht (und jede Minute) knallt Feuerwerk über dem Dorf.'); }
+  if (m === 1 && day >= 2 && day <= 6) { FEST.list.push('olymp'); say.push('🏅 Wichtel-Olympiade! Das Ringrennen gibt dreifache Belohnung.'); }
+  // Laternen: jeder Wichtel trägt eine leuchtende Laterne
+  if (FEST.list.includes('laterne')) npcs.forEach((n, i) => { const g = new THREE.Group(); const l = new THREE.Mesh(new THREE.SphereGeometry(.12, 12, 10), new THREE.MeshStandardMaterial({ color: [0xffb040, 0xff6a6a, 0x9fd0ff, 0xffe070][i % 4], emissive: [0xffb040, 0xff6a6a, 0x9fd0ff, 0xffe070][i % 4], emissiveIntensity: 2.2 })); l.position.set(.35, .75, .25); const st = new THREE.Mesh(new THREE.CylinderGeometry(.01, .01, .5, 4), new THREE.MeshStandardMaterial({ color: 0x3a2a1a })); st.position.set(.35, 1.05, .2); st.rotation.x = .4; g.add(l, st); n.m.add(g); });
+  if (FEST.list.includes('klaus')) {
+    const k = MD.makeWichtel({ coat: 'coatRed', hat: 0xc4161c, beard: true }); k.scale.setScalar(1.5); const dp = doorPos('rathaus'); k.position.set(dp.x + 3, W.H(dp.x + 3, dp.z + 3), dp.z + 3); village.add(k); FEST.klaus = k;
+  }
+  if (say.length) setTimeout(() => toast(say.join(' '), 6000), 5000);
+}
+function updateFest(dt) {
+  if (FEST.klaus && P.scene === village) { MD.animateWichtel(FEST.klaus, dt, 0, { talk: FEST.klaus.position.distanceTo(P.pos) < 4 }); const d = FEST.klaus.position.distanceTo(P.pos); const tk = today(); if (d < 2.8 && S.fest.klaus !== tk) { S.fest.klaus = tk; addCandy(new Date().getDate() === 6 ? 60 : 20); addXP(20); sfx('bell'); toast('🎅 «Ho ho! Du warst ein fleissiger Wichtel.» Der Samichlaus schenkt dir Nüssli, Mandarinli und Zuckerstangen!', 5000); save(); } }
+  if (FEST.list.includes('silvester') && P.scene === village) { const d = new Date(); FEST.fwT = (FEST.fwT || 0) - dt; if (FEST.fwT <= 0 && (d.getHours() >= 18 || d.getHours() < 2)) { FEST.fwT = 60; fireworks(); } }
+}
 // Feuerwerk über dem Dorfplatz
 function fireworks() {
   const cols = [0xff4a4a, 0xffd27a, 0x7ad0ff, 0x8aff9a, 0xff7ae0, 0xffffff]; let k = 0;
@@ -809,7 +1008,10 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(.05, (now - last) / 1000); last = now; T += dt;
   if (kakaoT > 0) kakaoT -= dt;
+  updateNeeds(dt); updateWeather(dt); updateFest(dt); updateGear(dt);
+  { const ws = (P.mode === 'town' || P.mode === 'mission') ? .72 : 1; if (P.mode !== 'express' && P.mode !== 'travel' && player.scale.x !== ws) player.scale.setScalar(ws); }
   // Tag/Nacht (Polarnacht mit kurzer Dämmerung)
+  fpsAcc += now - (PREVF || now); PREVF = now; fpsN++; if (fpsAcc > 2500 && !TEST) { const fps = fpsN * 1000 / fpsAcc; fpsAcc = 0; fpsN = 0; const np = fps < 28 ? Math.max(.6, PR - .15) : fps > 55 ? Math.min(PRMAX, PR + .1) : PR; if (Math.abs(np - PR) > .01) { PR = np; renderer.setPixelRatio(PR); fit(); } }
   dayT = (dayT + dt / 600) % 1; const day = Math.pow(Math.max(0, Math.sin(dayT * Math.PI * 2)), 1.2) * .8;
   sky.material.uniforms.uTime.value = T; sky.material.uniforms.uNight.value = 1 - day;
   hemi.intensity = .75 + day * .9; sun.intensity = 1.2 + day * 1.4; sun.color.setRGB(.75 + day * .25, .82 + day * .1, 1 - day * .15);
@@ -824,6 +1026,8 @@ function frame(now) {
     const shift = K.ShiftLeft || K.ShiftRight;
     let sp = P.mode === 'mission' ? (shift || (joy.on && mag < .55) ? 2.4 : 6.5) : (shift || (joy.on && mag > .9) ? 9 : 5);
     if (kakaoT > 0 && P.mode !== 'mission') sp *= 1.45;
+    if (S.food < 15 || S.energy < 15) sp *= .75;
+    sp *= speedMul();
     if (P.mode === 'mission') sp *= 1.6;
     const fx = -Math.sin(CAM.yaw), fz = -Math.cos(CAM.yaw);
     const mx = (fx * iy + -fz * ix) * mag * sp, mz = (fz * iy + fx * ix) * mag * sp;
@@ -850,7 +1054,7 @@ function frame(now) {
     } else if (P.pos.y > gy + .05) { P.onG = false; P.airT += dt; }
     P.flip = Math.max(0, P.flip - dt * 2.2); P.land = Math.max(0, P.land - dt * 5); P.cheer = Math.max(0, P.cheer - dt); P.throwT = Math.max(0, P.throwT - dt);
     player.position.copy(P.pos);
-    MD.animateWichtel(player, dt, P.onG ? P.speed : 0, { air: !P.onG, vy: P.vy, glide: P.glide, flip: P.flip, land: P.land, cheer: P.cheer, throwT: P.throwT, sneak: P.mode === 'mission' && P.speed < 4.6 });
+    MD.animateWichtel(player, dt, P.onG ? P.speed : 0, { ride: GEAR.riding, air: !P.onG && !GEAR.riding, vy: P.vy, glide: P.glide, flip: P.flip, land: P.land, cheer: P.cheer, throwT: P.throwT, sneak: P.mode === 'mission' && P.speed < 4.6 });
     if (P.throwT > 0 && !player.userData.rig) player.userData.arms[1].rotation.x = -2.6 + (1 - P.throwT / .35) * 3.4;
     if (P.onG && P.speed > 1) { P.stepT -= dt * P.speed; if (P.stepT < 0) { P.stepT = 2.2; if (inVillage && !ice && P.pos.y - base < .1) { STEPS.add(P.pos.x, P.pos.y, P.pos.z, player.rotation.y); if (P.speed > 6) FX.emit(P.pos, 2, { speed: .8, life: .5, size: .3, grav: 3, up: .4 }); } if (P.mode !== 'mission') sfx('step'); else if (P.speed > 4) { sfx('step'); } } }
     if (ice && P.speed > 6 && P.onG && Math.random() < dt * 30) FX.emit(P.pos, 1, { speed: .5, life: .4, size: .2, glow: 1, color: 0xcff0ff, grav: 0 });
@@ -862,15 +1066,17 @@ function frame(now) {
   updateBalls(dt); FX.update(dt); if (P.mode === 'walk' || P.mode === 'fly') updateQuest(dt);
   for (const s of starMeshes) if (s.visible) { s.rotation.y += dt * 2; s.position.y += Math.sin(T * 2 + s.userData.i) * .004; if (P.mode === 'walk' && s.position.distanceTo(player.position.clone().setY(player.position.y + .8)) < 1.4) collectStar(s); }
   // NPC
+  { const ph = day > .3 ? 'tag' : day > .02 ? 'abend' : 'nacht'; if (ph !== PHASE) { PHASE = ph; npcs.forEach(n => { if (!n.d.stay) { n.target = null; n.wait = Math.random() * 3; } }); if (inVillage && P.mode === 'walk') toast(ph === 'tag' ? '☀️ Der Wichtel-Tag beginnt: Alle gehen an die Arbeit.' : ph === 'abend' ? '🌆 Feierabend! Die Wichtel bummeln durchs Dorf.' : '🌙 Nacht im Dorf: Die meisten Wichtel gehen schlafen. Zeit für Streiche bei den Menschen!', 3500); } }
   if (inVillage) for (const n of npcs) {
     const m = n.m, d = m.position.distanceTo(P.pos);
+    if (n.asleep) { if (PHASE !== 'nacht') { n.asleep = false; n.target = null; } else { m.visible = false; continue; } }
     if (d > 70) { m.visible = false; continue; } m.visible = true;
     if (n.hitT > 0) { n.hitT -= dt; m.rotation.y += dt * 10; MD.animateWichtel(m, dt, 0, { cheer: n.hitT }); continue; }
     if (d < 2.6 && P.mode === 'walk') { const a = Math.atan2(P.pos.x - m.position.x, P.pos.z - m.position.z); m.rotation.y += (a - m.rotation.y) * .1; MD.animateWichtel(m, dt, 0, { talk: true }); continue; }
-    if (n.wait > 0 || n.d.stay) { n.wait -= dt; MD.animateWichtel(m, dt, 0); continue; }
+    if (n.wait > 0 || n.d.stay) { n.wait -= dt; MD.animateWichtel(m, dt, 0, n.working ? { work: n.working } : {}); continue; }
     if (!n.target) npcTarget(n);
     const to = n.target.clone().sub(m.position); to.y = 0; const l = to.length();
-    if (l < 1) { n.target = null; n.wait = 2 + Math.random() * 5; continue; }
+    if (l < 1) { n.target = null; n.working = null; if (n.goSleep && PHASE === 'nacht') { n.asleep = true; n.goSleep = false; continue; } if (n.goWork) { n.goWork = false; n.working = ['Interact', 'Fixing_Kneeling', 'PickUp_Table', 'Idle_Talking_Loop'][npcs.indexOf(n) % 4]; n.wait = 12 + Math.random() * 15; continue; } n.wait = 2 + Math.random() * 5; continue; }
     to.multiplyScalar(1 / l); m.position.addScaledVector(to, dt * 1.8); collide(m.position, colliders, circles, .4); m.position.y = W.H(m.position.x, m.position.z); m.rotation.y = Math.atan2(to.x, to.z); MD.animateWichtel(m, dt, 1.8);
   }
   // Animationen im Dorf
@@ -884,8 +1090,9 @@ function frame(now) {
   }
   if (P.mode === 'mission') updateMission(dt);
   if (IN && P.scene === IN.scene) IN.anim.forEach(f => f(T, dt));
-  if (TOWN && P.scene === TOWN.scene) { TOWN.anim.forEach(f => f(T, dt)); if (orderT > 0) { orderT -= dt; if (orderT <= 0) { toast('🛷 Dein Wichtelmobil ist da!'); worldMap(true); } } }
-  if (P.mode === 'travel' && FL) { FL.tick(T, dt); TRV.t += dt; if (TRV.t >= TRV.dur && !TRV.done) { TRV.done = true; arrive(); } }
+  if (TOWN && P.scene === TOWN.scene) { TR.LIFE.focus.copy(P.pos); TR.LIFE.day = day; TR.LIFE.push = null; TR.LIFE.honk = null; TOWN.anim.forEach(f => f(T, dt)); if (TR.LIFE.push && P.mode === 'town') { P.pos.x += TR.LIFE.push.x * dt * 6; P.pos.z += TR.LIFE.push.z * dt * 6; } if (TR.LIFE.honk && P.mode === 'town' && !GEAR.invisT) { const c = TR.LIFE.honk; P.vy = 9; P.onG = false; P.pos.x += (P.pos.x - c.position.x) * .3; P.pos.z += (P.pos.z - c.position.z) * .3; if (!P.honkT || T - P.honkT > 3) { P.honkT = T; sfx('fail'); toast('🚗 Huuup! Pass auf die Autos auf – geh auf dem Trottoir!', 2200); } } if (orderT > 0) { orderT -= dt; if (orderT <= 0) { toast('🛷 Dein Wichtelmobil ist da!'); worldMap(true); } } }
+  if (P.mode === 'travel' && FL && TRV.self) { let ix = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0) + joy.x, iy = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0) + joy.y; const left = FL.steer(T, dt, ix, iy, (K.Space || holdJ) ? 1 : 0, (MOBILS[S.mob] || MOBILS.classic).sp); const bd = FL.beacon.position; const rel = Math.atan2(bd.x, bd.z) - FL.V.yaw; $('#trtext').innerHTML = (TRV.dest ? TRV.dest.name : 'Wichteldorf') + ' · noch ' + Math.round(left) + ' m <span style="display:inline-block;transform:rotate(' + (-rel) + 'rad)">⬆️</span>'; if (left < 40 && !TRV.done) { TRV.done = true; arrive(); } }
+  else if (P.mode === 'travel' && FL) { FL.tick(T, dt); TRV.t += dt; if (TRV.t >= TRV.dur && !TRV.done) { TRV.done = true; arrive(); } }
   if (P.mode === 'express') updateExpress();
   if (inVillage) REG.anim.forEach(f => f(T, dt));
   // Kamera
@@ -894,7 +1101,7 @@ function frame(now) {
   let dist = CAM.dist, yaw = CAM.yaw, pitch = CAM.pitch;
   if (P.mode === 'fly') { dist = 13; yaw = F.yaw + Math.PI; pitch = .28 - F.pitch * .4; CAM.yaw += (yaw - CAM.yaw) * .05; }
   if (P.mode === 'title') { dist = 48; pitch = .3; }
-  if (P.mode === 'travel') { dist = 9; pitch = .25; yaw = -Math.PI / 2 + Math.sin(T * .3) * .6; }
+  if (P.mode === 'travel') { if (TRV && TRV.self) { dist = 12; pitch = .3; yaw = FL.V.yaw + Math.PI; CAM.yaw += (yaw - CAM.yaw) * .08; } else { dist = 9; pitch = .25; yaw = -Math.PI / 2 + Math.sin(T * .3) * .6; } }
   const cp = new THREE.Vector3(CAM.tgt.x + Math.sin(yaw) * Math.cos(pitch) * dist, CAM.tgt.y + Math.sin(pitch) * dist, CAM.tgt.z + Math.cos(yaw) * Math.cos(pitch) * dist);
   if (inVillage) { const gh = W.H(cp.x, cp.z) + .6; if (cp.y < gh) cp.y = gh; if (P.mode === 'walk' || P.mode === 'build') cp.copy(camBlock(CAM.tgt, cp)); } else { const RMc = P.mode === 'inside' ? IN : P.mode === 'mission' ? MS.kh : null; if (RMc) { cp.x = Math.max(-RMc.W + .6, Math.min(RMc.W - .6, cp.x)); cp.z = Math.max(-RMc.D + .6, Math.min(RMc.D - .6, cp.z)); cp.y = Math.min(cp.y, P.mode === 'inside' ? 3.7 : 10); } }
   camera.position.lerp(cp, P.mode === 'title' ? 1 : Math.min(1, dt * 8)); camera.lookAt(CAM.tgt);
@@ -912,6 +1119,6 @@ function frame(now) {
   if (composer && P.scene === village) { renderPass.scene = P.scene; composer.render(); } else renderer.render(P.scene, camera);
   if (!window.__ready) { window.__ready = 1; $('#loading').classList.remove('on'); }
 }
-ensureDay(); hud(); title();
+ensureDay(); hud(); needs(); festivals(); renderTool(); $('#mission').addEventListener('click', () => $('#mission').classList.toggle('mini')); title();
 requestAnimationFrame(frame);
-window.__dbg = { TR, travelTo, getTOWN: () => TOWN, worldMap, waitExpress, enterBuilding, exitBuilding, REG, getIN: () => IN, Q, qState, setupStep, stepDone, questEvent, questTalk, QS, targets, npcs, throwBall, renderer, village, S, P, V, MS, startMission, startFly, land, JOBS, toggleMap, CAM, interact, findNear: () => near };
+window.__dbg = { TR, travelTo, getTOWN: () => TOWN, worldMap, waitExpress, enterBuilding, exitBuilding, REG, getIN: () => IN, Q, qState, setupStep, stepDone, questEvent, questTalk, QS, targets, npcs, throwBall, renderer, village, S, P, V, MS, startMission, endMission, useTool, S, setDay: v => { dayT = v; }, getTRV: () => TRV, startFly, land, JOBS, toggleMap, CAM, interact, findNear: () => near };

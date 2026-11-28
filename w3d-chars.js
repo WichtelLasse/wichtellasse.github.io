@@ -2,7 +2,7 @@
 import * as THREE from './three.min.js';
 import { GLTFLoader } from './pp-GLTFLoader.js';
 import * as SU from './pp-SkeletonUtils.js';
-import * as MD from './w3d-models.js?v=9';
+import * as MD from './w3d-models.js?v=10';
 
 const A = { man: null, woman: null, anims: null, fox: null };
 export let ready = false;
@@ -11,7 +11,7 @@ const RIGS = new Set();
 export async function load(base = '', onProg) {
   const L = new GLTFLoader(); let n = 0;
   const get = (f) => L.loadAsync(base + f).then(g => { n++; onProg && onProg(n / 4); return g; });
-  const [man, woman, anims, fox] = await Promise.all([get('wm-man.glb?v=9'), get('wm-woman.glb?v=9'), get('wm-anims.glb?v=9'), get('wm-fox.glb?v=9')]);
+  const [man, woman, anims, fox] = await Promise.all([get('wm-man.glb?v=10'), get('wm-woman.glb?v=10'), get('wm-anims.glb?v=10'), get('wm-fox.glb?v=10')]);
   A.man = man; A.woman = woman; A.fox = fox;
   A.clips = {}; anims.animations.forEach(c => A.clips[c.name] = c);
   A.foxClips = {}; fox.animations.forEach(c => A.foxClips[c.name] = c);
@@ -146,6 +146,7 @@ export function animateWichtel(w, dt, speed, st = {}) {
   const u = w.userData, r = u.rig;
   let clip = 'Idle_Loop', ts = 1, once = false;
   if (st.throwT > 0) { clip = 'Spell_Simple_Shoot'; once = true; ts = 1.6; }
+  else if (st.ride) clip = 'Sitting_Idle_Loop';
   else if (st.air) {
     if (st.glide) clip = 'Swim_Fwd_Loop';
     else if (st.vy > 1.5) { clip = 'Jump_Start'; once = true; ts = 1.4; }
@@ -165,7 +166,7 @@ export function animateWichtel(w, dt, speed, st = {}) {
   // Saltos und Lande-Stauchung bleiben prozedural
   const L = (a, b, k) => a + (b - a) * Math.min(1, dt * k);
   if (st.flip > 0) { const th = (1 - st.flip) * Math.PI * 2; u.body.rotation.x = th; u.body.position.set(0, .6 - .6 * Math.cos(th), -.6 * Math.sin(th)); }
-  else { u.body.rotation.x = L(u.body.rotation.x, 0, 10); u.body.position.set(0, 0, 0); }
+  else { u.body.rotation.x = L(u.body.rotation.x, 0, 10); u.body.position.set(0, st.ride ? .95 : 0, st.ride ? -.1 : 0); }
   const sq = st.land || 0; u.body.scale.set(1 + sq * .1, 1 - sq * .15, 1 + sq * .1);
   r.ticked = true;
 }
@@ -175,12 +176,13 @@ export function makeHuman(o = {}) {
   const fem = o.hair === 1;
   const src = fem ? A.woman : A.man, S = 6.3, H = fem ? 1.767 : 1.81, X = fem ? .834 : .929;
   const r = rig(src, A.clips, S);
-  r.model.traverse(m => { if (m.isMesh && /Superhero/i.test(m.material.name)) m.material = outfitMaterial(m.material, { top: o.pj || 0x5a7ab8, pants: o.pj || 0x5a7ab8, boot: 0x8a2a2a, stripes: 1 }, H, X); });
+  r.model.traverse(m => { if (m.isMesh && /Superhero/i.test(m.material.name)) m.material = outfitMaterial(m.material, o.street ? { top: o.pj, pants: [0x2a3a5a, 0x3a3a3a, 0x5a4a3a][(o.hair || 0) % 3], boot: 0x1a1a1a } : { top: o.pj || 0x5a7ab8, pants: o.pj || 0x5a7ab8, boot: 0x8a2a2a, stripes: 1 }, H, X); });
   const g = new THREE.Group(); g.add(r.model);
   // Haare
   const head = bone(r.model, 'Head');
   const hair = new THREE.Mesh(new THREE.SphereGeometry(.112, 20, 14, 0, Math.PI * 2, 0, Math.PI * .55), new THREE.MeshStandardMaterial({ color: [0x3a2414, 0xc89a5a, 0x1a1a1a][o.hair || 0], roughness: .9 }));
   attach(r.model, head, hair, new THREE.Vector3(0, (H - .1) * S, -.01 * S)); hair.scale.multiplyScalar(S); hair.rotateX(-.25);
+  if (o.street) { play(r, 'Walk_Loop', 0); g.userData = { rig: r, legs: [], arms: [new THREE.Object3D(), new THREE.Object3D()], t: 0 }; r.root = g; RIGS.add(r); return g; }
   // Taschenlampe mit Lichtkegel (am Körper, nicht an der Hand -> ruhiger)
   const lamp = new THREE.Mesh(new THREE.CylinderGeometry(.25, .3, 1, 10), new THREE.MeshStandardMaterial({ color: 0x2a2a2a, metalness: .6, roughness: .4 }));
   lamp.position.set(2.1, 6, 1.2); lamp.rotation.x = Math.PI / 2; g.add(lamp);
@@ -202,10 +204,45 @@ export function animateHuman(h, dt, speed) {
 }
 
 // ---------- Katze / Hund (Fuchs-Modell, Khronos glTF-Beispiel, CC-BY) ----------
-export function makeAnimal(kind = 'cat') {
+// Fuchs-Geometrie zur Hauskatze umformen: kurze Schnauze, kleine Ohren, dünner Schwanz
+let CATGEO = null;
+function catGeometry(g) {
+  if (CATGEO) return CATGEO;
+  const ng = g.clone(), p = ng.attributes.position, n = p.count;
+  const bins = {}; for (let i = 0; i < n; i++) { const k = Math.round(p.getZ(i) / 6); (bins[k] = bins[k] || []).push(p.getY(i)); }
+  const cy = {}; for (const k in bins) { const a = bins[k]; cy[k] = (Math.min(...a) + Math.max(...a)) / 2; }
+  for (let i = 0; i < n; i++) {
+    let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    if (z > 48) { z = 48 + (z - 48) * .42; y = y + (52 - y) * .15; }          // Schnauze kürzer
+    if (y > 68 && z > 30) { y = 68 + (y - 68) * .7; x *= .9; }                   // Ohren kleiner
+    if (z < -32) { const c = cy[Math.round(p.getZ(i) / 6)]; const t = Math.min(1, (-32 - z) / 14); const k = 1 - .68 * t; x *= k; y = c + (y - c) * k; } // Schwanz dünner
+    if (y < 34 && z > -38) x *= .9;                                              // schlankere Beine
+    p.setXYZ(i, x, y, z);
+  }
+  ng.computeVertexNormals(); CATGEO = ng; return ng;
+}
+function catMaterial(src, fur) {
+  const m = src.clone(); m.map = null; m.color.set(0xffffff); m.roughness = .95;
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uFur = { value: new THREE.Color(fur) };
+    sh.vertexShader = 'varying vec3 vB;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvB = position;');
+    sh.fragmentShader = 'varying vec3 vB; uniform vec3 uFur;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      vec3 c = uFur;
+      float str = smoothstep(.15, .6, sin(vB.z * .32 + sin(vB.x * .2) * 1.5)) * smoothstep(30., 55., vB.y);
+      c *= 1. - str * .45;                                               // Tigerstreifen am Rücken
+      c = mix(c, vec3(.95, .93, .9), smoothstep(36., 22., vB.y) * step(-30., vB.z) * .8); // heller Bauch
+      c = mix(c, vec3(.96, .95, .92), smoothstep(52., 60., vB.z) * smoothstep(58., 48., vB.y)); // weisse Schnauze
+      if (vB.z < -40.) c *= .8 + .2 * step(.5, fract(vB.z * .08));      // Ringelschwanz
+      c *= .92 + .08 * sin(vB.x * 3. + vB.y * 2.7 + vB.z * 2.1);         // Fellstruktur
+      diffuseColor.rgb = c;`);
+  };
+  m.customProgramCacheKey = () => 'cat' + fur; return m;
+}
+export function makeAnimal(kind = 'cat', fur) {
   const r = rig(A.fox, A.foxClips, 1);
+  if (kind === 'cat') { const col = fur ?? [0x9a9590, 0xd08a40, 0x3a3634, 0xb8a080][Math.floor(Math.random() * 4)]; r.model.traverse(m => { if (m.isSkinnedMesh) { m.geometry = catGeometry(m.geometry); m.material = catMaterial(m.material, col); } }); }
   const box = new THREE.Box3().setFromObject(r.model); const sz = box.getSize(new THREE.Vector3());
-  const len = Math.max(sz.x, sz.z), want = kind === 'dog' ? 6 : 4.6;
+  const len = Math.max(sz.x, sz.z), want = kind === 'dog' ? 6 : kind === 'cat' ? 3.6 : 4.6;
   r.model.scale.setScalar(want / len);
   if (kind === 'dog') r.model.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.material.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = vec3(dot(diffuseColor.rgb, vec3(.3,.59,.11))) * vec3(.78,.7,.6);'); }; m.material.customProgramCacheKey = () => 'dog'; } });
   const inner = new THREE.Group(); inner.rotation.y = Math.PI / 2; inner.add(r.model); // Blick nach +x wie das alte Modell
@@ -232,7 +269,7 @@ export function makeAnimal(kind = 'cat') {
 // Pro Frame: alle Mixer laufen lassen. Tiere wählen ihre Animation selbst nach Tempo.
 export function tick(dt) {
   for (const r of RIGS) {
-    const root = r.root; if (!root || !root.parent) continue;
+    const root = r.root; if (!root || !root.parent || !root.visible) continue;
     if (r.animal) {
       const p = root.position, sp = r.last.distanceTo(p) / Math.max(dt, 1e-4); r.last.copy(p);
       r.spd += (Math.min(sp, 30) - r.spd) * Math.min(1, dt * 6);

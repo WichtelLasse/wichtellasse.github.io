@@ -1,6 +1,6 @@
 // Welt: Gelände, Himmel, Dorf, Wald, Kollisionen, Kinderhaus
 import * as THREE from './three.min.js';
-import * as MD from './w3d-models.js?v=9';
+import * as MD from './w3d-models.js?v=10';
 
 // ---------- Rauschen & Gelände ----------
 function hash(x, z) { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); }
@@ -83,7 +83,8 @@ export function makeSnowfall(n = 2500) {
   const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); const gr = x.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 32, 32);
   const pts = new THREE.Points(g, new THREE.PointsMaterial({ size: .22, map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, opacity: .9 }));
   pts.frustumCulled = false; pts.userData.v = v;
-  pts.userData.update = (dt, cx, cz, t) => { const a = g.attributes.position.array; for (let i = 0; i < n; i++) { a[i * 3 + 1] -= v[i] * dt * 1.6; a[i * 3] += Math.sin(t * .7 + i) * dt * .3; if (a[i * 3 + 1] < 0) { a[i * 3 + 1] = 38; a[i * 3] = cx + (Math.random() - .5) * 80; a[i * 3 + 2] = cz + (Math.random() - .5) * 80; } } g.attributes.position.needsUpdate = true; };
+  pts.userData.mul = 1; pts.userData.wind = 0;
+  pts.userData.update = (dt, cx, cz, t) => { const a = g.attributes.position.array, mu = pts.userData.mul, wi = pts.userData.wind; for (let i = 0; i < n; i++) { a[i * 3 + 1] -= v[i] * dt * 1.6 * Math.max(.4, mu * .7); a[i * 3] += (Math.sin(t * .7 + i) * .3 + wi) * dt; if (a[i * 3 + 1] < 0) { a[i * 3 + 1] = 38; a[i * 3] = cx + (Math.random() - .5) * 80; a[i * 3 + 2] = cz + (Math.random() - .5) * 80; } if (a[i * 3] > cx + 40) a[i * 3] -= 80; else if (a[i * 3] < cx - 40) a[i * 3] += 80; } g.attributes.position.needsUpdate = true; };
   return pts;
 }
 
@@ -309,11 +310,29 @@ export function buildKidHouse(v = 0) {
   spots.kekse = { name: 'Kekse naschen und Krümel verteilen', pos: new THREE.Vector3(32, 0, -29.5), done: () => { for (let i = 0; i < 14; i++) { const k = new THREE.Mesh(new THREE.SphereGeometry(.1 + Math.random() * .08, 6, 5), new THREE.MeshStandardMaterial({ color: 0xc8904a })); k.position.set(30 + Math.random() * 5, 3.95, -33 + Math.random() * 1.6); scene.add(k); } jar.scale.y = .6; } };
   spots.brief = { name: 'Brief an die Wichteltür legen', pos: new THREE.Vector3(-4, 0, -D + 3.4), done: () => { const b = new THREE.Mesh(new THREE.PlaneGeometry(1.2, .8), new THREE.MeshStandardMaterial({ color: 0xfff6e0, side: THREE.DoubleSide })); b.rotation.x = -Math.PI / 2; b.position.set(-2.4, .05, -D + 2.4); scene.add(b); } };
   spots.geschenk = { name: 'Geschenke unter dem Baum vertauschen', pos: new THREE.Vector3(-38, 0, -22), done: () => { scene.children.filter(o => o.userData.isGift).forEach(g => g.rotation.y += 1); } };
+  // Weitere Streiche (★ = Schwierigkeit)
+  const pillowM = fab(0xf0e0c0);
+  spots.kissen = { name: 'Kissenburg auf dem Sofa bauen', stars: 2, pos: new THREE.Vector3(-18, 0, -21.5), done: () => { for (let i = 0; i < 5; i++) { const k = new THREE.Mesh(MD.roundBox(2.2, 1, 1.6, .4), i % 2 ? pillowM : fab(0xc4161c)); k.position.set(-20.5 + (i % 3) * 2.3, 2.4 + Math.floor(i / 3) * 1.1, -25.5); k.rotation.y = (i - 2) * .15; k.castShadow = true; scene.add(k); } } };
+  spots.kugeln = { name: 'Wackelaugen auf die Christbaumkugeln kleben', stars: 1, pos: new THREE.Vector3(-48, 0, -22), done: () => { for (let i = 0; i < 8; i++) { const a = i * 1.7, h = 2 + i * .8, rr = 3.2 - i * .3; for (const sd of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(.18, 10, 8), fab(0xffffff)); e.position.set(-44 + Math.cos(a) * rr + sd * .2, h, -28 + Math.sin(a) * rr + .2); scene.add(e); } } } };
+  spots.kuehl = { name: 'Mini-Schneemann in den Kühlschrank stellen', stars: 2, pos: new THREE.Vector3(45, 0, -28.6), done: () => { const sm = MD.makeSnowman(.35); sm.position.set(44.2, 0, -29.6); scene.add(sm); } };
+  spots.tuer = { name: 'Kinderzimmertür als Geschenk einpacken', stars: 3, pos: new THREE.Vector3(-W + 3.2, 0, 14.5), done: () => { const gp = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 8.6), new THREE.MeshStandardMaterial({ map: MD.T.knit || null, color: 0xd82030, roughness: .5 })); gp.position.set(-W + .1, 4.2, 18); gp.rotation.y = Math.PI / 2; scene.add(gp); const bw = new THREE.Mesh(new THREE.TorusKnotGeometry(.6, .18, 40, 8), MD.T && new THREE.MeshStandardMaterial({ color: 0xd8a62a, metalness: .7, roughness: .3 })); bw.position.set(-W + .5, 6.4, 18); scene.add(bw); } };
+  spots.mehl = { name: 'Mehl-Fussspuren quer durchs Zimmer', stars: 1, pos: new THREE.Vector3(2, 0, 2), done: () => { for (let i = 0; i < 18; i++) { const f = new THREE.Mesh(new THREE.CircleGeometry(.32, 10), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8 })); f.rotation.x = -Math.PI / 2; f.scale.y = 1.6; f.position.set(-6 + i * 1.6, .04, 4 + Math.sin(i * .9) * 2 + (i % 2) * .7); scene.add(f); } } };
+  spots.socken = { name: 'Socken an die Lampe hängen', stars: 2, pos: new THREE.Vector3(-26, 0, -14), done: () => { for (let i = 0; i < 4; i++) { const sk = new THREE.Mesh(MD.roundBox(.5, 1.4, .3, .12), fab([0xc4161c, 0x2a6ad8, 0x2f8a4e, 0xd8a62a][i])); sk.position.set(-25.6 + i * .7, 7.2, -19.4); sk.castShadow = true; scene.add(sk); } } };
+  for (const k in spots) spots[k].stars = spots[k].stars || ({ milch: 1, stuehle: 2, kranz: 2, schuhe: 1, klopapier: 2, kekse: 1, brief: 1, geschenk: 2 }[k] || 1);
+  // Stehlampe neben dem Sofa (für die Socken)
+  { const lp = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, 8, 8), new THREE.MeshStandardMaterial({ color: 0x2a2a2a, metalness: .5 })); lp.position.set(-25, 4, -19.4); scene.add(lp); const sh = new THREE.Mesh(new THREE.ConeGeometry(1.4, 1.6, 20, 1, true), new THREE.MeshStandardMaterial({ color: 0xf4e0b0, emissive: 0x6a4a20, side: THREE.DoubleSide })); sh.position.set(-25, 8.2, -19.4); scene.add(sh); circles.push({ x: -25, z: -19.4, r: .7 }); }
+  // Knarrende Dielen (dunklere Bretter)
+  const creaks = [];
+  const crM = new THREE.MeshStandardMaterial({ color: 0x3a2414, roughness: .8, transparent: true, opacity: .55, depthWrite: false });
+  [[-8, -6, 7, 2], [6, 10, 2, 7], [26, -12, 7, 2], [-30, 0, 2, 8], [30, 14, 8, 2], [-12, 12, 6, 2]].forEach(([x, z, w, d], i) => { if ((i + Math.abs(v)) % 5 === 4) return; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), crM); m.rotation.x = -Math.PI / 2; m.position.set(x, .035, z); scene.add(m); creaks.push({ x, z, hw: w / 2, hd: d / 2 }); });
+  // Hundekorb (nur bei manchen Familien)
+  const hasDog = Math.abs(v) % 2 === 1;
+  if (hasDog) { const bk = new THREE.Mesh(new THREE.TorusGeometry(2.4, .7, 10, 24), fab(0x8a5a2a)); bk.rotation.x = -Math.PI / 2; bk.position.set(22, .5, 8); bk.scale.z = .6; scene.add(bk); const cu = new THREE.Mesh(new THREE.CircleGeometry(2.2, 20), fab(0xc4161c)); cu.rotation.x = -Math.PI / 2; cu.position.set(22, .3, 8); scene.add(cu); }
   // Vorhang am Fenster (Versteck)
   const cur = new THREE.Mesh(new THREE.PlaneGeometry(6, wallH - .5, 12, 1), new THREE.MeshStandardMaterial({ color: PAL[1], roughness: 1, side: THREE.DoubleSide })); const cp = cur.geometry.attributes.position; for (let i = 0; i < cp.count; i++) cp.setZ(i, Math.sin(cp.getX(i) * 2.2) * .35); cur.geometry.computeVertexNormals(); cur.position.set(7, (wallH - .5) / 2, D - 1); cur.rotation.y = Math.PI; scene.add(cur);
   const hides = [{ x: 14, z: -8, r: 2.6, n: 'unter dem Tisch' }, { x: 7, z: D - 2, r: 2.6, n: 'hinter dem Vorhang' }, { x: -40, z: -24, r: 2.6, n: 'unter dem Weihnachtsbaum' }, { x: 51, z: -28, r: 2.2, n: 'neben dem Kühlschrank' }, { x: -18, z: -22.6, r: 2.4, n: 'im Schatten vom Sofa' }];
   const parentPath = [[-W + 4, 18], [-30, 10], [-20, -14], [0, -10], [14, -16], [30, -24], [40, 0], [20, 24], [-10, 22], [-W + 4, 18]].map(([x, z]) => new THREE.Vector3(x, 0, z));
-  return { hides, parentPath, scene, colliders, circles, spots, start: new THREE.Vector3(-4, 0, -D + 3), exit: new THREE.Vector3(-4, 0, -D + 2.2), kidDoor: new THREE.Vector3(-W + 2, 0, 18), kidLight, W, D };
+  return { hides, parentPath, scene, colliders, circles, spots, start: new THREE.Vector3(-4, 0, -D + 3), exit: new THREE.Vector3(-4, 0, -D + 2.2), kidDoor: new THREE.Vector3(-W + 2, 0, 18), kidLight, W, D, creaks, hasDog, dogBed: new THREE.Vector3(22, 0, 8) };
 }
 
 // ---------- Begehbare Häuser (Innenräume) ----------
