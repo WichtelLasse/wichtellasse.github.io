@@ -1,11 +1,11 @@
 // Wichtel 3D – Das Leben im Wichteldorf
 import * as THREE from './three.min.js';
-import { makeTextures } from './w3d-tex.js?v=12';
-import * as MD from './w3d-models.js?v=12';
-import * as W from './w3d-world.js?v=12';
-import { Particles, Footprints, candyFly } from './w3d-fx.js?v=12';
-import * as TR from './w3d-travel.js?v=12';
-import * as CH from './w3d-chars.js?v=12';
+import { makeTextures } from './w3d-tex.js?v=13';
+import * as MD from './w3d-models.js?v=13';
+import * as W from './w3d-world.js?v=13';
+import { Particles, Footprints, candyFly } from './w3d-fx.js?v=13';
+import * as TR from './w3d-travel.js?v=13';
+import * as CH from './w3d-chars.js?v=13';
 
 const $ = s => document.querySelector(s);
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -113,7 +113,7 @@ if (!QP.has('proc')) {
   try { await CH.load('', f => { const b = document.getElementById('ldbar'); if (b) b.style.width = (5 + f * 95) + '%'; }); } catch (e) { console.warn('Figuren konnten nicht geladen werden', e); }
   ld.remove();
 }
-const village = new THREE.Scene(); village.environment = ENV;
+const village = new THREE.Scene(); village.environment = ENV; TR.setLow(LOW);
 village.fog = new THREE.FogExp2(0x0d1a36, .0075);
 const sky = W.makeSky(); village.add(sky);
 const hemi = new THREE.HemisphereLight(0xa8c4f0, 0x2a3550, 1.1); village.add(hemi);

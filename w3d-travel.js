@@ -1,8 +1,8 @@
 // Weltreise: Städte, Wahrzeichen, Menschen, Flug-Szene
 import * as THREE from './three.min.js';
-import * as MD from './w3d-models.js?v=12';
-import * as CH from './w3d-chars.js?v=12';
-import { makeSky, makeSnowfall, mergeStatic } from './w3d-world.js?v=12';
+import * as MD from './w3d-models.js?v=13';
+import * as CH from './w3d-chars.js?v=13';
+import { makeSky, makeSnowfall, mergeStatic } from './w3d-world.js?v=13';
 
 export const DEST = [
   { id: 'volketswil', name: 'Volketswil', land: 'Schweiz', x: .515, y: .30, style: 'swiss', snow: true },
@@ -324,39 +324,97 @@ export function buildTown(dest) {
 function canvasTex(w, h, draw, rep) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; if (rep) t.repeat.set(rep[0], rep[1]); t.anisotropy = 4; return t; }
 function noiseFill(g, w, h, base, v, n = 4000) { g.fillStyle = base; g.fillRect(0, 0, w, h); for (let i = 0; i < n; i++) { const k = Math.random() * v - v / 2; g.fillStyle = `rgba(${k > 0 ? '255,255,255' : '0,0,0'},${Math.abs(k)})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } }
 const CITY = {
-  volketswil: { shops: ['Bäckerei', 'Apotheke', 'Coiffeur', 'Kiosk', 'Pizzeria', 'Velos'], walls: ['#e8e0d0', '#d8d2c4', '#f0e6d2', '#cfd6dc'], roofs: [0x8a3a2a, 0x4a4a50], mode: 'suburb', car: 0x2a5a9a },
-  zuerich: { shops: ['Confiserie', 'Café', 'Buchhandlung', 'Uhren', 'Apotheke', 'Bäckerei'], walls: ['#e8d8b8', '#d8c0a0', '#f0e0c8', '#c8d8d0', '#e8c8b0'], roofs: [0x8a3a2a, 0x6a3020], mode: 'old', tram: true },
+  volketswil: { shops: ['Bäckerei', 'Apotheke', 'Coiffeur', 'Kiosk', 'Pizzeria', 'Velos'], walls: ['#e8e0d0', '#d8d2c4', '#f0e6d2', '#cfd6dc', '#e8d8b0', '#d8e0d0', '#f0d8c8', '#c8d0e0'], roofs: [0x8a3a2a, 0x4a4a50], mode: 'suburb', car: 0x2a5a9a },
+  zuerich: { shops: ['Confiserie', 'Café', 'Buchhandlung', 'Uhren', 'Apotheke', 'Bäckerei'], walls: ['#e8d8b8', '#d8c0a0', '#f0e0c8', '#c8d8d0', '#e8c8b0', '#d8a890', '#b8c8a8', '#e8b8a0', '#a8b8c8', '#f0e8a8'], roofs: [0x8a3a2a, 0x6a3020], mode: 'old', tram: true },
   berge: { shops: ['Sport', 'Bäckerei', 'Hotel', 'Café', 'Chäsi'], walls: ['#6a4a2a', '#7a5a38', '#5a3c22'], roofs: [0x5a5a60, 0x4a4a50], mode: 'chalet', nocars: true },
   paris: { shops: ['Boulangerie', 'Café', 'Fromagerie', 'Pâtisserie', 'Fleurs', 'Brasserie'], walls: ['#e8dcc4', '#efe4cc', '#e0d4bc'], roofs: [0x4a5058, 0x3a4048], mode: 'haussmann', terrace: true },
-  london: { shops: ['Pub', 'Tea Room', 'Books', 'Bakery', 'Chemist', 'Fish & Chips'], walls: ['#8a4a3a', '#7a3e30', '#9a5a44', '#e8e0d0'], roofs: [0x3a3a40, 0x4a4a50], mode: 'terrace', bus: true, phone: true },
+  london: { shops: ['Pub', 'Tea Room', 'Books', 'Bakery', 'Chemist', 'Fish & Chips'], walls: ['#c88878', '#b87868', '#d8a090', '#e8e0d0', '#c09080'], roofs: [0x3a3a40, 0x4a4a50], mode: 'terrace', bus: true, phone: true },
   newyork: { shops: ['DELI', 'PIZZA', 'DINER', 'BAGELS', 'DRUGSTORE', 'COFFEE'], walls: ['#8a7a6a', '#6a6a70', '#9a8a7a', '#5a5a64'], roofs: [0x3a3a40], mode: 'towers', taxi: true },
-  tokio: { shops: ['ラーメン', 'コンビニ', 'カフェ', 'すし', 'ゲーム', '本屋'], walls: ['#e8e8e8', '#d0d4d8', '#c8c0b8', '#f0ece4'], roofs: [0x3a3a40], mode: 'tokyo', neon: true, vend: true }
+  tokio: { shops: ['ラーメン', 'コンビニ', 'カフェ', 'すし', 'ゲーム', '本屋'], walls: ['#e8e8e8', '#d0d4d8', '#c8c0b8', '#f0ece4', '#d8e0e8', '#e8d8d0'], roofs: [0x3a3a40], mode: 'tokyo', neon: true, vend: true }
 };
-function facadeTex(wallHex, floors, cols, style) {
-  return canvasTex(cols * 64, floors * 80, (g, w, h) => {
-    const im = MD.photoImg(style === 'brick' ? 'brick' : (wallHex.charCodeAt(2) % 2 ? 'plast' : 'plast2'));
-    if (im.complete && im.naturalWidth) { for (let y = 0; y < h; y += 160) for (let x = 0; x < w; x += 160) g.drawImage(im, x, y, 160, 160); g.globalCompositeOperation = 'multiply'; g.fillStyle = style === 'brick' ? '#d8c8c0' : wallHex; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over'; }
-    else noiseFill(g, w, h, wallHex, .06, cols * floors * 60);
-    for (let f = 0; f < floors; f++) for (let c = 0; c < cols; c++) {
-      const x = c * 64 + 14, y = f * 80 + 16, ww = 36, wh = 48, lit = Math.random() < .35;
-      g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x - 3, y - 3, ww + 6, wh + 8);
-      g.fillStyle = lit ? ['#ffd98a', '#ffe7b0', '#f8d070'][c % 3] : '#2a3442'; g.fillRect(x, y, ww, wh);
-      if (!lit) { const gr = g.createLinearGradient(x, y, x + ww, y + wh); gr.addColorStop(0, 'rgba(180,210,240,.35)'); gr.addColorStop(1, 'rgba(20,30,50,0)'); g.fillStyle = gr; g.fillRect(x, y, ww, wh); }
-      g.fillStyle = '#f4f0e8'; g.fillRect(x + ww / 2 - 1, y, 2, wh); g.fillRect(x, y + wh * .4, ww, 2);
-      g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(x - 4, y + wh + 2, ww + 8, 4);
-      if (style === 'shutter') { g.fillStyle = '#3a6a4a'; g.fillRect(x - 12, y, 10, wh); g.fillRect(x + ww + 2, y, 10, wh); }
-      if (style === 'balcony' && f > 0) { g.fillStyle = 'rgba(30,30,30,.8)'; for (let k = 0; k < ww + 8; k += 4) g.fillRect(x - 4 + k, y + wh - 14, 1.5, 16); g.fillRect(x - 4, y + wh - 14, ww + 8, 2); }
+// Fassaden-Textur: neutrale Wand (Foto) + Fenster-Stil; Farbe kommt pro Haus per Vertex-Farbe dazu
+function facadeTex(fs, win, shut, seed) {
+  return canvasTex(256, 320, (g, w, h) => {
+    const im = MD.photoImg(fs === 'brick' ? 'brick' : (seed % 2 ? 'plast' : 'plast2'));
+    if (im.complete && im.naturalWidth) { for (let y = 0; y < h; y += 128) for (let x = 0; x < w; x += 128) g.drawImage(im, x, y, 128, 128); g.globalCompositeOperation = 'multiply'; g.fillStyle = fs === 'brick' ? '#e0d4cc' : '#f4f1ea'; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over'; }
+    else noiseFill(g, w, h, '#ece8e0', .06, 3000);
+    const R = (k) => { const x = Math.sin(seed * 91.7 + k * 12.9) * 43758.5; return x - Math.floor(x); };
+    for (let f = 0; f < 4; f++) {
+      // Gesims zwischen Stockwerken
+      if (fs !== 'brick' || win === 'tall') { g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(0, f * 80 + 76, w, 4); g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, f * 80 + 79, w, 1); }
+      for (let c = 0; c < 4; c++) {
+        const k = f * 4 + c, cx = c * 64 + 32, lit = R(k) < .38, star = lit && R(k + 50) < .3, flowers = R(k + 90) < .35;
+        let ww = 30, wh = 46, top = f * 80 + 14; if (win === 'tall') { ww = 26; wh = 56; top = f * 80 + 8; } if (win === 'modern') { ww = 54; wh = 36; top = f * 80 + 22; } if (win === 'small') { ww = 26; wh = 34; top = f * 80 + 24; }
+        const x = cx - ww / 2;
+        // Fenstergewände (Stein-Rahmen)
+        g.fillStyle = fs === 'brick' ? '#e8e2d6' : 'rgba(255,255,255,.75)'; g.fillRect(x - 4, top - 4, ww + 8, wh + 9);
+        if (win === 'arch' || win === 'tall') { g.beginPath(); g.arc(cx, top + 2, ww / 2 + 4, Math.PI, 0); g.fill(); }
+        // Glas: dunkel mit Himmelspiegelung oder warm beleuchtet mit Vorhang
+        g.fillStyle = lit ? ['#ffcf7a', '#ffe2a8', '#f8c060'][k % 3] : '#26303e'; g.fillRect(x, top, ww, wh); if (win === 'arch' || win === 'tall') { g.beginPath(); g.arc(cx, top + 1, ww / 2, Math.PI, 0); g.fill(); }
+        if (!lit) { const gr = g.createLinearGradient(x, top, x + ww, top + wh); gr.addColorStop(0, 'rgba(170,200,235,.45)'); gr.addColorStop(.5, 'rgba(40,55,80,0)'); g.fillStyle = gr; g.fillRect(x, top, ww, wh); }
+        else { g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x, top, 7, wh); g.fillRect(x + ww - 7, top, 7, wh); if (R(k + 7) < .5) { g.fillStyle = 'rgba(90,50,20,.35)'; g.fillRect(x + 8, top + wh - 14, 10, 14); } }
+        // Adventsstern im Fenster
+        if (star) { g.fillStyle = '#fff6c8'; g.beginPath(); for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, r = i % 2 ? 4 : 10; g.lineTo(cx + Math.cos(a) * r, top + 16 + Math.sin(a) * r); } g.fill(); }
+        // Sprossen
+        g.fillStyle = win === 'modern' ? '#3a3a40' : '#f4f0e8'; if (win !== 'modern') { g.fillRect(cx - 1, top, 2, wh); g.fillRect(x, top + wh * .42, ww, 2); } else g.fillRect(cx - 1, top, 2, wh);
+        // Fensterbank + Blumenkasten
+        g.fillStyle = '#ffffff'; g.fillRect(x - 5, top + wh + 1, ww + 10, 4);
+        if (flowers && f < 3 && fs !== 'modern') { g.fillStyle = '#6a4a2a'; g.fillRect(x - 2, top + wh + 5, ww + 4, 6); for (let i = 0; i < 7; i++) { g.fillStyle = ['#d8203a', '#f0f0f0', '#2a8a3a'][i % 3]; g.beginPath(); g.arc(x + 2 + i * (ww / 6), top + wh + 4, 3, 0, 7); g.fill(); } }
+        // Fensterläden
+        if (shut) { g.fillStyle = shut; g.fillRect(x - 14, top, 10, wh); g.fillRect(x + ww + 4, top, 10, wh); g.fillStyle = 'rgba(0,0,0,.25)'; for (let yy = top + 3; yy < top + wh; yy += 5) { g.fillRect(x - 14, yy, 10, 1); g.fillRect(x + ww + 4, yy, 10, 1); } }
+      }
     }
   });
 }
+let LOWD = false; export function setLow(v) { LOWD = !!v; }
 const FMAT = new Map(), SMAT = new Map();
 function sharedMat(k, mk) { if (!SMAT.has(k)) SMAT.set(k, mk()); return SMAT.get(k); }
-function facadeMat(wall, fs) { const k = wall + (fs || ''); if (!FMAT.has(k)) { const t = facadeTex(wall, 4, 4, fs); const m = new THREE.MeshStandardMaterial({ map: t, roughness: .9, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .22 }); FMAT.set(k, m); const im = MD.photoImg(fs === 'brick' ? 'brick' : (wall.charCodeAt(2) % 2 ? 'plast' : 'plast2')); if (!(im.complete && im.naturalWidth)) im.addEventListener('load', () => { const t2 = facadeTex(wall, 4, 4, fs); m.map = m.emissiveMap = t2; m.needsUpdate = true; }); } return FMAT.get(k); }
+function facadeMat(fs, win, shut, seed) {
+  const k = [fs, win, shut, seed % 2].join('|');
+  if (!FMAT.has(k)) { const t = facadeTex(fs, win, shut, seed); const m = new THREE.MeshStandardMaterial({ map: t, roughness: .88, vertexColors: true, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .2 }); FMAT.set(k, m); const im = MD.photoImg(fs === 'brick' ? 'brick' : (seed % 2 ? 'plast' : 'plast2')); if (!(im.complete && im.naturalWidth)) im.addEventListener('load', () => { const t2 = facadeTex(fs, win, shut, seed); m.map = m.emissiveMap = t2; m.needsUpdate = true; }); }
+  return FMAT.get(k);
+}
+function tint(geo, hex) { const c = new THREE.Color(hex), n = geo.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); return geo; }
+const M3 = (k, color, ex = {}) => sharedMat(k, () => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: .8 }, ex)));
 function bldg(o) { // Haus in Metern: w (Fassade), d (Tiefe), floors, roof: 'gable'|'flat'|'mansard'
   const g = new THREE.Group(), fh = o.fh || 3, h = o.floors * fh, cols = Math.max(1, Math.round(o.w / 3.2));
   const geo = new THREE.BoxGeometry(o.w, h, o.d), uv = geo.attributes.uv, fl = o.floors / 4;
   for (let f = 0; f < 6; f++) { const su = f < 2 ? o.d / 12.8 : f < 4 ? 0 : o.w / 12.8, sv = f === 2 || f === 3 ? 0 : fl; for (let i = 0; i < 4; i++) { const k = f * 4 + i; uv.setXY(k, uv.getX(k) * su, uv.getY(k) * sv); } }
-  const body = new THREE.Mesh(geo, facadeMat(o.wall, o.fs)); body.position.y = h / 2; g.add(body);
+  const rnd = (k) => { const x = Math.sin((o.seed + 1) * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
+  const wc = new THREE.Color(o.wall); { const hsl = {}; wc.getHSL(hsl); wc.setHSL(hsl.h + (rnd(1) - .5) * .04, Math.min(1, hsl.s * (.8 + rnd(2) * .5)), Math.min(.92, hsl.l * (.92 + rnd(3) * .14))); }
+  const body = new THREE.Mesh(tint(geo, wc), facadeMat(o.fs, o.win || 'sq', o.shut || null, o.seed)); body.position.y = h / 2; g.add(body);
+  const add = (geo2, mat, x, y, z, ry = 0) => { const m = new THREE.Mesh(geo2, mat); m.position.set(x, y, z); m.rotation.y = ry; g.add(m); return m; };
+  const stone = M3('stone', 0xb8b0a4, { map: MD.photo('pave', 'd', [1, 1]) }), trim = M3('trim', 0xf2eee6), iron = M3('iron', 0x1e2024, { metalness: .6, roughness: .45 }), wood = M3('woodd', 0x6a4426, { map: MD.photo('woodf', 'd', [.5, .5]) });
+  // Sockel aus Stein
+  add(new THREE.BoxGeometry(o.w + .12, .7, o.d + .12), stone, 0, .35, 0);
+  // Gesimse aussen (3D) bei Altstadt/Paris/Chalet
+  if (o.mode === 'old' || o.mode === 'haussmann' || o.mode === 'terrace') for (let f = 1; f < o.floors; f++) if (o.mode !== 'terrace' || f === 1) add(new THREE.BoxGeometry(o.w + .2, .18, o.d + .2), trim, 0, f * fh, 0);
+  add(new THREE.BoxGeometry(o.w + .5, .35, o.d + .5), o.rt === 'flat' ? stone : trim, 0, h - .1, 0);
+  // Balkone
+  const bays = Math.max(1, Math.round(o.w / 3.2)), bx = k => -o.w / 2 + (k + .5) * (o.w / bays);
+  const railGeo = (len) => LOWD ? mergedGeo([[new THREE.BoxGeometry(len, 1, .04), 0, .5, 0]]) : mergedGeo([[new THREE.BoxGeometry(len, .06, .06), 0, 1, 0], ...Array.from({ length: Math.max(2, Math.round(len / .3)) }, (_, i) => [new THREE.BoxGeometry(.03, 1, .03), -len / 2 + i * len / Math.max(1, Math.round(len / .3) - 1), .5, 0])]);
+  if (o.mode === 'haussmann') { for (const f of [2, o.floors - 1]) { add(new THREE.BoxGeometry(o.w, .15, .9), stone, 0, f * fh + .1, o.d / 2 + .45); add(railGeo(o.w), iron, 0, f * fh + .15, o.d / 2 + .88); } }
+  else if (o.fs === 'balcony' || (o.mode === 'old' && rnd(4) < .3)) { for (let f = 1; f < o.floors; f++) for (let k = 0; k < bays; k++) { if (o.mode !== 'suburb' && rnd(10 + f * 7 + k) > .55) continue; const bw = Math.min(2.8, o.w / bays - .3), wdM = o.mode === 'chalet' ? wood : o.mode === 'suburb' ? M3('balc', 0xd8d8d4) : iron; add(new THREE.BoxGeometry(bw, .14, 1.1), o.mode === 'chalet' ? wood : stone, bx(k), f * fh + .05, o.d / 2 + .55); if (o.mode === 'suburb') add(new THREE.BoxGeometry(bw, .9, .06), M3('glassb', 0x9ab8c8, { metalness: .4, roughness: .1, transparent: true, opacity: .55 }), bx(k), f * fh + .55, o.d / 2 + 1.08); else add(railGeo(bw), wdM, bx(k), f * fh + .1, o.d / 2 + 1.07); } }
+  // New York: Feuertreppen aus Eisen
+  if (o.mode === 'towers' && rnd(5) < .75) { const fx = o.w / 2 - 3; for (let f = 1; f < Math.min(o.floors, 12); f++) { add(new THREE.BoxGeometry(3.6, .08, 1.2), iron, fx - 1, f * fh, o.d / 2 + .6); add(railGeo(3.6), iron, fx - 1, f * fh, o.d / 2 + 1.18); const ld = add(new THREE.BoxGeometry(.5, .05, Math.hypot(fh, 2.6)), iron, fx - 1, f * fh - fh / 2, o.d / 2 + .6); ld.rotation.set(0, Math.PI / 2, 0); ld.rotateX(Math.atan2(fh, 2.6) * (f % 2 ? 1 : -1)); } }
+  // Tokio: Klimageräte und Wäsche
+  if (o.mode === 'tokyo') for (let f = 1; f < o.floors; f++) { if (rnd(20 + f) < .6) add(new THREE.BoxGeometry(.8, .55, .35), M3('ac', 0xe8e8e4), bx(f % bays) + .9, f * fh + .4, o.d / 2 + .18); if (rnd(40 + f) < .35) add(new THREE.BoxGeometry(1.6, .6, .04), M3('laundry' + (f % 3), [0x8ab8e8, 0xf0f0f0, 0xe8a0b0][f % 3]), bx((f + 1) % bays), f * fh + 1.4, o.d / 2 + .9); }
+  // Kamine und Gauben auf Satteldächern
+  if (o.rt === 'gable') { const rh = Math.min(o.w, o.d) * .42; const nch = 1 + Math.floor(rnd(6) * 2); for (let i = 0; i < nch; i++) { const cx = (rnd(7 + i) - .5) * o.w * .7; add(new THREE.BoxGeometry(.7, rh + 1.2, .7), o.fs === 'brick' ? M3('chimb', 0x8a4a3a, { map: MD.photo('brick', 'd', [.4, .4]) }) : M3('chimp', 0xd8d0c4), cx, h + rh * .5 + .6, (rnd(8 + i) - .5) * o.d * .3); if (o.mode === 'terrace') for (let p = 0; p < 3; p++) add(new THREE.CylinderGeometry(.09, .11, .45, 8), M3('pot', 0xb8603a), cx - .2 + p * .2, h + rh + 1.4, 0); }
+    if (rnd(9) < .55 && o.w > 7) { const nd = o.w > 10 ? 2 : 1; for (let i = 0; i < nd; i++) { const dx = (i - (nd - 1) / 2) * o.w * .4, dz = o.d * .22; const dm = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.4, 1.6), M3('dorm', 0xf0ece4)); b.position.y = .7; dm.add(b); const gl = new THREE.Mesh(new THREE.PlaneGeometry(.9, .9), M3('dwin', 0x2a3442, { emissive: 0xffc870, emissiveIntensity: rnd(30 + i) < .4 ? 1 : 0 })); gl.position.set(0, .75, .81); dm.add(gl); const rf = new THREE.Mesh(new THREE.ConeGeometry(1.35, .9, 4, 1), M3('dormr', 0x5a4a44)); rf.rotation.y = Math.PI / 4; rf.position.y = 1.85; dm.add(rf); dm.position.set(dx, h + rh * .3, dz); g.add(dm); } }
+    // Dachrinne
+    for (const sz of [-1, 1]) add(new THREE.CylinderGeometry(.08, .08, o.w + .8, 8), M3('gutter', 0x8a8e94, { metalness: .7, roughness: .35 }), 0, h + .02, sz * (o.d / 2 + .45)).rotation.z = Math.PI / 2;
+    // Weihnachtsbeleuchtung an der Dachkante (bei manchen Häusern)
+    if (rnd(11) < .45) { const lm = [M3('xl0', 0xfff0c0, { emissive: 0xffe0a0, emissiveIntensity: 2.5 }), M3('xl1', 0xff4040, { emissive: 0xff2020, emissiveIntensity: 2.5 }), M3('xl2', 0x40ff80, { emissive: 0x30e070, emissiveIntensity: 2.5 }), M3('xl3', 0x60a0ff, { emissive: 0x4080ff, emissiveIntensity: 2.5 })]; const multi = rnd(12) < .5; const n = Math.round(o.d * (LOWD ? .5 : 1.1)); for (const sx of [-1, 1]) for (let i = 0; i <= n; i++) { const t = i / n, zz = -o.d / 2 - .5 + t * (o.d + 1), yy = h + (1 - Math.abs(zz) / (o.d / 2 + .5)) * rh + .15; add(new THREE.BoxGeometry(.14, .14, .14), multi ? lm[i % 4] : lm[0], sx * (o.w / 2 + .42), yy, zz); } } }
+  // Flachdach: Lüftung, Antenne, Solarzellen
+  if (o.rt === 'flat') { if (rnd(13) < .7) add(new THREE.BoxGeometry(1.4, .9, 1), M3('vent', 0x9a9ea4, { metalness: .5 }), (rnd(14) - .5) * o.w * .6, h + 1, (rnd(15) - .5) * o.d * .5); if (rnd(16) < .5) add(new THREE.CylinderGeometry(.03, .03, 3, 4), iron, o.w * .3, h + 2, -o.d * .3); if (o.mode === 'suburb' && rnd(17) < .6) { const sp = add(new THREE.BoxGeometry(o.w * .6, .08, o.d * .4), M3('solar', 0x1a2a4a, { metalness: .7, roughness: .2 }), 0, h + .9, 0); sp.rotation.x = -.35; } }
+  // Garten bei Einfamilienhäusern und Chalets
+  if ((o.mode === 'suburb' || o.mode === 'chalet') && o.floors <= 3 && !o.shop) { const hedge = M3('hedge', o.snow ? 0x3a5a3a : 0x2e5a2a); const fz = o.d / 2 + 3.2; if (rnd(18) < .6) { add(new THREE.BoxGeometry(o.w * .35, 1, .7), hedge, -o.w * .33, .5, fz); add(new THREE.BoxGeometry(o.w * .35, 1, .7), hedge, o.w * .33, .5, fz); } else { const fl = mergedGeo(Array.from({ length: Math.round(o.w / .25) }, (_, i) => [new THREE.BoxGeometry(.08, .8, .04), -o.w / 2 + i * .25, .4, 0])); add(fl, wood, 0, 0, fz); }
+    const mb = add(new THREE.BoxGeometry(.4, .3, .5), M3('mailbox' + (o.seed % 3), [0xc4161c, 0x2a4a8a, 0x3a3a3a][o.seed % 3]), o.w * .1 + 1.4, 1.05, fz + .2); add(new THREE.CylinderGeometry(.04, .04, .9, 6), iron, o.w * .1 + 1.4, .45, fz + .2);
+    if (rnd(19) < .4) { const sm = MD.makeSnowman(.35); sm.position.set(-o.w * .3, 0, o.d / 2 + 1.8); g.add(sm); }
+    if (o.mode === 'chalet') { const wp = add(new THREE.BoxGeometry(2.4, 1.4, .6), wood, -o.w / 2 + 1.6, .7, o.d / 2 + .4); } }
+  // Haustür-Details: Stufen, Vordach, Adventskranz, Hausnummer
+  if (!o.shop) { const dx = o.doorX || 0; add(new THREE.BoxGeometry(1.8, .18, .9), stone, dx, .09, o.d / 2 + .45); add(new THREE.BoxGeometry(1.6, .18, .5), stone, dx, .27, o.d / 2 + .25); add(new THREE.BoxGeometry(2, .1, 1.1), o.mode === 'chalet' ? wood : M3('canopy', 0x3a3e44, { metalness: .4 }), dx, 2.75, o.d / 2 + .55); if (rnd(21) < .55) { add(new THREE.TorusGeometry(.32, .1, 8, 18), M3('wreath', 0x1e5a2a, { roughness: 1 }), dx, 1.75, o.d / 2 + .2); add(new THREE.SphereGeometry(.09, 8, 6), M3('bow', 0xc4161c), dx, 1.45, o.d / 2 + .25); } const nt = signTex(String(1 + (o.seed * 7) % 98), '#1a3a6a', '#ffffff'); add(new THREE.PlaneGeometry(.45, .3), sharedMat('hn' + (1 + (o.seed * 7) % 98), () => new THREE.MeshStandardMaterial({ map: nt })), dx + 1.1, 2.3, o.d / 2 + .03); }
   const roofM = sharedMat('roof' + o.roof, () => { const red = ((o.roof >> 16) & 255) > 100, n = red ? 'roofc' : 'roofg'; return new THREE.MeshStandardMaterial({ map: MD.photo(n, 'd', [.25, .25]), normalMap: MD.photo(n, 'n', [.25, .25]), roughness: .7, color: red ? 0xffffff : 0xb0b4bc }); });
   if (o.rt === 'gable') { const rh = Math.min(o.w, o.d) * .42; const sh = new THREE.Shape(); sh.moveTo(-o.d / 2 - .5, 0); sh.lineTo(0, rh); sh.lineTo(o.d / 2 + .5, 0); sh.lineTo(-o.d / 2 - .5, 0); const rg = new THREE.ExtrudeGeometry(sh, { depth: o.w + .8, bevelEnabled: false }); rg.translate(0, 0, -(o.w + .8) / 2); rg.rotateY(Math.PI / 2); const r = new THREE.Mesh(rg, roofM); r.position.y = h; g.add(r); if (o.snow) { const s = new THREE.Mesh(rg, sharedMat('snowroof', () => new THREE.MeshStandardMaterial({ color: 0xf2f6fc, roughness: .9 }))); s.position.y = h + .12; s.scale.set(1, .98, 1); g.add(s); } g.userData.top = h + rh; }
   else if (o.rt === 'mansard') { const r = new THREE.Mesh(new THREE.CylinderGeometry(.5, 1, 1, 4, 1), roofM); r.rotation.y = Math.PI / 4; r.scale.set((o.w + .4) * .72, 3.4, (o.d + .4) * .72); r.position.y = h + 1.7; g.add(r); for (let i = 0; i < cols; i++) { const dm = new THREE.Mesh(new THREE.BoxGeometry(1, 1.4, .8), new THREE.MeshStandardMaterial({ color: 0x2a3442, emissive: 0x6a5020, emissiveIntensity: Math.random() < .3 ? 1 : 0 })); dm.position.set(-o.w / 2 + (i + .5) * o.w / cols, h + 1.4, o.d / 2 - .2); g.add(dm); } for (const cx of [-o.w / 3, o.w / 3]) { const ch = new THREE.Mesh(new THREE.BoxGeometry(.8, 2, .8), new THREE.MeshStandardMaterial({ color: 0xb8705a })); ch.position.set(cx, h + 3.6, 0); g.add(ch); } g.userData.top = h + 3.4; }
@@ -418,15 +476,17 @@ export function buildCity(dest) {
       const ry = [0, Math.PI / 2, Math.PI, -Math.PI / 2][sd]; let u = -half;
       while (u < half - 4) {
         const M = C.mode; let o;
-        if (M === 'suburb') o = idx % 5 === 0 ? { w: 22, d: 12, floors: 4, rt: 'flat', fs: 'balcony' } : { w: 10, d: 9, floors: 2, rt: 'gable' };
-        else if (M === 'old') o = { w: 7 + (idx % 3) * 1.5, d: 11, floors: 4 + (idx % 2), rt: 'gable', fs: idx % 3 ? 'shutter' : '' };
-        else if (M === 'chalet') o = { w: 11, d: 10, floors: 3, rt: 'gable', fs: 'balcony' };
-        else if (M === 'haussmann') o = { w: 13, d: 12, floors: 6, rt: 'mansard', fs: 'balcony', fh: 3.2 };
-        else if (M === 'terrace') o = { w: 6.5, d: 10, floors: 4, rt: 'gable', fs: 'brick' };
-        else if (M === 'towers') o = { w: 18, d: 18, floors: 8 + (idx * 7) % 30, rt: 'flat', tank: idx % 3 === 0, fh: 3.4 };
-        else o = { w: 8, d: 9, floors: 3 + (idx * 5) % 6, rt: 'flat', neon: C.shops };
+        const rr = (k) => { const x = Math.sin((idx + 1) * 78.233 + k * 12.9898) * 43758.5453; return x - Math.floor(x); }, ri = (a, b, k) => a + Math.floor(rr(k) * (b - a + 1));
+        if (M === 'suburb') o = idx % 5 === 0 ? { w: ri(18, 26, 1), d: ri(11, 14, 2), floors: ri(3, 5, 3), rt: 'flat', fs: 'balcony', win: rr(4) < .5 ? 'modern' : 'sq' } : { w: ri(9, 13, 1), d: ri(8, 11, 2), floors: ri(1, 2, 3), rt: 'gable', win: rr(4) < .3 ? 'modern' : 'sq' };
+        else if (M === 'old') o = { w: ri(6, 10, 1), d: 11, floors: ri(3, 5, 3), rt: 'gable', fs: '', win: rr(4) < .35 ? 'arch' : 'sq' };
+        else if (M === 'chalet') o = { w: ri(10, 14, 1), d: ri(9, 12, 2), floors: ri(2, 4, 3), rt: 'gable', fs: 'balcony', win: 'small' };
+        else if (M === 'haussmann') o = { w: ri(11, 16, 1), d: 12, floors: ri(5, 7, 3), rt: 'mansard', fs: '', fh: 3.2, win: 'tall' };
+        else if (M === 'terrace') o = { w: ri(5, 8, 1), d: 10, floors: ri(3, 5, 3), rt: 'gable', fs: 'brick', win: rr(4) < .4 ? 'arch' : 'sq' };
+        else if (M === 'towers') o = { w: ri(14, 22, 1), d: ri(14, 20, 2), floors: ri(6, 40, 3), rt: 'flat', tank: rr(5) < .4, fh: 3.4, fs: rr(6) < .5 ? 'brick' : '', win: rr(4) < .5 ? 'modern' : 'sq' };
+        else o = { w: ri(6, 10, 1), d: 9, floors: ri(2, 9, 3), rt: 'flat', neon: C.shops, win: 'modern' };
+        o.mode = M; o.shut = (M === 'old' || M === 'chalet' || (M === 'suburb' && o.rt === 'gable')) && rr(7) < .7 ? ['#3a6a4a', '#8a2a2a', '#2a4a7a', '#e8e0d0', '#5a3a24'][ri(0, 4, 8)] : null;
         if (u + o.w > half + 2) break;
-        o.wall = M === 'terrace' && idx % 4 === 3 ? '#e8e0d0' : R(C.walls); if (M === 'terrace' && o.wall !== '#e8e0d0') o.fs = 'brick';
+        o.wall = M === 'terrace' && idx % 4 === 3 ? '#e8e0d0' : C.walls[ri(0, C.walls.length - 1, 9)]; if (M === 'terrace' && o.wall !== '#e8e0d0') o.fs = 'brick';
         o.roof = R(C.roofs); o.snow = dest.snow; o.seed = idx; o.doorC = [0x4a2e1a, 0x1a3a5a, 0x5a1a1a, 0x1a4a2a][idx % 4];
         const shopHere = M !== 'suburb' && M !== 'chalet' ? idx % 2 === 0 : idx % 7 === 3; if (shopHere) { o.shop = R(C.shops); o.awning = M === 'haussmann' || M === 'old' ? [0xa8141a, 0x1a5a3a, 0x2a3a6a][idx % 3] : null; }
         const b = bldg(o), lc = u + o.w / 2, dz = half - o.d / 2;
