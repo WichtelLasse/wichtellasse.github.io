@@ -181,10 +181,11 @@ function say(n, txt) {
   const c = document.createElement('canvas'); c.width = 320; c.height = 96; const g = c.getContext('2d'); g.font = '700 30px system-ui'; const w = Math.min(310, g.measureText(txt).width + 40); g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.roundRect((320 - w) / 2, 4, w, 66, 22); g.fill(); g.beginPath(); g.moveTo(150, 68); g.lineTo(160, 92); g.lineTo(172, 68); g.fill(); g.fillStyle = '#1a1a24'; g.textAlign = 'center'; g.fillText(txt, 160, 47);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false })); sp.scale.set(2.4, .72, 1); sp.position.y = 2.35; sp.renderOrder = 10; n.m.add(sp); n.bub = sp; n.bubT = 2.8;
 }
+function questNpc() { try { const q = qState(), st = Q[q.ch] && Q[q.ch].steps[q.st]; return st && st.npc; } catch (e) { return null; } }
 function npcHome(n) { return (V.doors.find(x => x.id === n.d.home) || V.doors[0]).pos.clone(); }
 function npcTarget(n) {
   const sleeper = npcs.indexOf(n) % 3 !== 0;
-  if (PHASE === 'nacht' && sleeper) { n.target = npcHome(n); n.goSleep = true; return; }
+  if (PHASE === 'nacht' && sleeper && n.d.n !== questNpc()) { n.target = npcHome(n); n.goSleep = true; return; }
   if (PHASE === 'tag' && Math.random() < .7) { const h = npcHome(n); n.target = h.add(new THREE.Vector3((Math.random() - .5) * 3, 0, (Math.random() - .5) * 3)); n.goWork = true; return; }
   const all = V.doors.filter(x => x.job); const t = Math.random() < .35 ? new THREE.Vector3((Math.random() - .5) * 20, 0, (Math.random() - .5) * 20) : all[Math.floor(Math.random() * all.length)].pos.clone(); n.target = t; }
 
@@ -382,6 +383,7 @@ function findNear() {
   } else if (P.mode === 'inside' && IN) {
     if (Math.hypot(P.pos.x - IN.station.x, P.pos.z - IN.station.z) < 1.5) return { t: 'station', label: IN.stationLabel };
     if (Math.hypot(P.pos.x - IN.exit.x, P.pos.z - IN.exit.z) < 1.6) return { t: 'out', label: 'Nach draussen gehen' };
+    if (IN.owner && IN.owner.m.position.distanceTo(P.pos) < 2.2) { const n = npcs.find(x => x.d.n === IN.owner.d.n); if (n) return { t: 'npc', n, label: 'Mit ' + n.d.n + ' reden' }; }
   } else if (P.mode === 'fly') {
     if (Math.hypot(mobil.position.x - W.PAD.x, mobil.position.z - W.PAD.z) < 14 && mobil.position.y < 30) return { t: 'land', label: 'Landen' };
   } else if (P.mode === 'mission') {
@@ -414,6 +416,9 @@ function enterBuilding(d) {
     IN = ROOMS[d.id] || (ROOMS[d.id] = W.buildInterior(d.id, d.name)); IN.door = d; IN.scene.environment = ENV;
     village.remove(player); IN.scene.add(player); P.scene = IN.scene; P.mode = 'inside'; P.pos.copy(IN.spawn); P.vel.set(0, 0, 0); P.vy = 0; player.rotation.y = Math.PI; CAM.yaw = 0; CAM.pitch = .55; CAM.dist = 4.2; FX.move(IN.scene);
     $('#quest').style.display = 'none'; sfx('bell');
+    // Besitzer/in steht drinnen bei der Arbeit (z. B. Frau Post am Schalter)
+    { const od = NPCS.find(x => x.home === d.id && !x.stay); if (od && d.id !== 'home') { if (!IN.owner) { const m = MD.makeWichtel({ coat: od.coat, hat: od.hat, beard: od.beard, female: od.female }); m.position.copy(IN.host); IN.scene.add(m); IN.owner = { m, d: od }; IN.anim.push((t, dt) => { const o = IN.owner, a = Math.atan2(P.pos.x - o.m.position.x, P.pos.z - o.m.position.z); o.m.rotation.y += Math.atan2(Math.sin(a - o.m.rotation.y), Math.cos(a - o.m.rotation.y)) * Math.min(1, dt * 3); MD.animateWichtel(o.m, dt, 0, { talk: P.pos.distanceTo(o.m.position) < 3 }); if (o.bubT > 0) { o.bubT -= dt; if (o.bubT <= 0 && o.bub) { o.m.remove(o.bub); o.bub = null; } } }); IN.colliders.push({ x: IN.host.x, z: IN.host.z, hw: .4, hd: .4, ry: 0 }); }
+      setTimeout(() => { if (IN && IN.owner) say(IN.owner, (od.say && od.say[Math.floor(Math.random() * od.say.length)]) || 'Hoi ' + S.name + '!'); }, 600); } }
     if (d.id === 'home' && S.energy < 90) { S.energy = 100; setTimeout(() => toast('😴 Du hast dich in dein Wichtelbett gekuschelt. Energie voll!', 3500), 400); needs(); }
     if (d.id === 'baeckerei' && S.food < 80 && (!S.lastSnack || Date.now() - S.lastSnack > 120000)) { S.lastSnack = Date.now(); S.food = Math.min(100, S.food + 30); setTimeout(() => toast('🍪 Oma Zimt schenkt dir einen warmen Zimtstern. Mmmh!', 3500), 400); needs(); }
   });
@@ -1146,7 +1151,7 @@ function frame(now) {
   { const ph = day > .3 ? 'tag' : day > .02 ? 'abend' : 'nacht'; if (ph !== PHASE) { PHASE = ph; npcs.forEach(n => { if (!n.d.stay) { n.target = null; n.wait = Math.random() * 3; } }); if (inVillage && P.mode === 'walk') toast(ph === 'tag' ? '☀️ Der Wichtel-Tag beginnt: Alle gehen an die Arbeit.' : ph === 'abend' ? '🌆 Feierabend! Die Wichtel bummeln durchs Dorf.' : '🌙 Nacht im Dorf: Die meisten Wichtel gehen schlafen. Zeit für Streiche bei den Menschen!', 3500); } }
   if (inVillage) for (const n of npcs) {
     const m = n.m, d = m.position.distanceTo(P.pos);
-    if (n.asleep) { if (PHASE !== 'nacht') { n.asleep = false; n.target = null; } else { m.visible = false; continue; } }
+    if (n.asleep) { if (PHASE !== 'nacht' || n.d.n === questNpc()) { n.asleep = false; n.target = null; } else { m.visible = false; continue; } }
     if (d > 70) { m.visible = false; continue; } m.visible = true;
     // Wichtel grüssen, schauen dich an und reagieren
     n.greetT = (n.greetT || 0) - dt; if (n.bub) { n.bubT -= dt; if (n.bubT <= 0) { m.remove(n.bub); n.bub = null; } }
