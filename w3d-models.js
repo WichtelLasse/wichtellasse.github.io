@@ -1,8 +1,13 @@
 // Realistische, prozedurale 3D-Modelle für Wichtel 3D
 import * as THREE from './three.min.js';
-import { signTexture, windowTexture } from './w3d-tex.js?v=11';
+import { signTexture, windowTexture } from './w3d-tex.js?v=12';
 
 export let T = null;
+// Foto-Oberflächen (Poly Haven, CC0), 512 px
+const TXL = new THREE.TextureLoader(), PHC = {}, PHIMG = {};
+export function photo(name, kind = 'd', rep = [1, 1]) { const k = name + kind + rep.join(); if (!PHC[k]) { const t = TXL.load('tx-' + name + '-' + kind + '.jpg?v=1'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); if (kind === 'd') t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; PHC[k] = t; } return PHC[k]; }
+export function photoImg(name) { if (!PHIMG[name]) { const i = new Image(); i.src = 'tx-' + name + '-d.jpg?v=1'; PHIMG[name] = i; } return PHIMG[name]; }
+['plast', 'plast2', 'brick'].forEach(photoImg);
 export let RIG = null; export function setRig(r) { RIG = r; }
 const M = {}; // Material-Cache
 export function setTextures(t) {

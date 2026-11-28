@@ -1,6 +1,6 @@
 // Welt: Gelände, Himmel, Dorf, Wald, Kollisionen, Kinderhaus
 import * as THREE from './three.min.js';
-import * as MD from './w3d-models.js?v=11';
+import * as MD from './w3d-models.js?v=12';
 
 // ---------- Rauschen & Gelände ----------
 function hash(x, z) { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); }
@@ -232,7 +232,7 @@ export function buildKidHouse(v = 0) {
   const scene = new THREE.Scene(), S = 4, colliders = [], circles = [], spots = {};
   scene.background = new THREE.Color(0x10141f); scene.fog = new THREE.Fog(0x10141f, 60, 160);
   const W = 26 * S / 2, D = 18 * S / 2;   // Innenraum 26 x 18 m (Wohnzimmer, Küche, Eingang)
-  const floorMat = new THREE.MeshStandardMaterial({ map: MD.T.wood.clone(), normalMap: MD.T.woodN.clone(), roughness: .55 }); floorMat.map.repeat.set(14, 10); floorMat.map.needsUpdate = true; floorMat.normalMap.repeat.set(14, 10); floorMat.normalMap.needsUpdate = true;
+  const floorMat = new THREE.MeshStandardMaterial({ map: MD.photo('woodf', 'd', [9, 6]), normalMap: MD.photo('woodf', 'n', [9, 6]), roughness: .45 }); floorMat.map.needsUpdate = true; floorMat.normalMap.repeat.set(14, 10); floorMat.normalMap.needsUpdate = true;
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(W * 2, D * 2), floorMat); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
   const wallMat = new THREE.MeshStandardMaterial({ color: PAL[0], roughness: .9 }), wallH = 2.6 * S;
   const wall = (x, z, w, rot) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, wallH), wallMat); m.position.set(x, wallH / 2, z); m.rotation.y = rot; m.receiveShadow = true; scene.add(m); };

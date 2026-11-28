@@ -1,11 +1,11 @@
 // Wichtel 3D – Das Leben im Wichteldorf
 import * as THREE from './three.min.js';
-import { makeTextures } from './w3d-tex.js?v=11';
-import * as MD from './w3d-models.js?v=11';
-import * as W from './w3d-world.js?v=11';
-import { Particles, Footprints, candyFly } from './w3d-fx.js?v=11';
-import * as TR from './w3d-travel.js?v=11';
-import * as CH from './w3d-chars.js?v=11';
+import { makeTextures } from './w3d-tex.js?v=12';
+import * as MD from './w3d-models.js?v=12';
+import * as W from './w3d-world.js?v=12';
+import { Particles, Footprints, candyFly } from './w3d-fx.js?v=12';
+import * as TR from './w3d-travel.js?v=12';
+import * as CH from './w3d-chars.js?v=12';
 
 const $ = s => document.querySelector(s);
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -47,6 +47,28 @@ let AC = null, master = null, musicGain = null;
 function audio() { if (AC) { if (AC.state === 'suspended') AC.resume(); return; } try { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = S.sound ? .9 : 0; master.connect(AC.destination); musicGain = AC.createGain(); musicGain.gain.value = S.music ? .12 : 0; musicGain.connect(master); wind(); music(); } catch (e) { } }
 function tone(f, d, type = 'sine', v = .12, at = 0, dest) { if (!AC) return; const t = AC.currentTime + at, o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g); g.connect(dest || master); o.start(t); o.stop(t + d + .05); }
 function noiseBurst(d, f, v) { if (!AC) return; const b = AC.createBuffer(1, AC.sampleRate * d, AC.sampleRate), a = b.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = (Math.random() * 2 - 1) * (1 - i / a.length); const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = b; fl.type = 'lowpass'; fl.frequency.value = f; g.gain.value = v; s.connect(fl); fl.connect(g); g.connect(master); s.start(); }
+// ---- Umgebungsgeräusche: Wind, Verkehr, Vögel, Uhr, Schritte im Schnee ----
+const AMB = { on: false };
+function ambInit() {
+  if (!AC || AMB.on) return; AMB.on = true;
+  const len = AC.sampleRate * 4, buf = AC.createBuffer(1, len, AC.sampleRate), a = buf.getChannelData(0); let last = 0; for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; last = (last + .02 * w) / 1.02; a[i] = last * 3.5; }
+  const mk = (type, f, q) => { const src = AC.createBufferSource(); src.buffer = buf; src.loop = true; const fl = AC.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = AC.createGain(); g.gain.value = 0; src.connect(fl).connect(g).connect(master); src.start(); return { g, fl }; };
+  AMB.wind = mk('bandpass', 500, .7); AMB.traffic = mk('lowpass', 180, .5); AMB.room = mk('lowpass', 90, .3);
+}
+let ambT = 0, stepT = 0, tickT = 0, birdT = 0, DAYV = 0;
+function updateAmb(dt) {
+  if (!AC || !S.sound) return; ambInit(); const t = AC.currentTime, inTown = TOWN && P.scene === TOWN.scene, inMis = P.mode === 'mission', outside = P.scene === village || inTown;
+  const wind = outside ? (.05 + WX.wind * .03 + Math.sin(T * .3) * .02) : 0;
+  AMB.wind.g.gain.setTargetAtTime(Math.max(0, wind), t, .5); AMB.wind.fl.frequency.setTargetAtTime(380 + Math.sin(T * .21) * 160 + WX.wind * 60, t, .8);
+  AMB.traffic.g.gain.setTargetAtTime(inTown && DAYV > .25 ? .12 : inTown ? .03 : 0, t, .8);
+  AMB.room.g.gain.setTargetAtTime(inMis ? .05 : P.mode === 'inside' ? .03 : 0, t, .5);
+  // Vögel am Tag in der Stadt
+  if (inTown && DAYV > .3) { birdT -= dt; if (birdT <= 0) { birdT = 1.5 + Math.random() * 4; const f = 2400 + Math.random() * 1400; for (let i = 0; i < 2 + Math.random() * 3; i++) tone(f + Math.random() * 600, .07, 'sine', .025, i * .11); } }
+  // Uhr im Kinderhaus tickt
+  if (inMis) { tickT -= dt; if (tickT <= 0) { tickT = 1; noiseBurst(.02, 3500, .05); } }
+  // Schritte: im Schnee knirschen, drinnen leise tappen
+  if (P.onG && P.speed > .6 && (P.mode === 'walk' || P.mode === 'town' || inMis || P.mode === 'inside')) { stepT -= dt * Math.min(2.2, P.speed / 3.2); if (stepT <= 0) { stepT = .36; const snowy = P.scene === village || (inTown && TOWN.dest.snow); noiseBurst(snowy ? .09 : .04, snowy ? 1800 + Math.random() * 900 : 900, (inMis ? .03 : .06) * (P.speed > 4.6 ? 1.4 : .8)); } }
+}
 function tone2() { tone(660, .12, 'triangle', .07); tone(990, .2, 'triangle', .06, .06); }
 function sfx(k) {
   if (!AC) return;
@@ -102,7 +124,7 @@ village.add(sun, sun.target);
 {
   const seg = LOW ? 150 : 230, g = new THREE.PlaneGeometry(760, 760, seg, seg); g.rotateX(-Math.PI / 2);
   const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, W.H(p.getX(i), p.getZ(i))); g.computeVertexNormals();
-  const ground = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: MD.T.snow, normalMap: MD.T.snowN, normalScale: new THREE.Vector2(.55, .55), roughness: .9, color: 0xffffff }));
+  const ground = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: MD.photo('snow', 'd', [60, 60]), normalMap: MD.photo('snow', 'n', [60, 60]), normalScale: new THREE.Vector2(.8, .8), roughness: .85, color: 0xf4f8ff }));
   ground.receiveShadow = true; village.add(ground);
 }
 const V = W.buildVillage(village);
@@ -542,9 +564,16 @@ function startMission(opt = {}) {
     MS.cat = TR.makeCat(); MS.cat.position.set(-18, 0, -14); MS.cat.rotation.y = 1; MS.kh.scene.add(MS.cat);
     MS.dog = null; MS.dogState = 'sleep'; MS.trail = []; MS.trailT = 0; MS.onCreak = false; MS.creakWarn = false;
     if (MS.kh.hasDog && CH.ready) { MS.dog = CH.makeAnimal('dog'); MS.dog.position.copy(MS.kh.dogBed); MS.kh.scene.add(MS.dog); }
+    const vv = Math.abs(opt.variant || 0) + S.missions;
+    // Grossvater geht nachts manchmal Wasser trinken (langsam, aber er sieht dich!)
+    MS.opa = null; if (vv % 3 === 2) { MS.opa = TR.makeHuman({ pj: 0x6a5a4a, hair: 2 }); MS.opa.visible = false; MS.kh.scene.add(MS.opa); MS.opaT = 25 + Math.random() * 20; MS.opaI = 0; MS.opaPath = [new THREE.Vector3(-MS.kh.W + 6, 0, -20), new THREE.Vector3(10, 0, -20), new THREE.Vector3(42, 0, -26), new THREE.Vector3(10, 0, -20), new THREE.Vector3(-MS.kh.W + 6, 0, -20)].map(v => { v.x = Math.max(-MS.kh.W + 5, Math.min(MS.kh.W - 5, v.x)); return v; }); }
+    // Baby im Bettchen: wird es zu laut, weint es
+    MS.baby = null; if (vv % 2 === 0) { const g = new THREE.Group(); const fm = new THREE.MeshStandardMaterial({ color: 0xf0e6d8, roughness: .6 }); const base = new THREE.Mesh(MD.roundBox(5, 2.2, 3, .3), fm); base.position.y = 2.6; g.add(base); for (let i = 0; i < 9; i++) for (const sz of [-1.45, 1.45]) { const bar = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, 2.4), fm); bar.position.set(-2.2 + i * .55, 4.6, sz); g.add(bar); } const blk = new THREE.Mesh(MD.roundBox(4.4, .5, 2.6, .25), new THREE.MeshStandardMaterial({ color: 0x9ac8e8 })); blk.position.y = 3.9; g.add(blk); for (const [x, z] of [[-2.2, -1.3], [2.2, -1.3], [-2.2, 1.3], [2.2, 1.3]]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, 1.6), fm); l.position.set(x, .8, z); g.add(l); } g.position.set(MS.kh.W - 8, 0, MS.kh.D - 8); MS.kh.scene.add(g); MS.baby = g; MS.babyCry = 0; MS.kh.colliders.push({ x: g.position.x, z: g.position.z, hw: 2.6, hd: 1.6, ry: 0, top: 4.2 }); }
+    // Bewegungsmelder-Lampe im Gang
+    MS.pir = { x: -12, z: 6, r: 5, on: 0 }; if (!MS.kh.pirLamp) { const pl = new THREE.PointLight(0xfff0c0, 0, 40, 1.5); pl.position.set(-12, 12, 6); MS.kh.scene.add(pl); const box = new THREE.Mesh(new THREE.SphereGeometry(.35, 10, 8), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff0c0, emissiveIntensity: 0 })); box.position.set(-12, 13.5, 6); MS.kh.scene.add(box); MS.kh.pirLamp = { pl, box }; }
     MS.par = TR.makeHuman({ pj: [0x5a7ab8, 0x7a4a8a, 0x3a6a4a][Math.floor(Math.random() * 3)], hair: Math.floor(Math.random() * 3) }); MS.par.visible = false; MS.kh.scene.add(MS.par);
     $('#mission').classList.add('on'); $('#mission').classList.remove('mini'); if (isTouch) setTimeout(() => $('#mission').classList.add('mini'), 7000); $('#quest').style.display = 'none'; $('#btnJ').textContent = '⤒'; $('#btnD').classList.remove('on'); renderMission(); tutStep(3);
-    toast('🌙 Psst! Die Katze schläft auf dem Teppich.' + (MS.dog ? ' Und im Korb schläft ein Hund – der hat eine gute Nase!' : '') + ' Schleich dich vorbei und meide die dunklen, knarrenden Dielen.', 5500);
+    toast('🌙 Psst! Die Katze schläft auf dem Teppich.' + (MS.dog ? ' Im Korb schläft ein Hund mit guter Nase.' : '') + (MS.baby ? ' Im Bettchen schläft ein Baby – nicht zu laut!' : '') + (MS.opa ? ' Und der Grossvater wacht manchmal auf …' : '') + ' Meide die knarrenden Dielen und die Lampe mit Bewegungsmelder.', 6500);
   });
 }
 function renderMission() { $('#mlist').innerHTML = MS.todo.map(k => `<li class="${MS.done.includes(k) ? 'ok' : ''}">${MS.done.includes(k) ? '✅' : '⬜'} ${MS.kh.spots[k].name} <span style="color:#ffd27a">${'★'.repeat(MS.kh.spots[k].stars || 1)}</span></li>`).join('') + (MS.done.length === MS.todo.length ? '<li class="go">➡️ Zurück zur Wichteltür!</li>' : ''); }
@@ -556,7 +585,7 @@ function endMission(win, why) {
   else { sfx('fail'); addCandy(3); panel(`<h2>😱 Erwischt!</h2><p class="say">${why}</p><p>Zum Glück bist du gerade noch durch die Wichteltür entkommen. Versuch es nochmal!</p><button class="btn" data-close>${back}</button>`); }
   P.prev = 'walk';
   setTimeout(() => fade(() => {
-    MS.kh.scene.remove(player); if (MS.cat) CH.forget(MS.cat); if (MS.par) CH.forget(MS.par); if (MS.dog) CH.forget(MS.dog);
+    MS.kh.scene.remove(player); if (MS.cat) CH.forget(MS.cat); if (MS.par) CH.forget(MS.par); if (MS.dog) CH.forget(MS.dog); if (MS.opa) { CH.forget(MS.opa); MS.kh.scene.remove(MS.opa); } if (MS.baby) MS.kh.scene.remove(MS.baby);
     if (MS.origin) { const T2 = MS.origin.town; T2.scene.add(player); P.scene = T2.scene; FX.move(T2.scene); P.pos.copy(MS.origin.pos); P.prev = 'town'; }
     else { village.add(player); P.scene = village; FX.move(village); P.pos.set(W.PAD.x + 3, 0, W.PAD.z + 4); mobil.position.set(W.PAD.x, W.H(W.PAD.x, W.PAD.z) + .7, W.PAD.z); }
     $('#mission').classList.remove('on'); MS.kh = null; $('#quest').style.display = '';
@@ -600,6 +629,12 @@ function updateMission(dt) {
     if (MS.catState === 'hunt' && dP < 2.4 && !MS.hidden) { sfx('meow'); const away = toP.normalize(); P.pos.addScaledVector(away, 9); P.vy = 6; P.onG = false; MS.catState = 'pause'; MS.catT = 2; FX.emit(c.position.clone().setY(2), 20, { speed: 3, life: .6, size: .4, color: 0xd8823a, grav: 4 }); if (loseHeart('Die Katze hat dich geschnappt!')) return; }
   }
   updateTraps(dt);
+  // ---- Bewegungsmelder ----
+  if (MS.pir && K2.pirLamp) { const inZ = Math.hypot(P.pos.x - MS.pir.x, P.pos.z - MS.pir.z) < MS.pir.r; if (inZ && P.speed > 1.5 && !GEAR.invisT) { if (MS.pir.on <= 0) { MS.noise += 12; sfx('click'); toast('💡 Klick! Die Lampe mit Bewegungsmelder geht an!', 2000); } MS.pir.on = 6; } MS.pir.on -= dt; const on = MS.pir.on > 0; K2.pirLamp.pl.intensity = on ? 60 : 0; K2.pirLamp.box.material.emissiveIntensity = on ? 2 : 0; }
+  // ---- Baby ----
+  if (MS.baby) { if (MS.noise > 55 && MS.babyCry <= 0) { MS.babyCry = 6; MS.noise += 15; toast('👶 Uääää! Das Baby ist aufgewacht und weint!', 2500); if (MS.parState === 'sleep') { MS.parState = 'search'; MS.alertT = 14; MS.par.visible = true; MS.par.position.copy(K2.parentPath[0]); } } if (MS.babyCry > 0) { MS.babyCry -= dt; if (Math.random() < dt * 3) { tone(520 + Math.random() * 120, .25, 'sawtooth', .03); } MS.noise = Math.max(MS.noise, 30); } }
+  // ---- Grossvater ----
+  if (MS.opa) { const o = MS.opa; if (!o.visible) { MS.opaT -= dt; if (MS.opaT <= 0) { o.visible = true; MS.opaI = 0; o.position.copy(MS.opaPath[0]); toast('👴 Schlurf, schlurf … Der Grossvater holt sich ein Glas Wasser!', 2500); } } else { const tg = MS.opaPath[MS.opaI + 1]; if (!tg) { o.visible = false; MS.opaT = 40 + Math.random() * 30; } else { const to = tg.clone().sub(o.position).setY(0); if (to.length() < 1) MS.opaI++; else { to.normalize(); o.position.addScaledVector(to, dt * 2.6); o.rotation.y = Math.atan2(to.x, to.z); TR.animateHuman(o, dt, 2.6); } if (!MS.hidden && sees(o.position, o.rotation.y, P.pos, 20, .6)) { o.visible = false; MS.opaT = 50; if (loseHeart('Der Grossvater hat dich gesehen! Zum Glück glaubt ihm niemand …')) return; } } } }
   // ---- Knarrende Dielen ----
   const onCr = P.onG && K2.creaks.some(c => Math.abs(P.pos.x - c.x) < c.hw && Math.abs(P.pos.z - c.z) < c.hd);
   if (onCr && !MS.onCreak && P.speed > .8) { const loud = P.speed > 4.6 ? 22 : 10; MS.noise += loud; sfx('creak'); if (!MS.creakWarn) { MS.creakWarn = true; toast('🪵 Knaaarz! Diese Diele knarrt. Geh drumherum!', 2600); } }
@@ -1037,11 +1072,11 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(.05, (now - last) / 1000); last = now; T += dt;
   if (kakaoT > 0) kakaoT -= dt;
-  updateNeeds(dt); updateWeather(dt); updateFest(dt); updateGear(dt); updatePass(dt);
+  updateNeeds(dt); updateWeather(dt); updateFest(dt); updateGear(dt); updatePass(dt); updateAmb(dt);
   { const ws = (P.mode === 'town' || P.mode === 'mission') ? .72 : 1; if (P.mode !== 'express' && P.mode !== 'travel' && player.scale.x !== ws) player.scale.setScalar(ws); }
   // Tag/Nacht (Polarnacht mit kurzer Dämmerung)
   fpsAcc += now - (PREVF || now); PREVF = now; fpsN++; if (fpsAcc > 2500 && !TEST) { const fps = fpsN * 1000 / fpsAcc; fpsAcc = 0; fpsN = 0; const np = fps < 28 ? Math.max(.6, PR - .15) : fps > 55 ? Math.min(PRMAX, PR + .1) : PR; if (Math.abs(np - PR) > .01) { PR = np; renderer.setPixelRatio(PR); fit(); } }
-  dayT = (dayT + dt / 600) % 1; const day = Math.pow(Math.max(0, Math.sin(dayT * Math.PI * 2)), 1.2) * .8;
+  dayT = (dayT + dt / 600) % 1; const day = Math.pow(Math.max(0, Math.sin(dayT * Math.PI * 2)), 1.2) * .8; DAYV = day;
   sky.material.uniforms.uTime.value = T; sky.material.uniforms.uNight.value = 1 - day;
   hemi.intensity = .75 + day * .9; sun.intensity = 1.2 + day * 1.4; sun.color.setRGB(.75 + day * .25, .82 + day * .1, 1 - day * .15);
   village.fog.color.setRGB(.05 + day * .35, .1 + day * .3, .21 + day * .3);
