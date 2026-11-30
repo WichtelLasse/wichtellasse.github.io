@@ -2,7 +2,7 @@
 import * as THREE from './three.min.js';
 import { GLTFLoader } from './pp-GLTFLoader.js';
 import * as SU from './pp-SkeletonUtils.js';
-import * as MD from './w3d-models.js?v=53';
+import * as MD from './w3d-models.js?v=55';
 
 const A = { man: null, woman: null, anims: null, fox: null };
 export let ready = false;
@@ -134,14 +134,7 @@ export function makeWichtel(o = {}) {
   // spitze Ohren
   const skin = new THREE.MeshStandardMaterial({ color: 0xe9b392, roughness: .6 });
   for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.ConeGeometry(.022, .07, 8), skin); attach(r.model, head, e, new THREE.Vector3(s * .085 * S, (H - .12) * S, -.005 * S)); e.scale.multiplyScalar(S); e.rotateZ(-s * 1.1); }
-  // Gesicht: Augenlider zum Blinzeln, Mund zum Reden und Lachen
-  let face = null;
-  { let eyesM = null; r.model.traverse(m => { if (!eyesM && m.isMesh && /^Eyes/i.test(m.name)) eyesM = m; });
-    if (eyesM) { r.model.updateMatrixWorld(true); const bx = new THREE.Box3().setFromObject(eyesM, true); if (isFinite(bx.min.x)) { const c = bx.getCenter(new THREE.Vector3()), sz = bx.getSize(new THREE.Vector3()), rad = Math.max(sz.y * .62, sz.x * .17);
-      const lidM = new THREE.MeshStandardMaterial({ color: o.female ? 0xb87858 : 0xb07050, roughness: .8 }), lids = [];
-      for (const s of [-1, 1]) { const l = new THREE.Mesh(new THREE.SphereGeometry(rad, 12, 8), lidM); const p = new THREE.Vector3(c.x + s * sz.x * .27, c.y + rad * .1, bx.max.z - rad * .35); attach(r.model, head, l, p); l.userData.s0 = l.scale.clone(); l.scale.y *= .02; l.visible = false; lids.push(l); }
-      const mo = new THREE.Mesh(new THREE.SphereGeometry(sz.x * .16, 14, 8), new THREE.MeshStandardMaterial({ color: 0x5a1a1a, roughness: .5 })); attach(r.model, head, mo, new THREE.Vector3(c.x, c.y - sz.x * .6, bx.max.z + sz.x * .06)); mo.userData.s0 = mo.scale.clone(); mo.scale.set(mo.userData.s0.x, mo.userData.s0.y * .18, mo.userData.s0.z * .35);
-      face = { lids, mo, blink: 1 + Math.random() * 4, bt: 0, mt: 0 }; } } }
+  const face = null; // Gesicht bleibt einfach (ohne Mimik)
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body); body.add(r.model);
   play(r, 'Idle_Loop', 0);
   r.mixer.setTime(Math.random() * 3);

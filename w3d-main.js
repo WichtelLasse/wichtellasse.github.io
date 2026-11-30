@@ -1,11 +1,11 @@
 // Wichtel 3D – Das Leben im Wichteldorf
 import * as THREE from './three.min.js';
-import { makeTextures } from './w3d-tex.js?v=53';
-import * as MD from './w3d-models.js?v=53';
-import * as W from './w3d-world.js?v=53';
-import { Particles, Footprints, candyFly } from './w3d-fx.js?v=53';
-import * as TR from './w3d-travel.js?v=53';
-import * as CH from './w3d-chars.js?v=53';
+import { makeTextures } from './w3d-tex.js?v=55';
+import * as MD from './w3d-models.js?v=55';
+import * as W from './w3d-world.js?v=55';
+import { Particles, Footprints, candyFly } from './w3d-fx.js?v=55';
+import * as TR from './w3d-travel.js?v=55';
+import * as CH from './w3d-chars.js?v=55';
 
 const $ = s => document.querySelector(s);
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -181,54 +181,54 @@ const SPEICHER = new THREE.Vector3(30, 0, -60), BURO = new THREE.Vector3(-30, 0,
 // Punkt vor einem Gebäude (Gebäude schauen zur Dorfmitte), side = seitlich versetzt
 function front(p, dist, side = 0) { const l = Math.hypot(p.x, p.z) || 1, dx = -p.x / l, dz = -p.z / l; return [+(p.x + dx * dist + dz * side).toFixed(2), +(p.z + dz * dist - dx * side).toFixed(2)]; }
 const NPCS = [
-  { n: 'Oma Zimt', female: 1, coat: 'coatGreen', hat: 0xd8a62a, beard: false, home: 'baeckerei', say: ['Probier meine Zimtsterne, Liebes! Aber nicht alle auf einmal.', 'In der Bäckerei kannst du dir Zuckerstangen verdienen. Trau dich!', 'Weisst du, warum Wichtel nachts arbeiten? Weil dann die Kinder schlafen.'] },
+  { n: 'Opa Zimt', female: 1, coat: 'coatGreen', hat: 0xd8a62a, beard: false, home: 'baeckerei', say: ['Probier meine Zimtsterne, Liebes! Aber nicht alle auf einmal.', 'In der Bäckerei kannst du dir Zuckerstangen verdienen. Trau dich!', 'Weisst du, warum Wichtel nachts arbeiten? Weil dann die Kinder schlafen.'] },
   { n: 'Professor Knopf', coat: 'coatBlue', hat: 0x2a3e6a, beard: true, home: 'schule', say: ['In der Akademie lernst du alles, was ein guter Wichtel wissen muss.', 'Merke: Ein Wichtel lässt sich nie erwischen. Sonst verliert er seine Zauberkraft!', 'Wer viel lernt, steigt schneller im Rang auf.'] },
   { n: 'Flocki', coat: 'coatRed', hat: 0x2a6ad8, beard: false, home: 'werkstatt', say: ['Hast du schon das Nordlicht-Tor gesehen? Dahinter liegt die Menschenwelt!', 'Mit dem Wichtelmobil kannst du durch die Ringe am Himmel fliegen. Das macht so Spass!', 'Ich habe einen Glitzerstern auf einem Dach gesehen. Nur von oben erreichbar …'] },
   { n: 'Funki', coat: 'coatGreen', hat: 0x7a2a22, beard: false, home: 'stall', say: ['Die Rentiere haben Hunger. Hilfst du mir beim Füttern?', 'Blitzi klaut mir jeden Morgen die Mütze.', 'Rentiere lieben Äpfel. Und Kraulen hinter den Ohren.'] },
-  { n: 'Frau Post', female: 1, coat: 'coatBlue', hat: 0xc4161c, beard: false, home: 'post', say: ['So viele Wunschzettel! Ich komme gar nicht nach.', 'Kinder aus der ganzen Welt schreiben uns. Sogar aus der Schweiz!', 'Hilf mir sortieren, dann gibt es Zuckerstangen.'] },
+  { n: 'Herr Post', female: 1, coat: 'coatBlue', hat: 0xc4161c, beard: false, home: 'post', say: ['So viele Wunschzettel! Ich komme gar nicht nach.', 'Kinder aus der ganzen Welt schreiben uns. Sogar aus der Schweiz!', 'Hilf mir sortieren, dann gibt es Zuckerstangen.'] },
   { n: 'Bürgermeister Bommel', coat: 'coatRed', hat: 0x1f1f1f, beard: true, home: 'rathaus', say: ['Im Rathaus holst du die Belohnung für deine Tagesaufgaben ab.', 'Unser Dorf wird jedes Jahr schöner. Bau mit!', 'Jeden Tag gibt es neue Aufgaben. Wer dranbleibt, bekommt einen Bonus.'] },
   { n: 'Kakao-Kurt', coat: 'coatGreen', hat: 0x8a5a2a, beard: true, home: 'cafe', say: ['Ein heisser Kakao macht schnelle Beine!', 'Mit Sahne oder mit extra Sahne?', 'Im Café ist es immer warm.'] },
-  { n: 'Marktfrau Nelli', female: 1, coat: 'coatGreen', hat: 0xd8a62a, beard: false, home: 'bib', stay: [80, 20], say: ['Willkommen auf dem Weihnachtsmarkt! Hier duftet es nach gebrannten Mandeln.', 'Hast du die Eishöhle im Norden schon gesehen? Dort glitzert es überall!', 'Die Lichterketten hier hat Flocki aufgehängt. Ganz allein!'] },
+  { n: 'Marktmann Nils', female: 1, coat: 'coatGreen', hat: 0xd8a62a, beard: false, home: 'bib', stay: [80, 20], say: ['Willkommen auf dem Weihnachtsmarkt! Hier duftet es nach gebrannten Mandeln.', 'Hast du die Eishöhle im Norden schon gesehen? Dort glitzert es überall!', 'Die Lichterketten hier hat Flocki aufgehängt. Ganz allein!'] },
   { n: 'Höhlenforscher Ole', coat: 'coatBlue', hat: 0x2f8a4e, beard: true, home: 'bib', stay: [-50, -84], say: ['Die Eishöhle ist uralt. Die Kristalle leuchten seit tausend Jahren.', 'Irgendwo hier drin sollen Glitzersterne versteckt sein …', 'Pass auf, der Boden ist rutschig!'] },
-  { n: 'Lotte', female: 1, coat: 'coatRed', hat: 0xff4fa8, beard: false, home: 'bib', say: ['In der Bibliothek gibt es Wichtel-Wissen. Lies alles, dann wirst du schlauer!', 'Auf dem gefrorenen See kann man rutschen. Juhuu!', 'Hast du schon alle Glitzersterne gefunden?'] },
+  { n: 'Lukas', female: 1, coat: 'coatRed', hat: 0xff4fa8, beard: false, home: 'bib', say: ['In der Bibliothek gibt es Wichtel-Wissen. Lies alles, dann wirst du schlauer!', 'Auf dem gefrorenen See kann man rutschen. Juhuu!', 'Hast du schon alle Glitzersterne gefunden?'] },
   { n: 'Graf Frostbart', coat: 'coatBlue', hat: 0x9fd8ff, beard: true, home: 'bib', stay: [108, -138], say: ['Geh weg, kleiner Wichtel. Hier oben ist es kalt.', 'Hmpf. Weihnachten. Brauche ich nicht.'] },
-  { n: 'Kassiererin Mina', female: 1, coat: 'coatBlue', hat: 0xd8302a, beard: false, home: 'markt', say: ['Grüezi! Heute sind die Rüebli frisch vom Feld.', 'Für Milchreis brauchst du Milch, Reis, Zucker und Zimt.', 'Sammelst du auch Zuckerstangen-Pünktli?'] },
+  { n: 'Kassierer Mino', female: 1, coat: 'coatBlue', hat: 0xd8302a, beard: false, home: 'markt', say: ['Grüezi! Heute sind die Rüebli frisch vom Feld.', 'Für Milchreis brauchst du Milch, Reis, Zucker und Zimt.', 'Sammelst du auch Zuckerstangen-Pünktli?'] },
   { n: 'Herr Tannzapf', coat: 'coatGreen', hat: 0x5a3a22, beard: true, home: 'n0', say: ['Ich schaufle jeden Morgen Schnee. Und dann schneit es wieder.', 'Mein Rücken! Ich werde alt.'] },
-  { n: 'Frieda', female: 1, coat: 'coatRed', hat: 0xffffff, beard: false, home: 'n3', say: ['Ich gehe gleich einkaufen. Brauchst du auch etwas?', 'Heute Abend gibt es bei uns Fondue!'] },
+  { n: 'Fred', female: 1, coat: 'coatRed', hat: 0xffffff, beard: false, home: 'n3', say: ['Ich gehe gleich einkaufen. Brauchst du auch etwas?', 'Heute Abend gibt es bei uns Fondue!'] },
   { n: 'Pips', coat: 'coatBlue', hat: 0x30c0a0, beard: false, home: 'n6', say: ['Fang mich doch!', 'Ich habe einen Schneemann gebaut, der ist grösser als das Rathaus! Fast.'] },
-  { n: 'Tante Kringel', female: 1, coat: 'coatGreen', hat: 0xc04080, beard: false, home: 'n9', say: ['Hast du schon Zimtsterne gebacken? Mehl, Zucker, Zimt und ein Ei.', 'Mein Kühlschrank ist leer. Ab in den Markt!'] },
+  { n: 'Onkel Kringel', female: 1, coat: 'coatGreen', hat: 0xc04080, beard: false, home: 'n9', say: ['Hast du schon Zimtsterne gebacken? Mehl, Zucker, Zimt und ein Ei.', 'Mein Kühlschrank ist leer. Ab in den Markt!'] },
   { n: 'Bruno Bart', coat: 'coatRed', hat: 0x2a2a2a, beard: true, home: 'n12', say: ['Ich arbeite in der Werkstatt. Spielzeug für die ganze Welt!', 'Nach der Arbeit ein heisser Kakao. Das ist das Beste.'] },
   { n: 'Sternli', female: 1, coat: 'coatBlue', hat: 0xffd200, beard: false, home: 'n15', say: ['Ich will auch mal in die Menschenwelt fliegen!', 'In Volketswil gibt es einen grossen Wald. Warst du schon dort?'] },
   { n: 'Opa Fichte', coat: 'coatGreen', hat: 0x2f6a3a, beard: true, home: 'n18', say: ['Früher hatten wir kein Wichtelmobil. Wir sind gelaufen!', 'Setz dich, ich erzähl dir eine Geschichte vom Nordpol.'] },
   { n: 'Lumi', female: 1, coat: 'coatRed', hat: 0x9a6aff, beard: false, home: 'n21', say: ['Ich arbeite in der Post. So viele Briefe!', 'Morgen ist mein freier Tag. Dann gehe ich Schlittschuh laufen.'] },
   { n: 'Knut', coat: 'coatBlue', hat: 0xd86a20, beard: false, home: 'n24', say: ['Ich habe meinen Schlitten verloren. Hast du ihn gesehen?', 'Im Markt gibt es heute Schoggi im Angebot!'] },
-  { n: 'Mila', female: 1, coat: 'coatRed', hat: 0xd8302a, beard: false, home: 'n1', gen: 1, say: ['Ich arbeite in der Bäckerei. Um vier Uhr früh geht es los!', 'Hoi! Schöner Tag heute, oder?', 'Hast du schon vom gestohlenen Nordstern gehört?'] },
+  { n: 'Milo', female: 1, coat: 'coatRed', hat: 0xd8302a, beard: false, home: 'n1', gen: 1, say: ['Ich arbeite in der Bäckerei. Um vier Uhr früh geht es los!', 'Hoi! Schöner Tag heute, oder?', 'Hast du schon vom gestohlenen Nordstern gehört?'] },
   { n: 'Theo', coat: 'coatGreen', hat: 0x2a7a3a, beard: false, home: 'n2', gen: 1, say: ['Ich bin Briefträger. Heute 300 Briefe!', 'Hoi! Schöner Tag heute, oder?', 'Hast du schon vom gestohlenen Nordstern gehört?'] },
-  { n: 'Lina', female: 1, coat: 'coatBlue', hat: 0x2a4aa8, beard: false, home: 'n4', gen: 1, say: ['In der Schule lernen wir, wie man leise schleicht.', 'Hoi! Schöner Tag heute, oder?', 'Hast du schon vom gestohlenen Nordstern gehört?'] },
+  { n: 'Linus', female: 1, coat: 'coatBlue', hat: 0x2a4aa8, beard: false, home: 'n4', gen: 1, say: ['In der Schule lernen wir, wie man leise schleicht.', 'Hoi! Schöner Tag heute, oder?', 'Hast du schon vom gestohlenen Nordstern gehört?'] },
   { n: 'Ruedi', coat: 'coatRed', hat: 0xd8a62a, beard: true, home: 'n5', gen: 1, say: ['Ich repariere die Schlitten im Dorf.', 'Hoi! Schöner Tag heute, oder?', 'Hast du schon vom gestohlenen Nordstern gehört?'] },
-  { n: 'Anouk', female: 1, coat: 'coatGreen', hat: 0x7a2a8a, beard: false, home: 'n7', gen: 1, say: ['Ich male Weihnachtskarten. Willst du eine?', 'Hoi! Schöner Tag heute, oder?', 'Hast du schon vom gestohlenen Nordstern gehört?'] },
+  { n: 'Arno', female: 1, coat: 'coatGreen', hat: 0x7a2a8a, beard: false, home: 'n7', gen: 1, say: ['Ich male Weihnachtskarten. Willst du eine?', 'Hoi! Schöner Tag heute, oder?', 'Hast du schon vom gestohlenen Nordstern gehört?'] },
   { n: 'Fritz', coat: 'coatBlue', hat: 0xe8e8e8, beard: false, home: 'n8', gen: 1, say: ['Ich füttere jeden Morgen die Rentiere.', 'Hoi! Schöner Tag heute, oder?', 'Hast du schon vom gestohlenen Nordstern gehört?'] },
-  { n: 'Zoe', female: 1, coat: 'coatRed', hat: 0x30c0a0, beard: false, home: 'n10', gen: 1, say: ['Heute Abend gehe ich Schlittschuh laufen!', 'Hoi! Schöner Tag heute, oder?', 'Hast du schon vom gestohlenen Nordstern gehört?'] },
+  { n: 'Zeno', female: 1, coat: 'coatRed', hat: 0x30c0a0, beard: false, home: 'n10', gen: 1, say: ['Heute Abend gehe ich Schlittschuh laufen!', 'Hoi! Schöner Tag heute, oder?', 'Hast du schon vom gestohlenen Nordstern gehört?'] },
   { n: 'Hugo', coat: 'coatGreen', hat: 0xc04080, beard: false, home: 'n11', gen: 1, say: ['Ich koche im Kakao-Café. Mein Geheimrezept? Extra Zimt!', 'Hoi! Schöner Tag heute, oder?', 'Hast du schon vom gestohlenen Nordstern gehört?'] },
-  { n: 'Nele', female: 1, coat: 'coatBlue', hat: 0xd8302a, beard: false, home: 'n13', gen: 1, say: ['Ich arbeite in der Bibliothek. Psst!', 'Hoi! Schöner Tag heute, oder?', 'Hast du schon vom gestohlenen Nordstern gehört?'] },
+  { n: 'Nico', female: 1, coat: 'coatBlue', hat: 0xd8302a, beard: false, home: 'n13', gen: 1, say: ['Ich arbeite in der Bibliothek. Psst!', 'Hoi! Schöner Tag heute, oder?', 'Hast du schon vom gestohlenen Nordstern gehört?'] },
   { n: 'Jonas', coat: 'coatRed', hat: 0x2a7a3a, beard: true, home: 'n14', gen: 1, say: ['Ich baue Spielzeug in der Werkstatt.', 'Hoi! Schöner Tag heute, oder?', 'Hast du schon vom gestohlenen Nordstern gehört?'] },
-  { n: 'Elsa', female: 1, coat: 'coatGreen', hat: 0x2a4aa8, beard: false, home: 'n16', gen: 1, say: ['Bei Schneesturm bleibe ich lieber zuhause.', 'Hoi! Schöner Tag heute, oder?', 'Hast du schon vom gestohlenen Nordstern gehört?'] },
+  { n: 'Elias', female: 1, coat: 'coatGreen', hat: 0x2a4aa8, beard: false, home: 'n16', gen: 1, say: ['Bei Schneesturm bleibe ich lieber zuhause.', 'Hoi! Schöner Tag heute, oder?', 'Hast du schon vom gestohlenen Nordstern gehört?'] },
   { n: 'Max', coat: 'coatBlue', hat: 0xd8a62a, beard: false, home: 'n17', gen: 1, say: ['Ich trainiere für das Schlittenrennen!', 'Hoi! Schöner Tag heute, oder?', 'Hast du schon vom gestohlenen Nordstern gehört?'] },
-  { n: 'Greta', female: 1, coat: 'coatRed', hat: 0x7a2a8a, beard: false, home: 'n19', gen: 1, say: ['Mein Garten ist voller Schneeglöckchen.', 'Hoi! Schöner Tag heute, oder?', 'Hast du schon vom gestohlenen Nordstern gehört?'] },
+  { n: 'Gregor', female: 1, coat: 'coatRed', hat: 0x7a2a8a, beard: false, home: 'n19', gen: 1, say: ['Mein Garten ist voller Schneeglöckchen.', 'Hoi! Schöner Tag heute, oder?', 'Hast du schon vom gestohlenen Nordstern gehört?'] },
   { n: 'Paul', coat: 'coatGreen', hat: 0xe8e8e8, beard: false, home: 'n20', gen: 1, say: ['Ich bin der Dorfmusiker. Hörst du die Glocken?', 'Hoi! Schöner Tag heute, oder?', 'Hast du schon vom gestohlenen Nordstern gehört?'] },
-  { n: 'Ida', female: 1, coat: 'coatBlue', hat: 0xffd200, beard: false, home: 'nx0', gen: 1, say: ['Ich trage jeden Morgen die Zeitung aus.', 'Grüezi mitenand!', 'Bei Sturm bleib ich drin, das ist sicherer.'] },
+  { n: 'Ivo', female: 1, coat: 'coatBlue', hat: 0xffd200, beard: false, home: 'nx0', gen: 1, say: ['Ich trage jeden Morgen die Zeitung aus.', 'Grüezi mitenand!', 'Bei Sturm bleib ich drin, das ist sicherer.'] },
   { n: 'Benno', coat: 'coatRed', hat: 0x9a6aff, beard: true, home: 'nx1', gen: 1, say: ['Ich helfe Herrn Kroll, dem Eismeister. Das Eis ist dick genug!', 'Grüezi mitenand!', 'Bei Sturm bleib ich drin, das ist sicherer.'] },
-  { n: 'Clara', female: 1, coat: 'coatGreen', hat: 0xd86a20, beard: false, home: 'nx2', gen: 1, say: ['Ich nähe Mützen für alle Wichtel.', 'Grüezi mitenand!', 'Bei Sturm bleib ich drin, das ist sicherer.'] },
+  { n: 'Claudio', female: 1, coat: 'coatGreen', hat: 0xd86a20, beard: false, home: 'nx2', gen: 1, say: ['Ich nähe Mützen für alle Wichtel.', 'Grüezi mitenand!', 'Bei Sturm bleib ich drin, das ist sicherer.'] },
   { n: 'Emil', coat: 'coatBlue', hat: 0x2f6a3a, beard: true, home: 'nx3', gen: 1, say: ['Ich schaufle die Wege frei. Den ganzen Tag!', 'Grüezi mitenand!', 'Bei Sturm bleib ich drin, das ist sicherer.'] },
-  { n: 'Hanna', female: 1, coat: 'coatRed', hat: 0xffd200, beard: false, home: 'nx4', gen: 1, say: ['Ich hüte die Rentierkälber auf dem Hof.', 'Grüezi mitenand!', 'Bei Sturm bleib ich drin, das ist sicherer.'] },
+  { n: 'Hannes', female: 1, coat: 'coatRed', hat: 0xffd200, beard: false, home: 'nx4', gen: 1, say: ['Ich hüte die Rentierkälber auf dem Hof.', 'Grüezi mitenand!', 'Bei Sturm bleib ich drin, das ist sicherer.'] },
   { n: 'Leo', coat: 'coatGreen', hat: 0x9a6aff, beard: true, home: 'nx5', gen: 1, say: ['Ich will Pilot vom Wichtel-Express werden!', 'Grüezi mitenand!', 'Bei Sturm bleib ich drin, das ist sicherer.'] },
-  { n: 'Rosa', female: 1, coat: 'coatBlue', hat: 0xd86a20, beard: false, home: 'nx6', gen: 1, say: ['Ich backe die besten Lebkuchen im Dorf. Fast so gut wie Oma Zimt.', 'Grüezi mitenand!', 'Bei Sturm bleib ich drin, das ist sicherer.'] },
+  { n: 'Rolf', female: 1, coat: 'coatBlue', hat: 0xd86a20, beard: false, home: 'nx6', gen: 1, say: ['Ich backe die besten Lebkuchen im Dorf. Fast so gut wie Opa Zimt.', 'Grüezi mitenand!', 'Bei Sturm bleib ich drin, das ist sicherer.'] },
   { n: 'Sami', coat: 'coatRed', hat: 0x2f6a3a, beard: true, home: 'nx7', gen: 1, say: ['Ich sammle Eiszapfen. Ich habe schon 412!', 'Grüezi mitenand!', 'Bei Sturm bleib ich drin, das ist sicherer.'] },
   { n: 'Lasse', coat: 'coatRed', hat: 0x1f3a6a, beard: false, home: 'bib', stay: front(BURO, 4.6, 1.3), say: ['Ein guter Detektiv schaut zweimal hin. Mindestens.', 'Mein Notizbuch ist mein bester Freund. Gleich nach Funke.', 'Im Wichteldorf passiert selten etwas. Aber wenn, dann bin ich da.'] },
   { n: 'Franz', coat: 'coatGreen', hat: 0x30c0a0, beard: false, home: 'bib', stay: front(BURO, 4.6, -1.3), say: ['Ich knacke jeden Computer. Langsam, aber gründlich.', 'Hast du das Passwort? Nein? Ich auch nicht. Noch nicht.'] },
   { n: 'Gunnar', coat: 'coatBlue', hat: 0x2f8a4e, beard: true, home: 'bib', stay: front(SPEICHER, 5.6, 1.6), say: ['Ich passe auf den Geschenke-Speicher auf. Tag und Nacht. Meistens.', 'Weisst du, wie viele Mützen es im Dorf gibt? Ich schon.'] },
-  { n: 'Tilda', female: 1, coat: 'coatRed', hat: 0xb04aa0, beard: false, home: 'bib', stay: [72.6, 28.6], say: ['Wolle, Wolle, nichts als Wolle. Willst du einen Schal?', 'Von meinem Stand aus sehe ich alles, was im Dorf passiert.'] },
-  { n: 'Frau Krümel', female: 1, coat: 'coatGreen', hat: 0xd86a20, beard: false, home: 'bib', stay: [82, 39.4], say: ['Zimtsterne! Frisch aus dem Ofen!', 'Probier mal. Aber nur einen. Oder zwei.'] },
+  { n: 'Till', female: 1, coat: 'coatRed', hat: 0xb04aa0, beard: false, home: 'bib', stay: [72.6, 28.6], say: ['Wolle, Wolle, nichts als Wolle. Willst du einen Schal?', 'Von meinem Stand aus sehe ich alles, was im Dorf passiert.'] },
+  { n: 'Herr Krümel', female: 1, coat: 'coatGreen', hat: 0xd86a20, beard: false, home: 'bib', stay: [82, 39.4], say: ['Zimtsterne! Frisch aus dem Ofen!', 'Probier mal. Aber nur einen. Oder zwei.'] },
   { n: 'Herr Kroll', coat: 'coatBlue', hat: 0xbfeaff, beard: true, home: 'bib', stay: [SKULPT.x - 2.4, SKULPT.z - 1.6], say: ['Eis ist wie Musik. Nur kälter.', 'Fass meine Skulptur nicht an! Sie ist noch nicht fertig.'] },
   { n: 'Bauer Jakob', coat: 'coatGreen', hat: 0x7a5a2a, beard: true, home: 'bib', stay: front(new THREE.Vector3(150, 0, 40), 6, 3), say: ['Die Kühe wollen jeden Tag gemolken werden. Hilfst du mir?', 'Die Hühner legen die Eier überall hin. Such sie!', 'Frische Milch und Eier kommen direkt in deinen Kühlschrank.'] },
   { n: 'Holzfäller Sepp', coat: 'coatGreen', hat: 0x8a2a1a, beard: true, home: 'bib', stay: front(new THREE.Vector3(140, 0, -34), 4.6, 2.2), say: ['Ein guter Baum braucht hundert Jahre. Fällen geht schneller. Darum wachsen meine nach.', 'Scheite oder ganze Stämme, ich kaufe alles!', 'Pass auf, wohin der Baum fällt. Immer weg von dir!'] },
@@ -485,7 +485,7 @@ function interact(n) {
   else if (n.t === 'out') exitBuilding();
   else if (n.t === 'npc' && questTalk(n.n.d.n)) { if (!n.n.talkedToday) { n.n.talkedToday = true; progress('talk'); } }
   else if (n.t === 'npc' && (letterTalk(n.n) || wishTalk(n.n))) { if (!n.n.talkedToday) { n.n.talkedToday = true; progress('talk'); } }
-  else if (n.t === 'npc') { const line = n.n.d.say[Math.floor(Math.random() * n.n.d.say.length)], fr = (S.fr || {})[n.n.d.n] || 0; const p = panel(`<h2>${n.n.d.n}</h2><p class="say">«${line}»</p><p style="font-size:.8rem;margin:2px">💛 Freundschaft: ${'♥'.repeat(Math.ceil(fr / 2))}${'♡'.repeat(5 - Math.ceil(fr / 2))}</p>${giftHtml(n.n)}${['Flocki', 'Pips', 'Max', 'Zoe'].includes(n.n.d.n) && !SB.on ? '<button class="btn" data-sb>❄️ Schneeballschlacht im Team!</button>' : ''}${['Pips', 'Zoe', 'Lina', 'Max', 'Sternli'].includes(n.n.d.n) && !HIDE.on ? '<button class="btn" data-hide>🙈 Verstecken spielen!</button>' : ''}<button class="btn ghost" data-close>Tschüss!</button>`); p.addEventListener('click', e => { const g = e.target.closest('[data-gift]'); if (g) { giveGift(n.n, g.dataset.gift); closePanel(); } if (e.target.closest('[data-sb]')) { closePanel(); sbStart(); } if (e.target.closest('[data-hide]')) { closePanel(); hideStart(); } }); if (!n.n.talkedToday) { n.n.talkedToday = true; progress('talk'); addXP(2); } }
+  else if (n.t === 'npc') { const line = n.n.d.say[Math.floor(Math.random() * n.n.d.say.length)], fr = (S.fr || {})[n.n.d.n] || 0; const p = panel(`<h2>${n.n.d.n}</h2><p class="say">«${line}»</p><p style="font-size:.8rem;margin:2px">💛 Freundschaft: ${'♥'.repeat(Math.ceil(fr / 2))}${'♡'.repeat(5 - Math.ceil(fr / 2))}</p>${giftHtml(n.n)}${['Flocki', 'Pips', 'Max', 'Zeno'].includes(n.n.d.n) && !SB.on ? '<button class="btn" data-sb>❄️ Schneeballschlacht im Team!</button>' : ''}${['Pips', 'Zeno', 'Linus', 'Max', 'Sternli'].includes(n.n.d.n) && !HIDE.on ? '<button class="btn" data-hide>🙈 Verstecken spielen!</button>' : ''}<button class="btn ghost" data-close>Tschüss!</button>`); p.addEventListener('click', e => { const g = e.target.closest('[data-gift]'); if (g) { giveGift(n.n, g.dataset.gift); closePanel(); } if (e.target.closest('[data-sb]')) { closePanel(); sbStart(); } if (e.target.closest('[data-hide]')) { closePanel(); hideStart(); } }); if (!n.n.talkedToday) { n.n.talkedToday = true; progress('talk'); addXP(2); } }
   else if (n.t === 'mobil') travelMenu();
   else if (n.t === 'repair') mobRepair();
   else if (n.t === 'secret') useSecret(n.e);
@@ -515,12 +515,12 @@ function enterBuilding(d) {
     IN = ROOMS[d.id] || (ROOMS[d.id] = W.buildInterior(d.id, d.name)); IN.door = d; IN.scene.environment = ENV;
     village.remove(player); IN.scene.add(player); P.scene = IN.scene; P.mode = 'inside'; placeFurnAll(); P.pos.copy(IN.spawn); P.vel.set(0, 0, 0); P.vy = 0; player.rotation.y = Math.PI; CAM.yaw = 0; CAM.pitch = .55; CAM.dist = 4.2; FX.move(IN.scene);
     $('#quest').style.display = 'none'; sfx('bell');
-    // Besitzer/in steht drinnen bei der Arbeit (z. B. Frau Post am Schalter)
+    // Besitzer/in steht drinnen bei der Arbeit (z. B. Herr Post am Schalter)
     { const od = NPCS.find(x => x.home === d.id && !x.stay); if (od && d.id !== 'home') { if (!IN.owner) { const m = MD.makeWichtel({ coat: od.coat, hat: od.hat, beard: od.beard, female: od.female }); m.position.copy(IN.host); IN.scene.add(m); IN.owner = { m, d: od }; IN.anim.push((t, dt) => { const o = IN.owner, a = Math.atan2(P.pos.x - o.m.position.x, P.pos.z - o.m.position.z); o.m.rotation.y += Math.atan2(Math.sin(a - o.m.rotation.y), Math.cos(a - o.m.rotation.y)) * Math.min(1, dt * 3); MD.animateWichtel(o.m, dt, 0, { talk: P.pos.distanceTo(o.m.position) < 3 }); if (o.bubT > 0) { o.bubT -= dt; if (o.bubT <= 0 && o.bub) { o.m.remove(o.bub); o.bub = null; } } }); IN.colliders.push({ x: IN.host.x, z: IN.host.z, hw: .4, hd: .4, ry: 0 }); }
       setTimeout(() => { if (IN && IN.owner) say(IN.owner, (od.say && od.say[Math.floor(Math.random() * od.say.length)]) || 'Hoi ' + S.name + '!'); }, 600); } }
     if (d.id === 'home') setTimeout(() => toast('🏠 Zuhause! Kühlschrank, Herd, Esstisch und Bett warten auf dich.', 3500), 400);
     if (d.id === 'markt') { S.bag = {}; setTimeout(() => toast('🛒 Willkommen im Wichtel-Markt! Geh zu einem Regal und tippe ✋, dann an die Kasse.', 4200), 400); }
-    if (d.id === 'baeckerei' && S.food < 80 && (!S.lastSnack || Date.now() - S.lastSnack > 120000)) { S.lastSnack = Date.now(); S.food = Math.min(100, S.food + 30); setTimeout(() => toast('🍪 Oma Zimt schenkt dir einen warmen Zimtstern. Mmmh!', 3500), 400); needs(); }
+    if (d.id === 'baeckerei' && S.food < 80 && (!S.lastSnack || Date.now() - S.lastSnack > 120000)) { S.lastSnack = Date.now(); S.food = Math.min(100, S.food + 30); setTimeout(() => toast('🍪 Opa Zimt schenkt dir einen warmen Zimtstern. Mmmh!', 3500), 400); needs(); }
   });
 }
 function visitChat() { const o = IN.owner; if (!o) { toast('Hier wohnt gerade niemand. Gemütlich ist es trotzdem.'); return; } const k = 'v_' + o.d.n; S.visits = S.visits || {}; const first = S.visits[k] !== today(); const lines = ['Schön, dass du vorbeikommst! Setz dich, ich mache dir einen Kakao.', 'Weisst du was? Im Winter ist es nirgends so gemütlich wie hier am Kamin.', 'Erzähl mal, was hast du heute erlebt?', 'Nimm dir einen Guetzli! Selbst gebacken.'];
@@ -1028,13 +1028,13 @@ const Q = [
     { k: 'talk', npc: 'Bürgermeister Bommel', say: 'Willkommen im Wichteldorf! Ich bin Bürgermeister Bommel. Jeder neue Wichtel lernt bei uns zuerst die wichtigsten Dinge. Geh zur Wichtel-Akademie, Professor Knopf wartet schon.', txt: 'Sprich mit Bürgermeister Bommel' },
     { k: 'talk', npc: 'Professor Knopf', say: 'Ah, der Neue! Regel Nummer 1: Ein Wichtel lässt sich nie erwischen. Regel Nummer 2: Ohne Wissen kein guter Wichtel. Setz dich, wir machen gleich einen Test!', txt: 'Sprich mit Professor Knopf bei der Akademie' },
     { k: 'job', job: 'school', txt: 'Mach den Unterricht in der Wichtel-Akademie', at: () => doorPos('schule') },
-    { k: 'job', job: 'bake', txt: 'Hilf Oma Zimt in der Bäckerei beim Backen', at: () => doorPos('baeckerei') },
+    { k: 'job', job: 'bake', txt: 'Hilf Opa Zimt in der Bäckerei beim Backen', at: () => doorPos('baeckerei') },
     { k: 'talk', npc: 'Bürgermeister Bommel', say: 'Bravo! Du bist jetzt offiziell ein Wichtel des Dorfes. Hier ist deine Belohnung. Und schau dich um: Mit Doppelsprung kommst du über Kisten sogar auf die Dächer!', txt: 'Zurück zu Bürgermeister Bommel', reward: 25 }
   ] },
   { t: 'Kapitel 2: Der Wunschzettel-Sturm', steps: [
-    { k: 'talk', npc: 'Frau Post', say: 'Oh nein, oh nein! Ein Windstoss hat mir 8 Wunschzettel aus dem Sack geweht. Sie liegen überall im Dorf, einer sogar auf einem Dach! Bitte sammle sie ein, die Kinder warten!', txt: 'Sprich mit Frau Post' },
+    { k: 'talk', npc: 'Herr Post', say: 'Oh nein, oh nein! Ein Windstoss hat mir 8 Wunschzettel aus dem Sack geweht. Sie liegen überall im Dorf, einer sogar auf einem Dach! Bitte sammle sie ein, die Kinder warten!', txt: 'Sprich mit Herr Post' },
     { k: 'collect', n: 8, spawn: 'letters', txt: 'Sammle die verwehten Wunschzettel' },
-    { k: 'talk', npc: 'Frau Post', say: 'Alle 8! Du bist ein Schatz. Aber halt … auf meiner Liste stehen 9. Der neunte ist bis zum Dorfrand im Westen geflogen, zu Herrn Knorz. Holst du ihn? Pass auf, er ist ein ziemlicher Brummbär.', txt: 'Bring die Briefe zu Frau Post' },
+    { k: 'talk', npc: 'Herr Post', say: 'Alle 8! Du bist ein Schatz. Aber halt … auf meiner Liste stehen 9. Der neunte ist bis zum Dorfrand im Westen geflogen, zu Herrn Knorz. Holst du ihn? Pass auf, er ist ein ziemlicher Brummbär.', txt: 'Bring die Briefe zu Herr Post' },
     { k: 'talk', add: 1, npc: 'Herr Knorz', say: 'Hier. Dein Zettel. Er lag in meinem Garten. Und jetzt geh. Ich mag keine Wunschzettel. Mir hat noch nie jemand etwas geschenkt.', txt: 'Hol den neunten Wunschzettel bei Herrn Knorz am westlichen Dorfrand' },
     { k: 'job', job: 'post', txt: 'Sortiere die Wunschzettel in der Post', at: () => doorPos('post'), reward: 30 }
   ] },
@@ -1053,9 +1053,9 @@ const Q = [
     { k: 'talk', npc: 'Flocki', say: 'Okay, okay, du hast gewonnen! Du bist echt gut. Ab jetzt bist du mein bester Freund.', txt: 'Sprich mit Flocki', reward: 40 }
   ] },
   { t: 'Kapitel 5: Rennen um den Eissee', steps: [
-    { k: 'talk', npc: 'Lotte', say: 'Jedes Jahr gibt es das grosse Wichtel-Rennen um den Eissee. Lauf durch alle 8 leuchtenden Tore in 70 Sekunden! Auf dem Eis rutschst du, pass auf!', txt: 'Sprich mit Lotte bei der Bibliothek' },
+    { k: 'talk', npc: 'Lukas', say: 'Jedes Jahr gibt es das grosse Wichtel-Rennen um den Eissee. Lauf durch alle 8 leuchtenden Tore in 70 Sekunden! Auf dem Eis rutschst du, pass auf!', txt: 'Sprich mit Lukas bei der Bibliothek' },
     { k: 'race', time: 70, txt: 'Lauf durch alle Tore!' },
-    { k: 'talk', npc: 'Lotte', say: 'Wahnsinn, was für ein Tempo! Du bist der neue Rennmeister!', txt: 'Sprich mit Lotte', reward: 40 }
+    { k: 'talk', npc: 'Lukas', say: 'Wahnsinn, was für ein Tempo! Du bist der neue Rennmeister!', txt: 'Sprich mit Lukas', reward: 40 }
   ] },
   { t: 'Kapitel 6: Geschenke-Lieferdienst', steps: [
     { k: 'job', job: 'toy', txt: 'Baue Spielzeug in der Werkstatt', at: () => doorPos('werkstatt') },
@@ -1097,17 +1097,17 @@ const STORY = [
     { k: 'talk', npc: 'Höhlenforscher Ole', say: 'Die Spur? Die geht hier vorbei und dann weiter in die Berge. Gestern Nacht hab ich ein blaues Licht gesehen. Ganz oben, beim alten Eisturm im Nordosten!', txt: 'Frag Höhlenforscher Ole', reward: 30 }
   ] },
   { t: 'Kapitel 12: Zeugen gesucht', day: 2, steps: [
-    { k: 'talk', npc: 'Frieda', say: 'Ja! Ich hab gestern Nacht jemanden gesehen. Klein, mit einer grauen Mütze. Er ist zum Markt gerannt!', txt: 'Frag Frieda in der Neustadt' },
+    { k: 'talk', npc: 'Fred', say: 'Ja! Ich hab gestern Nacht jemanden gesehen. Klein, mit einer grauen Mütze. Er ist zum Markt gerannt!', txt: 'Frag Fred in der Neustadt' },
     { k: 'talk', npc: 'Pips', say: 'Ich hab gar nix gesehen. Aber Knut hat heute ganz komisch geschaut. Und seine Mütze ist grau!', txt: 'Frag Pips' },
     { k: 'talk', npc: 'Opa Fichte', say: 'Frostbart … Den kenne ich noch von früher. Er war nicht immer böse. Er war einfach sehr allein. Pass gut auf dich auf.', txt: 'Frag Opa Fichte', reward: 35 }
   ] },
   { t: 'Kapitel 13: Proviant für die Suche', day: 3, steps: [
-    { k: 'talk', npc: 'Oma Zimt', say: 'Eine Suche in den Bergen? Nicht mit leerem Bauch! Kauf im Wichtel-Markt ein und back dir Zimtsterne. Mehl, Zucker, Zimt und ein Ei.', txt: 'Sprich mit Oma Zimt' },
+    { k: 'talk', npc: 'Opa Zimt', say: 'Eine Suche in den Bergen? Nicht mit leerem Bauch! Kauf im Wichtel-Markt ein und back dir Zimtsterne. Mehl, Zucker, Zimt und ein Ei.', txt: 'Sprich mit Opa Zimt' },
     { k: 'job', job: 'shop', txt: 'Kauf im Wichtel-Markt ein (Mehl, Zucker, Zimt, Eier)', at: () => doorPos('markt') },
     { k: 'job', job: 'cook', txt: 'Koch zuhause etwas für die Reise', at: () => doorPos('home'), reward: 40 }
   ] },
   { t: 'Kapitel 14: Spur in der Menschenwelt', day: 4, steps: [
-    { k: 'talk', npc: 'Lotte', say: 'Hast du gehört? Ein Splitter vom Nordstern ist in die Menschenwelt gefallen, nach Volketswil! Flieg hin und schau dich um!', txt: 'Sprich mit Lotte' },
+    { k: 'talk', npc: 'Lukas', say: 'Hast du gehört? Ein Splitter vom Nordstern ist in die Menschenwelt gefallen, nach Volketswil! Flieg hin und schau dich um!', txt: 'Sprich mit Lukas' },
     { k: 'visit', dest: 'volketswil', txt: 'Flieg nach Volketswil (über den Dorfrand hinaus)' },
     { k: 'mission', txt: 'Mach einen Streich in einem Kinderhaus und such dort nach dem Splitter', reward: 50 }
   ] },
@@ -1156,7 +1156,7 @@ const STORY = [
   ] },
   { t: 'Kapitel 24: Das schönste Fest', day: 14, steps: [
     { k: 'build', n: 3, txt: 'Schmück das Dorf: Bau 3 Sachen für das Fest', at: () => doorPos('laden') },
-    { k: 'scene', at: () => new THREE.Vector3(0, 0, 0), fireworks: true, lines: [['Bürgermeister Bommel', 'Liebe Wichtel! Der Nordstern leuchtet wieder!'], ['Graf Frostbart', 'Und dieses Jahr … feiere ich mit euch. Wenn ihr mich lasst.'], ['Alle Wichtel', 'HURRA! Frohe Weihnachten, Frostbart!'], ['Erzähler', 'Und so wurde aus dem eisigsten Wichtel der Welt ein Freund. Ende.']], actors: [{ n: 'Bürgermeister Bommel', at: [-2.5, 5.5] }, { n: 'Graf Frostbart', at: [2.5, 5.5] }, { n: 'Knut', at: [5.5, 3] }, { n: 'Oma Zimt', at: [-5.5, 3] }, { n: 'Opa Fichte', at: [0, 7.5] }, { n: 'Flocki', at: [4, 7.2] }], txt: 'Das grosse Fest!' },
+    { k: 'scene', at: () => new THREE.Vector3(0, 0, 0), fireworks: true, lines: [['Bürgermeister Bommel', 'Liebe Wichtel! Der Nordstern leuchtet wieder!'], ['Graf Frostbart', 'Und dieses Jahr … feiere ich mit euch. Wenn ihr mich lasst.'], ['Alle Wichtel', 'HURRA! Frohe Weihnachten, Frostbart!'], ['Erzähler', 'Und so wurde aus dem eisigsten Wichtel der Welt ein Freund. Ende.']], actors: [{ n: 'Bürgermeister Bommel', at: [-2.5, 5.5] }, { n: 'Graf Frostbart', at: [2.5, 5.5] }, { n: 'Knut', at: [5.5, 3] }, { n: 'Opa Zimt', at: [-5.5, 3] }, { n: 'Opa Fichte', at: [0, 7.5] }, { n: 'Flocki', at: [4, 7.2] }], txt: 'Das grosse Fest!' },
     { k: 'talk', npc: 'Bürgermeister Bommel', say: 'Du hast Weihnachten gerettet. Und einen Freund gefunden. Du bist der grösste Held, den das Wichteldorf je hatte!', txt: 'Lass dich feiern', reward: 150, fireworks: true },
     { k: 'scene', add: 1, at: () => SPEICHER.clone(), dist: 18, lines: [['Erzähler', 'Das Fest dauert bis tief in die Nacht. Doch die Geschichte ist noch nicht zu Ende.'], ['Erzähler', 'Niemand bemerkt den grossen Schatten, der mit einem riesigen Sack zum Geschenke-Speicher schleicht.'], ['Erzähler', 'Nur zwei lila Socken blitzen kurz im Mondlicht. Dann ist er weg.'], ['Erzähler', 'Fortsetzung folgt: Der Fall der verschwundenen Geschenke.']], actors: [{ model: 'shadow', at: [-3, 6], to: [12, 14], t0: 3, dur: 7 }], txt: 'Und in derselben Nacht …' }
   ] },
@@ -1176,12 +1176,12 @@ const KRIMI = [
   { t: 'Kapitel 26: Das Team', day: 16, steps: [
     { k: 'talk', npc: 'Franz', say: 'Hallo, ich bin Franz. Ich knacke jeden Computer, langsam, aber gründlich. Uns fehlt noch die Nase: Funke, der Fuchs. Der ist mal wieder abgehauen, irgendwo am Waldrand im Osten.', txt: 'Sprich mit Franz beim Detektivbüro' },
     { k: 'buddy', who: 'fox', from: [134, 6], to: () => new THREE.Vector3(...front(BURO, 5)).setY(0), join: 'funke', found: '🦊 Funke! Der Fuchs schnüffelt an deiner Hand und läuft dir nach.', txt: 'Find Funke am Waldrand im Osten und bring ihn zum Büro' },
-    { k: 'collect', n: 1, spots: () => [roofSpot(-58, 16)], mesh: 'squirrel', join: 'nuss', item: '🐿️ Nuss springt dir auf die Schulter!', txt: 'Nuss, die Kletterin, sitzt auf einem Dach. Spring hoch (Doppelsprung, Kisten)!' },
+    { k: 'collect', n: 1, spots: () => [roofSpot(-58, 16)], mesh: 'squirrel', join: 'nuss', item: '🐿️ Nuss springt dir auf die Schulter!', txt: 'Nuss, der Kletterer, sitzt auf einem Dach. Spring hoch (Doppelsprung, Kisten)!' },
     { k: 'scene', at: () => BURO.clone(), dist: 16, lines: [['Lasse', 'Das ist mein Team. Funke ist die Nase, Nuss klettert überall hoch, und Franz knackt jeden Computer.'], ['Nuss', 'Und ich bringe die Nüsse!'], ['Erzähler', 'Alle lachen. Sogar Funke wedelt mit dem Schwanz.'], ['Lasse', 'Und du bist ab heute unser jüngster Detektiv. Willkommen im Team!']], actors: [{ n: 'Lasse', at: [-1.2, 4.5] }, { n: 'Franz', at: [1.4, 4.4] }, { model: 'fox', at: [0, 6.2] }, { model: 'squirrel', at: [-.4, 6.6] }], txt: 'Lerne das Detektiv-Team kennen' },
-    { k: 'talk', npc: 'Lasse', say: 'Hier, dein eigenes Notizbuch. Alles, was wir herausfinden, steht ab jetzt im Wichtel-Buch unter «Fall». Funke und Nuss bleiben bei dir. Morgen befragen wir die Zeugen.', txt: 'Sprich mit Lasse', reward: 55, note: 'Das Team: Lasse (Boss), Funke (Nase), Nuss (Kletterin), Franz (Computer) und ich.' }
+    { k: 'talk', npc: 'Lasse', say: 'Hier, dein eigenes Notizbuch. Alles, was wir herausfinden, steht ab jetzt im Wichtel-Buch unter «Fall». Funke und Nuss bleiben bei dir. Morgen befragen wir die Zeugen.', txt: 'Sprich mit Lasse', reward: 55, note: 'Das Team: Lasse (Boss), Funke (Nase), Nuss (Kletterer), Franz (Computer) und ich.' }
   ] },
   { t: 'Kapitel 27: Die Zeugen', day: 17, steps: [
-    { k: 'talk', npc: 'Tilda', say: 'Gestern Nacht habe ich vom Wollstand aus einen Schatten gesehen. Gross, mit einem riesigen Sack auf dem Rücken. Gesagt hat er nichts. Nur gebrummt, wie ein Bär mit Husten.', txt: 'Befrag Tilda am Wollstand auf dem Weihnachtsmarkt', note: 'Tilda: Der Dieb ist gross, trägt einen Sack und brummt wie ein Bär mit Husten.' },
+    { k: 'talk', npc: 'Till', say: 'Gestern Nacht habe ich vom Wollstand aus einen Schatten gesehen. Gross, mit einem riesigen Sack auf dem Rücken. Gesagt hat er nichts. Nur gebrummt, wie ein Bär mit Husten.', txt: 'Befrag Till am Wollstand auf dem Weihnachtsmarkt', note: 'Till: Der Dieb ist gross, trägt einen Sack und brummt wie ein Bär mit Husten.' },
     { k: 'talk', npc: 'Gunnar', say: 'Wo ich heute Nacht war? Ich habe Mützen gezählt. Die ganze Nacht. Es waren viertausendsiebenhundertzwölf. Willst du nachzählen?', txt: 'Frag Gunnar nach seinem Alibi', note: 'Gunnar hat die ganze Nacht Mützen gezählt. Langweilig genug, um wahr zu sein.' },
     { k: 'riddle', title: '🔎 Lasses Frage', q: 'Lasse fragt: «Was wissen wir sicher über den Dieb?»', a: ['Er ist gross und trägt einen Sack', 'Er ist klein und hat eine graue Mütze', 'Er ist ein Rentier', 'Er kann fliegen'], ok: 0, txt: 'Beantworte Lasses Frage' },
     { k: 'talk', npc: 'Lasse', say: 'Genau. Gross, mit Sack, brummt. Und er mag Zimt. Funke hat beim Speicher eine Spur Richtung Wald gerochen. Morgen gehen wir ihr nach.', txt: 'Melde dich bei Lasse', reward: 55 }
@@ -1201,20 +1201,20 @@ const KRIMI = [
     { k: 'talk', npc: 'Theo', say: 'Huch! Habt ihr mich erschreckt! Ich bringe nur ein Paket zur Post. Aber vorhin ist ein riesiger Schlitten an mir vorbeigerast. Richtung Weihnachtsmarkt!', txt: 'Sprich mit Theo', reward: 60, note: 'Falscher Alarm: Es war Theo. Er hat einen riesigen Schlitten Richtung Markt gesehen.' }
   ] },
   { t: 'Kapitel 30: Die wilde Verfolgung', day: 20, steps: [
-    { k: 'talk', npc: 'Frau Krümel', say: 'Gestern hat mir einer dreihundert Zimtsterne auf einmal abgekauft! Gross, dunkler Mantel, hat nur gebrummt. Und sein Schlitten hatte Kufen so lang wie ein Wal … Da! Da hinten ist er!', txt: 'Frag Frau Krümel auf dem Weihnachtsmarkt', note: 'Frau Krümel: Jemand hat 300 Zimtsterne gekauft. Riesiger Schlitten!' },
+    { k: 'talk', npc: 'Herr Krümel', say: 'Gestern hat mir einer dreihundert Zimtsterne auf einmal abgekauft! Gross, dunkler Mantel, hat nur gebrummt. Und sein Schlitten hatte Kufen so lang wie ein Wal … Da! Da hinten ist er!', txt: 'Frag Herr Krümel auf dem Weihnachtsmarkt', note: 'Herr Krümel: Jemand hat 300 Zimtsterne gekauft. Riesiger Schlitten!' },
     { k: 'chase', who: 'sled', path: [[76, 22], [60, 18], [42, 26], [24, 34], [6, 38], [-8, 42], [-24, 44], [-34, 60], [-52, 66], [-74, 62], [-90, 40], [-104, 22], [-112, 0]], speed: 7.6, txt: 'Hinterher! Renn dem Schlitten nach und bleib dran' },
     { k: 'collect', n: 1, spots: () => [[-112, 0, 0, 'hat', '🎩 Die Mütze vom Schlitten! Innen ist ein K eingestickt.']], notes: true, txt: 'Der Schlitten ist weg … aber da liegt etwas im Schnee!' },
     { k: 'talk', npc: 'Lasse', say: 'Ein K! Jetzt wird es spannend. Franz soll herausfinden, wer im Dorf alles ein K im Namen hat.', txt: 'Bring die Mütze zu Lasse', reward: 65 }
   ] },
   { t: 'Kapitel 31: Drei Verdächtige', day: 21, steps: [
     { k: 'scene', at: () => BURO.clone(), dist: 15, lines: [['Franz', 'Ich habe alle Namen im Dorf durchsucht. Drei fangen mit K an: Knorz, Kroll und Krümel.'], ['Erzähler', 'Funke schnüffelt an der Mütze. Dann bellt er … bei allen drei Namen.'], ['Lasse', 'Das ist keine grosse Hilfe, Funke.'], ['Nuss', 'Vielleicht waren es alle drei zusammen?'], ['Erzähler', 'Franz schaut Nuss sehr, sehr lange an.']], actors: [{ n: 'Lasse', at: [-1.2, 4.5] }, { n: 'Franz', at: [1.4, 4.4] }, { model: 'fox', at: [0, 6.2] }, { model: 'squirrel', at: [-.6, 6.4] }], txt: 'Was hat Franz herausgefunden?' },
-    { k: 'talks', list: [['Herr Kroll', 'Ich?! Ich habe die ganze Nacht an meiner Eisskulptur gearbeitet! Zeugen? Da, die Skulptur! … Sie sagt halt nichts.'], ['Frau Krümel', 'Ich soll Geschenke gestohlen haben? Ich habe die ganze Nacht Zimtsterne gebacken. Meine Füsse tun heute noch weh!'], ['Herr Knorz', 'Geschenke? Pah! Ich brauche keine Geschenke. Hab nie welche bekommen. Und jetzt verschwinde von meiner Tür!']], txt: 'Befrag die drei Verdächtigen' },
-    { k: 'riddle', title: '🔎 Wer ist verdächtig?', q: 'Wer von den dreien hat GAR KEIN Alibi?', a: ['Herr Kroll, der Eismeister', 'Frau Krümel, die Bäckerin', 'Herr Knorz, der Brummbär'], ok: 2, txt: 'Wer hat kein Alibi?' },
+    { k: 'talks', list: [['Herr Kroll', 'Ich?! Ich habe die ganze Nacht an meiner Eisskulptur gearbeitet! Zeugen? Da, die Skulptur! … Sie sagt halt nichts.'], ['Herr Krümel', 'Ich soll Geschenke gestohlen haben? Ich habe die ganze Nacht Zimtsterne gebacken. Meine Füsse tun heute noch weh!'], ['Herr Knorz', 'Geschenke? Pah! Ich brauche keine Geschenke. Hab nie welche bekommen. Und jetzt verschwinde von meiner Tür!']], txt: 'Befrag die drei Verdächtigen' },
+    { k: 'riddle', title: '🔎 Wer ist verdächtig?', q: 'Wer von den dreien hat GAR KEIN Alibi?', a: ['Herr Kroll, der Eismeister', 'Herr Krümel, der Bäcker', 'Herr Knorz, der Brummbär'], ok: 2, txt: 'Wer hat kein Alibi?' },
     { k: 'talk', npc: 'Lasse', say: 'Knorz hat gar kein Alibi. Aber Beweise haben wir noch keine. Franz versucht jetzt, die Dorfkamera am Speicher zu knacken.', txt: 'Erzähl es Lasse', reward: 65, note: 'Verdächtig: Knorz, Kroll, Krümel. Nur Knorz hat kein Alibi.' }
   ] },
   { t: 'Kapitel 32: Das Kamerabild', day: 22, steps: [
     { k: 'scene', at: () => BURO.clone(), dist: 15, lines: [['Franz', 'Geschafft! Die Kamera am Speicher. Da ist der Dieb, von hinten.'], ['Erzähler', 'Gross. Dunkler Mantel. Der Sack über der Schulter. Ein Gesicht sieht man nicht.'], ['Franz', 'Ich zoome heran …'], ['Erzähler', 'Unter dem Mantel blitzen zwei Socken hervor. Lila, mit weissen Schneeflocken.']], actors: [{ n: 'Franz', at: [1.4, 4.4] }, { n: 'Lasse', at: [-1.2, 4.5] }], txt: 'Was zeigt die Kamera?' },
-    { k: 'talks', list: [['Gunnar', 'Meine Socken? Grün! Grün wie Tannen. Siehst du?'], ['Tilda', 'Gestreift und selbst gestrickt. Lila mag ich gar nicht.'], ['Frau Krümel', 'Ich trage zwei verschiedene, eine rote und eine gelbe. Das bringt Glück!'], ['Herr Kroll', 'Eismeister tragen keine Socken. Nur ganz dicke Stiefel!']], txt: 'Socken-Suche: Schau dir die Socken der Wichtel an' },
+    { k: 'talks', list: [['Gunnar', 'Meine Socken? Grün! Grün wie Tannen. Siehst du?'], ['Till', 'Gestreift und selbst gestrickt. Lila mag ich gar nicht.'], ['Herr Krümel', 'Ich trage zwei verschiedene, eine rote und eine gelbe. Das bringt Glück!'], ['Herr Kroll', 'Eismeister tragen keine Socken. Nur ganz dicke Stiefel!']], txt: 'Socken-Suche: Schau dir die Socken der Wichtel an' },
     { k: 'scene', at: () => new THREE.Vector3(74, 0, 37), dist: 12, lines: [['Erzähler', 'Im ganzen Dorf findet ihr nur ein einziges Paar lila Socken …'], ['Erzähler', '… und das hängt an einer Wäscheleine und gehört einem Schneemann.'], ['Lasse', 'Der Fall wird immer komischer.']], actors: [{ n: 'Lasse', at: [-3, 2] }, { model: 'fox', at: [-2, 3.5] }], txt: 'Wem gehören die lila Socken?' },
     { k: 'talk', npc: 'Lasse', say: 'Nuss hat etwas entdeckt: frische Fussspuren, die zum gefrorenen Wasserfall bei der Eishöhle führen. Wir gehen hin.', txt: 'Sprich mit Lasse', reward: 70, note: 'Kamera: Der Dieb trägt lila Socken mit Schneeflocken.' }
   ] },
@@ -1253,7 +1253,7 @@ const KRIMI = [
     { k: 'scene', at: () => SLEIGH.clone(), dist: 16, lines: [['Weihnachtsmann', 'Alles da! Aber es schneit so dicht. Ich sehe den Weg nicht!'], ['Graf Frostbart', 'Der Nordstern zeigt dir den Weg. Und unser bester Wichtel fliegt voraus.'], ['Herr Knorz', 'Ich halte die Zügel, bis du oben bist. Versprochen.']], actors: [{ model: 'santa', at: [2.6, 1.5] }, { n: 'Graf Frostbart', at: [-2.5, 3.5] }, { n: 'Herr Knorz', at: [.5, 4.6] }], txt: 'Der Weihnachtsmann braucht Hilfe' },
     { k: 'rings', n: 6, txt: 'Steig ins Wichtelmobil und flieg dem Schlitten voraus durch 6 Nordlicht-Ringe' },
     { k: 'landed', txt: 'Lande wieder auf dem Landeplatz im Dorf', at: () => new THREE.Vector3(W.PAD.x, 0, W.PAD.z) },
-    { k: 'scene', at: () => SLEIGH.clone(), dist: 20, fireworks: true, lines: [['Erzähler', 'Hoch über dem Wichteldorf zieht der Schlitten seine Bahn. Der Nordstern leuchtet heller als je zuvor.'], ['Weihnachtsmann', 'Ho ho ho! Frohe Weihnachten, Wichteldorf!'], ['Bürgermeister Bommel', 'Und ein Geschenk ist noch übrig. Es ist für … Herrn Knorz.'], ['Herr Knorz', 'Für … mich? Mein allererstes Geschenk.'], ['Graf Frostbart', 'Willkommen bei uns, alter Brummbär.'], ['Alle Wichtel', 'FROHE WEIHNACHTEN!'], ['Erzähler', 'Und so endet die Geschichte vom Nordstern und den verschwundenen Geschenken. Fall abgeschlossen.']], actors: [{ n: 'Bürgermeister Bommel', at: [-3, 3] }, { n: 'Herr Knorz', at: [0, 4.6] }, { n: 'Graf Frostbart', at: [2.6, 3.4] }, { n: 'Lasse', at: [-1.5, 6] }, { n: 'Franz', at: [1.5, 6.2] }, { n: 'Gunnar', at: [4, 5.5] }, { n: 'Oma Zimt', at: [-4.2, 5.4] }, { n: 'Knut', at: [5.2, 2] }, { model: 'fox', at: [-.2, 7.4] }], txt: 'Frohe Weihnachten!' },
+    { k: 'scene', at: () => SLEIGH.clone(), dist: 20, fireworks: true, lines: [['Erzähler', 'Hoch über dem Wichteldorf zieht der Schlitten seine Bahn. Der Nordstern leuchtet heller als je zuvor.'], ['Weihnachtsmann', 'Ho ho ho! Frohe Weihnachten, Wichteldorf!'], ['Bürgermeister Bommel', 'Und ein Geschenk ist noch übrig. Es ist für … Herrn Knorz.'], ['Herr Knorz', 'Für … mich? Mein allererstes Geschenk.'], ['Graf Frostbart', 'Willkommen bei uns, alter Brummbär.'], ['Alle Wichtel', 'FROHE WEIHNACHTEN!'], ['Erzähler', 'Und so endet die Geschichte vom Nordstern und den verschwundenen Geschenken. Fall abgeschlossen.']], actors: [{ n: 'Bürgermeister Bommel', at: [-3, 3] }, { n: 'Herr Knorz', at: [0, 4.6] }, { n: 'Graf Frostbart', at: [2.6, 3.4] }, { n: 'Lasse', at: [-1.5, 6] }, { n: 'Franz', at: [1.5, 6.2] }, { n: 'Gunnar', at: [4, 5.5] }, { n: 'Opa Zimt', at: [-4.2, 5.4] }, { n: 'Knut', at: [5.2, 2] }, { model: 'fox', at: [-.2, 7.4] }], txt: 'Frohe Weihnachten!' },
     { k: 'credits', txt: 'Das Ende der Geschichte' },
     { k: 'talk', npc: 'Lasse', say: 'Detektiv, du warst grossartig. Wenn im Wichteldorf wieder etwas passiert, weiss ich genau, wen ich rufe.', txt: 'Ein letztes Wort von Lasse', reward: 200, fireworks: true }
   ] }
@@ -1368,7 +1368,7 @@ function choicePanel(s) {
   $('#panel').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; S[s.set || 'choice'] = +b.dataset.a; closePanel(); stepDone(); });
 }
 function creditsPanel() {
-  const ppl = [['Lasse', 'Chef der Detektive'], ['Funke', 'die Nase'], ['Nuss', 'die Kletterin'], ['Franz', 'der Computer-Wichtel'], ['Graf Frostbart', 'nicht mehr allein'], ['Herr Knorz', 'mit den lila Socken'], ['Bürgermeister Bommel', 'Wichteldorf'], ['und du', S.name || 'Wichtel']];
+  const ppl = [['Lasse', 'Chef der Detektive'], ['Funke', 'die Nase'], ['Nuss', 'der Kletterer'], ['Franz', 'der Computer-Wichtel'], ['Graf Frostbart', 'nicht mehr allein'], ['Herr Knorz', 'mit den lila Socken'], ['Bürgermeister Bommel', 'Wichteldorf'], ['und du', S.name || 'Wichtel']];
   panel(`<h2>🌟 Ende</h2><p class="say">Teil 1: Neu im Wichteldorf · Teil 2: Der Fall des verschwundenen Nordsterns · Teil 3: Der Fall der verschwundenen Geschenke</p><ul class="bk-list">${ppl.map(([a, b]) => `<li><b>${a}</b> <span style="float:right;opacity:.8">${b}</span></li>`).join('')}</ul><p style="font-size:.85rem">Danke fürs Spielen! Das Dorf, die Tagesaufgaben, die Städte und alle Spiele warten weiter auf dich.</p><button class="btn" id="crOk">Weiter</button>`);
   $('#crOk').onclick = () => { closePanel(); stepDone(); };
 }
@@ -1628,7 +1628,7 @@ function pollPad(dt) {
 buildThinIce();
 
 // ================= Bewohner: Geschenke, eigene Wünsche/Aufträge =================
-const STORYN = new Set(['Graf Frostbart', 'Herr Knorz', 'Lasse', 'Franz', 'Gunnar', 'Tilda', 'Frau Krümel', 'Herr Kroll', 'Holzfäller Sepp']);
+const STORYN = new Set(['Graf Frostbart', 'Herr Knorz', 'Lasse', 'Franz', 'Gunnar', 'Till', 'Herr Krümel', 'Herr Kroll', 'Holzfäller Sepp']);
 function hashS(s) { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 100003; return h; }
 function friendUp(name, n) { S.fr = S.fr || {}; const a = S.fr[name] || 0; S.fr[name] = Math.min(10, a + n); if (Math.floor(S.fr[name] / 5) > Math.floor(a / 5)) { toast('💛 ' + name + ' ist jetzt ' + (S.fr[name] >= 10 ? 'dein bester Freund!' : 'ein guter Freund!') + ' +20 🍬', 3200); addCandy(20); } }
 const GIFTS = [['zimt', '🍪 Zimtsterne', 4], ['kakao', '☕ Kakao', 6], ['blume', '💐 Eisblume', 3], ['holz', '🪵 3 Holzscheite', 0]];
@@ -1681,7 +1681,7 @@ const HIDE = { on: false, kids: [], t: 0, el: null, gig: 0 };
 function hideSpots() { const out = []; for (const c of colliders) { if (c.top === undefined || c.top > 40 || c.hw < 2 || Math.hypot(c.x, c.z) > 75 || Math.hypot(c.x, c.z) < 12) continue; const a = Math.atan2(c.z, c.x); out.push([c.x + Math.cos(a) * (c.hd + 1.1), c.z + Math.sin(a) * (c.hd + 1.1)]); } for (const t of WOOD.trees) if (!t.gone && Math.hypot(t.x, t.z) < 80 && Math.hypot(t.x, t.z) > 15) out.push([t.x + 1.2, t.z + 1.2]); return out; }
 function hideStart() {
   if (HIDE.on || SB.on || P.mode !== 'walk') return; const sp = hideSpots().sort(() => Math.random() - .5); if (sp.length < 4) return;
-  HIDE.on = true; HIDE.t = 120; HIDE.kids = []; const looks = [['Pips', 'coatBlue', 0x30c0a0], ['Zoe', 'coatRed', 0x30c0a0], ['Max', 'coatBlue', 0xd8a62a], ['Lina', 'coatGreen', 0x2a4aa8]];
+  HIDE.on = true; HIDE.t = 120; HIDE.kids = []; const looks = [['Pips', 'coatBlue', 0x30c0a0], ['Zeno', 'coatRed', 0x30c0a0], ['Max', 'coatBlue', 0xd8a62a], ['Linus', 'coatGreen', 0x2a4aa8]];
   for (let i = 0; i < 4; i++) { const [n, coat, hat] = looks[i], [x, z] = sp[i]; const m = MD.makeWichtel({ coat, hat, female: i % 2 }); m.scale.multiplyScalar(.82); m.position.set(x, W.H(x, z), z); m.rotation.y = Math.atan2(-x, -z) + Math.PI; village.add(m); HIDE.kids.push({ n, m, found: false }); const real = npcBy(n); if (real) real.scnHide = true; }
   HIDE.el = document.createElement('div'); HIDE.el.style.cssText = 'position:fixed;top:calc(env(safe-area-inset-top) + 64px);left:50%;transform:translateX(-50%);background:#0b1430cc;color:#fff;padding:6px 14px;border-radius:14px;font:700 .9rem system-ui;z-index:30;pointer-events:none'; document.body.appendChild(HIDE.el);
   sfx('bell'); toast('🙈 … 8, 9, 10! Ich komme! Finde die 4 Kinder (hinter Häusern und Tannen). Hör gut hin: sie kichern!', 5000);
@@ -1791,7 +1791,7 @@ function snowOnFigures(dt) {
 const SB = { on: false, bots: [], balls: [], t: 0, php: 5, el: null };
 function sbStart() {
   if (SB.on || P.mode !== 'walk') return; SB.on = true; SB.t = 120; SB.php = 5; SB.bots = []; SB.balls = []; if (GEAR.riding) toggleRide(); if (WOOD.carry) dropLog();
-  const mk = (team, i) => { const m = MD.makeWichtel({ coat: team === 'r' ? 'coatRed' : 'coatBlue', hat: team === 'r' ? 0xc4161c : 0x2a6ad8, beard: i === 1, female: i === 2 }); const a = (team === 'r' ? Math.PI * .5 : -Math.PI * .5) + (i - 1) * .5; const x = Math.cos(a) * 15, z = Math.sin(a) * 15; m.position.set(x, W.H(x, z), z); village.add(m); return { m, team, hp: 3, cd: 1.5 + Math.random() * 2, tgt: null, goal: null, hitT: 0, name: (team === 'r' ? ['Flocki', 'Pips', 'Lina'] : ['Max', 'Zoe', 'Hugo'])[i] }; };
+  const mk = (team, i) => { const m = MD.makeWichtel({ coat: team === 'r' ? 'coatRed' : 'coatBlue', hat: team === 'r' ? 0xc4161c : 0x2a6ad8, beard: i === 1, female: i === 2 }); const a = (team === 'r' ? Math.PI * .5 : -Math.PI * .5) + (i - 1) * .5; const x = Math.cos(a) * 15, z = Math.sin(a) * 15; m.position.set(x, W.H(x, z), z); village.add(m); return { m, team, hp: 3, cd: 1.5 + Math.random() * 2, tgt: null, goal: null, hitT: 0, name: (team === 'r' ? ['Flocki', 'Pips', 'Linus'] : ['Max', 'Zeno', 'Hugo'])[i] }; };
   for (let i = 0; i < 2; i++) SB.bots.push(mk('r', i)); for (let i = 0; i < 3; i++) SB.bots.push(mk('b', i));
   P.pos.set(0, W.H(0, 15), 15); P.vel.set(0, 0, 0); CAM.yaw = 0;
   SB.el = document.createElement('div'); SB.el.style.cssText = 'position:fixed;top:calc(env(safe-area-inset-top) + 64px);left:50%;transform:translateX(-50%);background:#0b1430cc;color:#fff;padding:6px 14px;border-radius:14px;font:700 .9rem system-ui;z-index:30;pointer-events:none;text-align:center'; document.body.appendChild(SB.el);
@@ -1849,7 +1849,10 @@ function riddle(s) {
   $('#panel').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; if (+b.dataset.a === s.ok) { closePanel(); toast('✅ Richtig! Das Eistor knackt …', 2500); stepDone(); } else { sfx('fail'); b.classList.add('off'); toast('❌ Falsch! Versuch es nochmal.'); } });
 }
 
-function qState() { if (!S.q) { S.q = { ch: 0, st: 0, n: 0 }; S.qv = 2; } if (S.qv !== 2) { const ch = Q[S.q.ch]; if (ch) { const i = ch.steps.findIndex(s => s._o === S.q.st); if (i >= 0) S.q.st = i; } S.qv = 2; } return S.q; }
+// Spielstand-Umbau: frühere Frauennamen -> Männernamen (Freundschaften, Wünsche, Besuche behalten)
+const RENAMED = { 'Oma Zimt': 'Opa Zimt', 'Frau Post': 'Herr Post', 'Marktfrau Nelli': 'Marktmann Nils', 'Lotte': 'Lukas', 'Kassiererin Mina': 'Kassierer Mino', 'Frieda': 'Fred', 'Tante Kringel': 'Onkel Kringel', 'Mila': 'Milo', 'Lina': 'Linus', 'Anouk': 'Arno', 'Zoe': 'Zeno', 'Nele': 'Nico', 'Elsa': 'Elias', 'Greta': 'Gregor', 'Ida': 'Ivo', 'Clara': 'Claudio', 'Hanna': 'Hannes', 'Rosa': 'Rolf', 'Tilda': 'Till', 'Frau Krümel': 'Herr Krümel' };
+function migrateNames() { if (S.nv === 1) return; const rn = n => RENAMED[n] || n; for (const key of ['fr', 'gifted']) if (S[key]) { const o = {}; for (const [k, v] of Object.entries(S[key])) o[rn(k)] = v; S[key] = o; } if (S.visits) { const o = {}; for (const [k, v] of Object.entries(S.visits)) o[k.startsWith('v_') ? 'v_' + rn(k.slice(2)) : k] = v; S.visits = o; } if (S.req && S.req.list) S.req.list.forEach(w => { w.n = rn(w.n); if (w.to) w.to = rn(w.to); }); S.notes = (S.notes || []).map(t => Object.entries(RENAMED).reduce((a, [x, y]) => a.split(x).join(y), t)); S.nv = 1; }
+function qState() { try { migrateNames(); } catch (e) { } if (!S.q) { S.q = { ch: 0, st: 0, n: 0 }; S.qv = 2; } if (S.qv !== 2) { const ch = Q[S.q.ch]; if (ch) { const i = ch.steps.findIndex(s => s._o === S.q.st); if (i >= 0) S.q.st = i; } S.qv = 2; } return S.q; }
 function curStep() { const q = qState(); const ch = Q[q.ch]; if (ch && !storyDayOk(ch)) return null; return ch ? ch.steps[q.st] : null; }
 const QS = { objs: [], blitzi: null, carry: null, timer: 0, gate: 0 };
 function clearQ() { QS.objs.forEach(o => qGroup.remove(o)); QS.objs = []; targets.length = 0; if (QS.carry) { player.remove(QS.carry); QS.carry = null; } }
