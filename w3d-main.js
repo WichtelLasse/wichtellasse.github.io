@@ -1,11 +1,11 @@
 // Wichtel 3D – Das Leben im Wichteldorf
 import * as THREE from './three.min.js';
-import { makeTextures } from './w3d-tex.js?v=39';
-import * as MD from './w3d-models.js?v=39';
-import * as W from './w3d-world.js?v=39';
-import { Particles, Footprints, candyFly } from './w3d-fx.js?v=39';
-import * as TR from './w3d-travel.js?v=39';
-import * as CH from './w3d-chars.js?v=39';
+import { makeTextures } from './w3d-tex.js?v=41';
+import * as MD from './w3d-models.js?v=41';
+import * as W from './w3d-world.js?v=41';
+import { Particles, Footprints, candyFly } from './w3d-fx.js?v=41';
+import * as TR from './w3d-travel.js?v=41';
+import * as CH from './w3d-chars.js?v=41';
 
 const $ = s => document.querySelector(s);
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -26,7 +26,7 @@ function addXP(n) { const r0 = rank(); S.xp += n; if (n >= 10) P.cheer = 1; if (
 function addCandy(n) { S.candy += n; if (n > 0) { try { candyFly(camera, player.getWorldPosition(new THREE.Vector3()).setY(player.getWorldPosition(new THREE.Vector3()).y + 1), Math.ceil(n / 3), $('#candy').parentNode); } catch (e) { } floatText('+' + n); } hud(); save(); }
 
 // ================= Tagesaufgaben =================
-const TASKS = { skate: ['Mach bei der Eislauf-Show mit', 1], pet: ['Streichle 3 Katzen im Dorf', 3], sled: ['Fahr das Schlittenrennen bis ins Ziel', 1], snowman: ['Bau einen Schneemann auf dem Dorfplatz', 1], fish: ['Fang einen Fisch im Eisloch am See', 1], shop: ['Kauf im Wichtel-Markt ein', 1], cook: ['Koch dir zuhause etwas Feines', 1], sleep: ['Schlaf dich in deinem Bett aus', 1], bake: ['Backe Plätzchen in der Bäckerei', 1], toy: ['Baue Spielzeug in der Werkstatt', 1], school: ['Mach den Unterricht in der Akademie', 1], post: ['Sortiere Wunschzettel in der Post', 1], stall: ['Füttere die Rentiere', 1], build: ['Bau etwas Neues ins Dorf', 1], mission: ['Mach einen Streich bei einem Kind', 1], rings: ['Flieg durch 5 Nordlicht-Ringe', 5], stars: ['Finde 2 Glitzersterne', 2], talk: ['Rede mit 3 Wichteln', 3] };
+const TASKS = { furn: ['Stell ein neues Möbel in dein Wichtelhaus', 1], skate: ['Mach bei der Eislauf-Show mit', 1], pet: ['Streichle 3 Katzen im Dorf', 3], sled: ['Fahr das Schlittenrennen bis ins Ziel', 1], snowman: ['Bau einen Schneemann auf dem Dorfplatz', 1], fish: ['Fang einen Fisch im Eisloch am See', 1], shop: ['Kauf im Wichtel-Markt ein', 1], cook: ['Koch dir zuhause etwas Feines', 1], sleep: ['Schlaf dich in deinem Bett aus', 1], bake: ['Backe Plätzchen in der Bäckerei', 1], toy: ['Baue Spielzeug in der Werkstatt', 1], school: ['Mach den Unterricht in der Akademie', 1], post: ['Sortiere Wunschzettel in der Post', 1], stall: ['Füttere die Rentiere', 1], build: ['Bau etwas Neues ins Dorf', 1], mission: ['Mach einen Streich bei einem Kind', 1], rings: ['Flieg durch 5 Nordlicht-Ringe', 5], stars: ['Finde 2 Glitzersterne', 2], talk: ['Rede mit 3 Wichteln', 3] };
 function today() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
 function ensureDay() {
   const t = today(); if (S.day === t) return;
@@ -474,7 +474,7 @@ const ROOMS = {}; let IN = null;
 function enterBuilding(d) {
   fade(() => {
     IN = ROOMS[d.id] || (ROOMS[d.id] = W.buildInterior(d.id, d.name)); IN.door = d; IN.scene.environment = ENV;
-    village.remove(player); IN.scene.add(player); P.scene = IN.scene; P.mode = 'inside'; P.pos.copy(IN.spawn); P.vel.set(0, 0, 0); P.vy = 0; player.rotation.y = Math.PI; CAM.yaw = 0; CAM.pitch = .55; CAM.dist = 4.2; FX.move(IN.scene);
+    village.remove(player); IN.scene.add(player); P.scene = IN.scene; P.mode = 'inside'; placeFurnAll(); P.pos.copy(IN.spawn); P.vel.set(0, 0, 0); P.vy = 0; player.rotation.y = Math.PI; CAM.yaw = 0; CAM.pitch = .55; CAM.dist = 4.2; FX.move(IN.scene);
     $('#quest').style.display = 'none'; sfx('bell');
     // Besitzer/in steht drinnen bei der Arbeit (z. B. Frau Post am Schalter)
     { const od = NPCS.find(x => x.home === d.id && !x.stay); if (od && d.id !== 'home') { if (!IN.owner) { const m = MD.makeWichtel({ coat: od.coat, hat: od.hat, beard: od.beard, female: od.female }); m.position.copy(IN.host); IN.scene.add(m); IN.owner = { m, d: od }; IN.anim.push((t, dt) => { const o = IN.owner, a = Math.atan2(P.pos.x - o.m.position.x, P.pos.z - o.m.position.z); o.m.rotation.y += Math.atan2(Math.sin(a - o.m.rotation.y), Math.cos(a - o.m.rotation.y)) * Math.min(1, dt * 3); MD.animateWichtel(o.m, dt, 0, { talk: P.pos.distanceTo(o.m.position) < 3 }); if (o.bubT > 0) { o.bubT -= dt; if (o.bubT <= 0 && o.bub) { o.m.remove(o.bub); o.bub = null; } } }); IN.colliders.push({ x: IN.host.x, z: IN.host.z, hw: .4, hd: .4, ry: 0 }); }
@@ -485,6 +485,7 @@ function enterBuilding(d) {
   });
 }
 function exitBuilding() {
+  if (FU.on) endFurn();
   if (IN && IN.door && IN.door.id === 'markt' && bagN()) { S.bag = {}; sfx('fail'); toast('🚨 Piep piep piep! Du hast nicht bezahlt. Die Sachen bleiben im Laden.', 3800); }
   fade(() => { IN.scene.remove(player); village.add(player); P.scene = village; P.mode = 'walk'; const d = IN.door; P.pos.set(d.pos.x, W.H(d.pos.x, d.pos.z), d.pos.z); player.rotation.y = d.ry; CAM.yaw = d.ry + Math.PI; CAM.dist = 7.5; FX.move(village); $('#quest').style.display = ''; IN = null; });
 }
@@ -579,9 +580,9 @@ function updateBuild() {
 }
 function placeNow() { if (!BUILD.ok) { sfx('fail'); toast('Hier ist kein Platz.'); return; } const c = BUILD.item; const b = { id: c.id, x: +BUILD.ghost.position.x.toFixed(2), z: +BUILD.ghost.position.z.toFixed(2), r: +BUILD.r.toFixed(3) }; S.built.push(b); addCandy(-c.p); village.remove(BUILD.ghost); placeBuilt(b); addXP(Math.round(c.p / 4) + 5); progress('build'); sfx('bell'); toast('🏡 ' + c.n + ' gebaut!'); tutStep(1); endBuild(); }
 function endBuild() { if (BUILD.ghost && BUILD.ghost.parent && !S.built.find(b => b.x === +BUILD.ghost.position.x.toFixed(2) && b.z === +BUILD.ghost.position.z.toFixed(2))) village.remove(BUILD.ghost); if (BUILD.ring) village.remove(BUILD.ring); BUILD.ghost = BUILD.ring = null; $('#buildbar').classList.remove('on'); P.mode = 'walk'; }
-$('#bRot').onclick = () => { BUILD.r += Math.PI / 8; sfx('click'); };
-$('#bPlace').onclick = () => placeNow();
-$('#bCancel').onclick = () => { sfx('click'); endBuild(); };
+$('#bRot').onclick = () => { if (FU.on) FU.r += Math.PI / 8; else BUILD.r += Math.PI / 8; sfx('click'); };
+$('#bPlace').onclick = () => FU.on ? placeFurn() : placeNow();
+$('#bCancel').onclick = () => { sfx('click'); if (FU.on) endFurn(); else endBuild(); };
 $('#hBuild').onclick = () => { if (P.mode === 'walk') openBuild(); else toast('Bauen geht nur zu Fuss im Dorf.'); };
 
 // ================= Fliegen =================
@@ -1326,6 +1327,7 @@ function frame(now) {
     if (ice && P.speed > 6 && P.onG && Math.random() < dt * 30) FX.emit(P.pos, 1, { speed: .5, life: .4, size: .2, glow: 1, color: 0xcff0ff, grav: 0 });
     if (P.mode === 'mission' && P.speed > 4.5) MS.noise += dt * (P.speed > 7 ? 20 : 5);
     if (P.mode === 'build') updateBuild();
+    if (FU.on) updateFurn(); if (P.mode === 'inside' && FU.objs.length) furnTick(dt);
   } else if (P.mode === 'fly') updateFly(dt);
   else if (P.mode === 'tfly') updateTownFly(dt); else if (P.mode === 'sled') updateSled(dt); else if (P.mode === 'bus') updateBus(dt);
   else if (P.mode === 'title') { CAM.yaw += dt * .08; }
@@ -1581,6 +1583,7 @@ function bagSum() { return Object.entries(S.bag || {}).reduce((a, [k, v]) => a +
 function itemsHtml(o) { const e = Object.entries(o || {}).filter(([, v]) => v > 0); return e.length ? e.map(([k, v]) => `<span class="chip">${ICON[k] || '📦'} ${MARKTN[k] || k} × ${v}</span>`).join(' ') : '<i>leer</i>'; }
 function spotAct(s) {
   S.bag = S.bag || {}; S.fridge = S.fridge || {}; S.meals = S.meals || {};
+  if (s.act === 'furnish') { furnMenu(); return; }
   if (s.act === 'pick') { if (bagN() >= 20) { toast('🧺 Dein Korb ist voll!'); return; } S.bag[s.item] = (S.bag[s.item] || 0) + 1; sfx('pop'); P.cheer = .4; toast(`🧺 ${ICON[s.item]} ${MARKTN[s.item]} im Korb · ${bagN()} Sachen · ${bagSum()} 🍬`, 1800); return; }
   if (s.act === 'pay') { const sum = bagSum(); if (!bagN()) { if (IN.owner) say(IN.owner, 'Grüezi! Nimm dir einen Korb und such dir etwas aus.'); return; } if (S.candy < sum) { if (IN.owner) say(IN.owner, `Das macht ${sum} Zuckerstangen. Du hast nur ${S.candy}. Leg etwas zurück!`); sfx('fail'); return; }
     addCandy(-sum); for (const [k, v] of Object.entries(S.bag)) S.fridge[k] = (S.fridge[k] || 0) + v; S.bag = {}; sfx('ok'); progress('shop'); if (IN.owner) say(IN.owner, 'Merci vielmal! E schöne Tag no!'); toast(`🧾 Bezahlt: ${sum} 🍬. Alles kommt in deinen Kühlschrank zuhause.`, 3500); save(); return; }
@@ -1830,3 +1833,51 @@ function endSkate() { SK.on = false; SK.stars.forEach(s => village.remove(s)); c
   panel(`<h2>⛸️ Eislauf-Show</h2><p class="say">Punkte: <b>${sc}</b>${sc > best ? '<br>🏆 Neuer Rekord!' : '<br>Rekord: ' + best}</p><p>+${prize} 🍬</p><button class="btn" id="skagain">Nochmal</button><button class="btn ghost" data-close>Fertig</button>`); $('#skagain').onclick = () => { closePanel(); startSkate(); }; }
 setupFauna(); setupSkate();
 window.__fa = { FAUNA, SK, startSkate, updateSkate, updateFauna };
+
+// ================= Eigenes Haus einrichten =================
+const FURN = [
+  { id: 'teppich', n: 'Runder Teppich', p: 8, r: 1.3 }, { id: 'sessel', n: 'Ohrensessel', p: 14, r: .7 }, { id: 'sofa', n: 'Sofa', p: 25, r: 1.2 },
+  { id: 'regal', n: 'Bücherregal', p: 18, r: .8 }, { id: 'lampe', n: 'Stehlampe', p: 10, r: .4 }, { id: 'pflanze', n: 'Zimmerpflanze', p: 6, r: .4 },
+  { id: 'baum', n: 'Weihnachtsbaum', p: 30, r: .9 }, { id: 'kommode', n: 'Kommode', p: 16, r: .7 }, { id: 'klavier', n: 'Klavier', p: 40, r: 1 },
+  { id: 'aquarium', n: 'Aquarium', p: 35, r: .8 }, { id: 'zug', n: 'Spielzeug-Eisenbahn', p: 22, r: 1.1 }, { id: 'kissen', n: 'Sitzkissen', p: 5, r: .5 },
+];
+function makeFurn(id) {
+  const g = new THREE.Group(), M = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .7 }, o)), B = (w, h, d, m, x = 0, y = 0, z = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); g.add(b); return b; };
+  const wood = M(0x8a5a34), dark = M(0x3a2a20), red = M(0xa8302a), green = M(0x2f6a3a), cream = M(0xe8dcc4);
+  if (id === 'teppich') { const t = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, .03, 32), M(0xa8302a, { roughness: 1 })); t.position.y = .02; g.add(t); const t2 = new THREE.Mesh(new THREE.TorusGeometry(1.05, .05, 6, 40), M(0xf2d8a8)); t2.rotation.x = Math.PI / 2; t2.position.y = .05; g.add(t2); }
+  else if (id === 'sessel') { B(1, .45, .9, red, 0, .3, 0); B(1, .9, .2, red, 0, .7, -.38); for (const s of [-1, 1]) B(.18, .55, .9, red, s * .42, .55, 0); }
+  else if (id === 'sofa') { B(2.2, .45, .9, green, 0, .3, 0); B(2.2, .8, .22, green, 0, .65, -.36); for (const s of [-1, 1]) B(.22, .55, .9, green, s * 1, .5, 0); for (const s of [-.5, .5]) B(.9, .12, .7, M(0x3a8a4a), s, .58, .05); }
+  else if (id === 'regal') { B(1.6, 2.2, .4, wood, 0, 1.1, 0); const cols = [0xa8302a, 0x2a6ad8, 0xd8a62a, 0x2f6a3a, 0x7a2a8a]; for (let r = 0; r < 4; r++) for (let k = 0; k < 6; k++) B(.16, .38, .28, M(cols[(r * 3 + k) % 5]), -.6 + k * .24, .35 + r * .5, .04); }
+  else if (id === 'lampe') { B(.08, 1.6, .08, dark, 0, .8, 0); const sh = new THREE.Mesh(new THREE.ConeGeometry(.35, .4, 16, 1, true), M(0xf2e6c8, { side: THREE.DoubleSide, emissive: 0xffc070, emissiveIntensity: .6 })); sh.position.y = 1.7; g.add(sh); const l = new THREE.PointLight(0xffc070, 6, 7, 2); l.position.y = 1.6; g.add(l); }
+  else if (id === 'pflanze') { const pt = new THREE.Mesh(new THREE.CylinderGeometry(.25, .2, .4, 12), M(0xb8683a)); pt.position.y = .2; g.add(pt); for (let i = 0; i < 7; i++) { const lf = new THREE.Mesh(new THREE.SphereGeometry(.22, 8, 6), green); lf.position.set(Math.cos(i) * .18, .55 + (i % 3) * .15, Math.sin(i) * .18); g.add(lf); } }
+  else if (id === 'baum') { const t = MD.makeXmasTree ? MD.makeXmasTree() : null; if (t) { t.scale.setScalar(.35); g.add(t); } else { for (let i = 0; i < 3; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(.9 - i * .25, 1, 10), green); c.position.y = .7 + i * .6; g.add(c); } } }
+  else if (id === 'kommode') { B(1.3, .9, .5, wood, 0, .45, 0); for (let r = 0; r < 3; r++) { B(1.2, .22, .02, M(0x6a4428), 0, .18 + r * .28, .26); B(.12, .04, .04, M(0xd8a62a, { metalness: .8 }), 0, .18 + r * .28, .28); } }
+  else if (id === 'klavier') { B(1.6, 1.2, .6, dark, 0, .6, 0); B(1.5, .05, .25, cream, 0, .75, .35); for (let k = 0; k < 10; k++) B(.05, .03, .14, dark, -.6 + k * .14, .79, .35); B(.6, .5, .3, dark, 0, .25, -.6); }
+  else if (id === 'aquarium') { B(1.3, .7, .2, dark, 0, .35, 0).scale.z = 2.5; const gl = new THREE.Mesh(new THREE.BoxGeometry(1.2, .7, .45), M(0x6ac0e8, { transparent: true, opacity: .45, roughness: .05 })); gl.position.y = 1.05; g.add(gl); for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(new THREE.SphereGeometry(.05, 6, 5), M([0xff8a20, 0xffd23a, 0xff4a7a, 0x4ab0ff][i], { emissive: 0x331100 })); f.scale.x = 1.8; f.position.set(-.4 + i * .25, .95 + (i % 2) * .15, 0); f.userData.fish = i; g.add(f); } }
+  else if (id === 'zug') { const tr = new THREE.Mesh(new THREE.TorusGeometry(.9, .04, 6, 40), dark); tr.rotation.x = Math.PI / 2; tr.position.y = .04; g.add(tr); const loco = new THREE.Group(); const lb = new THREE.Mesh(new THREE.BoxGeometry(.3, .2, .16), red); lb.position.y = .16; loco.add(lb); const ch = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, .14, 8), dark); ch.position.set(.08, .32, 0); loco.add(ch); loco.position.x = .9; g.add(loco); g.userData.loco = loco; }
+  else if (id === 'kissen') { const k = new THREE.Mesh(new THREE.SphereGeometry(.45, 14, 10), M(0xd8a62a, { roughness: 1 })); k.scale.y = .4; k.position.y = .18; g.add(k); }
+  g.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); g.userData.furn = id; return g;
+}
+const FU = { on: false, item: null, ghost: null, r: 0, ok: false, objs: [] };
+function homeIn() { return P.mode === 'inside' && IN && IN.door && IN.door.id === 'home'; }
+function placeFurnAll() { if (!homeIn()) return; FU.objs.forEach(o => IN.scene.remove(o)); FU.objs = []; for (const f of (S.furn || [])) { const m = makeFurn(f.id); m.position.set(f.x, 0, f.z); m.rotation.y = f.r; IN.scene.add(m); FU.objs.push(m); } }
+function furnMenu() {
+  S.finv = S.finv || {}; S.furn = S.furn || [];
+  panel(`<h2>🛋️ Haus einrichten</h2><p style="opacity:.85">Kauf Möbel und stell sie in dein Wichtelhaus. Du hast ${S.candy} 🍬.</p><div class="rlist">${FURN.map(f => `<button class="btn ${S.candy < f.p ? 'off' : ''}" data-f="${f.id}">${f.n}<br><small>${f.p} 🍬</small></button>`).join('')}</div><button class="btn ghost" id="fuRemove">🧹 Nächstes Möbel wegräumen (Geld zurück)</button><button class="btn ghost" data-close>Zu</button>`);
+  $('#panel').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; const f = FURN.find(x => x.id === b.dataset.f); if (S.candy < f.p) { toast('Dafür reichen die Zuckerstangen noch nicht.'); sfx('fail'); return; } closePanel(); startFurn(f); });
+  $('#fuRemove').onclick = () => { let bi = -1, bd = 3; (S.furn || []).forEach((f, i) => { const d = Math.hypot(f.x - P.pos.x, f.z - P.pos.z); if (d < bd) { bd = d; bi = i; } }); if (bi < 0) { toast('Stell dich neben das Möbel, das weg soll.'); return; } const f = S.furn.splice(bi, 1)[0]; addCandy((FURN.find(x => x.id === f.id) || { p: 0 }).p); placeFurnAll(); save(); closePanel(); sfx('click'); toast('🧹 Weggeräumt, Zuckerstangen zurück.'); };
+}
+function startFurn(f) { FU.on = true; FU.item = f; FU.ghost = makeFurn(f.id); FU.r = CAM.yaw + Math.PI; IN.scene.add(FU.ghost); $('#buildbar').classList.add('on'); toast('Lauf herum, um den Platz zu wählen. ↻ dreht, ✔ stellt hin.', 3500); }
+function updateFurn() {
+  if (!FU.on || !homeIn()) return; const f = FU.item, fwd = new THREE.Vector3(-Math.sin(CAM.yaw), 0, -Math.cos(CAM.yaw)), d = f.r + 1.4;
+  const x = P.pos.x + fwd.x * d, z = P.pos.z + fwd.z * d; FU.ghost.position.set(x, 0, z); FU.ghost.rotation.y = FU.r;
+  let ok = Math.abs(x) < 8.3 - f.r && Math.abs(z) < 6.3 - f.r;
+  if (ok) for (const k of IN.colliders) { const dx = x - k.x, dz = z - k.z, cs = Math.cos(k.ry || 0), sn = Math.sin(k.ry || 0), lx = dx * cs - dz * sn, lz = dx * sn + dz * cs; if (Math.abs(lx) < k.hw + f.r * .8 && Math.abs(lz) < k.hd + f.r * .8) { ok = false; break; } }
+  if (ok && f.id !== 'teppich') for (const o of (S.furn || [])) { const of = FURN.find(x => x.id === o.id); if (o.id !== 'teppich' && Math.hypot(o.x - x, o.z - z) < f.r + (of ? of.r : .5) - .1) { ok = false; break; } }
+  FU.ok = ok; FU.ghost.traverse(m => { if (m.isMesh) { m.material = m.material.clone ? m.material : m.material; if (m.material.emissive) m.material.emissive.setHex(ok ? 0x103a10 : 0x5a1010); } });
+}
+function placeFurn() { if (!FU.ok) { sfx('fail'); toast('Hier ist kein Platz.'); return; } const f = FU.item; S.furn.push({ id: f.id, x: +FU.ghost.position.x.toFixed(2), z: +FU.ghost.position.z.toFixed(2), r: +FU.r.toFixed(3) }); addCandy(-f.p); IN.scene.remove(FU.ghost); endFurn(); placeFurnAll(); addXP(5); progress('furn'); sfx('bell'); toast('🛋️ ' + f.n + ' steht jetzt in deinem Haus!'); save(); }
+function endFurn() { if (FU.ghost && FU.ghost.parent) FU.ghost.parent.remove(FU.ghost); FU.ghost = null; FU.on = false; $('#buildbar').classList.remove('on'); }
+function furnTick(dt) { for (const o of FU.objs) { if (o.userData.loco) { o.userData.t = (o.userData.t || 0) + dt; const a = o.userData.t * 1.2; o.userData.loco.position.set(Math.cos(a) * .9, 0, Math.sin(a) * .9); o.userData.loco.rotation.y = -a; } o.traverse(m => { if (m.userData.fish !== undefined) m.position.x = -.4 + ((performance.now() / 2000 + m.userData.fish * .3) % 1) * .8; }); } }
+
+window.__fu = { FU, startFurn, placeFurn, furnMenu, FURN };
