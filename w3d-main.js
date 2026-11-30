@@ -1,11 +1,11 @@
 // Wichtel 3D – Das Leben im Wichteldorf
 import * as THREE from './three.min.js';
-import { makeTextures } from './w3d-tex.js?v=46';
-import * as MD from './w3d-models.js?v=46';
-import * as W from './w3d-world.js?v=46';
-import { Particles, Footprints, candyFly } from './w3d-fx.js?v=46';
-import * as TR from './w3d-travel.js?v=46';
-import * as CH from './w3d-chars.js?v=46';
+import { makeTextures } from './w3d-tex.js?v=47';
+import * as MD from './w3d-models.js?v=47';
+import * as W from './w3d-world.js?v=47';
+import { Particles, Footprints, candyFly } from './w3d-fx.js?v=47';
+import * as TR from './w3d-travel.js?v=47';
+import * as CH from './w3d-chars.js?v=47';
 
 const $ = s => document.querySelector(s);
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -61,14 +61,17 @@ function updateAmb(dt) {
   if (!AC || !S.sound) return; ambInit(); const t = AC.currentTime, inTown = TOWN && P.scene === TOWN.scene, inMis = P.mode === 'mission', outside = P.scene === village || inTown;
   const wind = outside ? (.05 + WX.wind * .03 + Math.sin(T * .3) * .02) : 0;
   AMB.wind.g.gain.setTargetAtTime(Math.max(0, wind), t, .5); AMB.wind.fl.frequency.setTargetAtTime(380 + Math.sin(T * .21) * 160 + WX.wind * 60, t, .8);
-  AMB.traffic.g.gain.setTargetAtTime(inTown && DAYV > .25 ? .12 : inTown ? .03 : 0, t, .8);
+  const nearM = P.scene === village && REG && Math.hypot(P.pos.x - REG.market.x, P.pos.z - REG.market.z) < 28 && PHASE !== 'nacht';
+  AMB.traffic.g.gain.setTargetAtTime(inTown && DAYV > .25 ? .12 : inTown ? .03 : nearM ? .07 : 0, t, .8);
+  { const hr = Math.floor(gameHour()); if (MUS.hr !== undefined && hr !== MUS.hr && outside && P.scene === village) { const n = hr % 12 || 12; for (let i = 0; i < Math.min(n, 6); i++) { tone(392, 2.2, 'sine', .09, i * 1.1); tone(784, 1.2, 'sine', .04, i * 1.1); tone(523, 1.6, 'triangle', .03, i * 1.1 + .02); } } MUS.hr = hr; }
   AMB.room.g.gain.setTargetAtTime(inMis ? .05 : P.mode === 'inside' ? .03 : 0, t, .5);
   // Vögel am Tag in der Stadt
   if (inTown && DAYV > .3) { birdT -= dt; if (birdT <= 0) { birdT = 1.5 + Math.random() * 4; const f = 2400 + Math.random() * 1400; for (let i = 0; i < 2 + Math.random() * 3; i++) tone(f + Math.random() * 600, .07, 'sine', .025, i * .11); } }
   // Uhr im Kinderhaus tickt
   if (inMis) { tickT -= dt; if (tickT <= 0) { tickT = 1; noiseBurst(.02, 3500, .05); } }
   // Schritte: im Schnee knirschen, drinnen leise tappen
-  if (P.onG && P.speed > .6 && (P.mode === 'walk' || P.mode === 'town' || inMis || P.mode === 'inside')) { stepT -= dt * Math.min(2.2, P.speed / 3.2); if (stepT <= 0) { stepT = .36; const snowy = P.scene === village || (inTown && TOWN.dest.snow); noiseBurst(snowy ? .09 : .04, snowy ? 1800 + Math.random() * 900 : 900, (inMis ? .03 : .06) * (P.speed > 4.6 ? 1.4 : .8)); } }
+  if (P.onG && P.speed > .6 && (P.mode === 'walk' || P.mode === 'town' || inMis || P.mode === 'inside')) { stepT -= dt * Math.min(2.2, P.speed / 3.2); if (stepT <= 0) { stepT = .36; const snowy = P.scene === village || (inTown && TOWN.dest.snow); const lv = (inMis ? .03 : .06) * (P.speed > 4.6 ? 1.4 : .8), gy0 = P.scene === village ? W.H(P.pos.x, P.pos.z) : 0, onIceS = P.scene === village && (W.onIce(P.pos.x, P.pos.z) || Math.hypot(P.pos.x - THIN.x, P.pos.z - THIN.z) < THIN.r), roof = P.scene === village && P.pos.y - gy0 > .6, stone = P.scene === village && Math.hypot(P.pos.x, P.pos.z) < 22;
+      if (onIceS) { noiseBurst(.03, 5200, lv * .6); tone(2600 + Math.random() * 400, .03, 'sine', lv * .25); } else if (roof || P.mode === 'inside') { tone(130 + Math.random() * 30, .06, 'triangle', lv * 1.6); noiseBurst(.03, 700, lv * .5); } else if (stone || (inTown && !TOWN.dest.snow)) { noiseBurst(.035, 2600, lv * .8); tone(200, .03, 'square', lv * .3); } else noiseBurst(snowy ? .09 : .04, snowy ? 1800 + Math.random() * 900 : 900, lv); } }
 }
 function tone2() { tone(660, .12, 'triangle', .07); tone(990, .2, 'triangle', .06, .06); }
 function haptic(ms) { if (navigator.vibrate) try { navigator.vibrate(ms); } catch (e) { } }
@@ -90,7 +93,15 @@ function sfx(k) {
 function wind() { const b = AC.createBuffer(1, AC.sampleRate * 4, AC.sampleRate), a = b.getChannelData(0); let l = 0; for (let i = 0; i < a.length; i++) { l = (l + .02 * (Math.random() * 2 - 1)) / 1.02; a[i] = l * 3; } const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = b; s.loop = true; fl.type = 'lowpass'; fl.frequency.value = 500; g.gain.value = .25; s.connect(fl); fl.connect(g); g.connect(master); s.start(); }
 // Spieluhr-Melodie: «Stille Nacht» (gemeinfrei, Franz Xaver Gruber 1818)
 const MEL = [[67, 1.5], [69, .5], [67, 1], [64, 3], [67, 1.5], [69, .5], [67, 1], [64, 3], [74, 2], [74, 1], [71, 3], [72, 2], [72, 1], [67, 3], [69, 2], [69, 1], [72, 1.5], [71, .5], [69, 1], [67, 1.5], [69, .5], [67, 1], [64, 3], [69, 2], [69, 1], [72, 1.5], [71, .5], [69, 1], [67, 1.5], [69, .5], [67, 1], [64, 3], [74, 2], [74, 1], [77, 1.5], [74, .5], [71, 1], [72, 3], [76, 3], [72, 1], [67, 1], [64, 1], [67, 1.5], [65, .5], [62, 1], [60, 6]];
-function music() { let t = AC.currentTime + 1; const beat = .42; const loop = () => { if (!AC) return; let tt = t; for (const [n, d] of MEL) { const f = 440 * Math.pow(2, (n - 69) / 12); tone(f, d * beat * 1.6, 'triangle', .5, tt - AC.currentTime, musicGain); tone(f * 2, d * beat, 'sine', .12, tt - AC.currentTime, musicGain); tt += d * beat; } t = tt + 6; setTimeout(loop, (t - AC.currentTime - 2) * 1000); }; loop(); }
+const TANNE = [[62, 1], [67, .75], [67, .25], [67, 1.5], [69, .5], [71, .75], [71, .25], [71, 1.5], [71, .5], [69, .5], [71, .5], [72, 1], [66, 1], [69, 1], [67, 2], [74, .5], [74, .5], [71, .5], [76, 1.5], [74, .5], [74, .5], [72, .5], [72, 1.5], [72, .5], [72, .5], [69, .5], [74, 1.5], [72, .5], [72, .5], [71, .5], [71, 2], [62, 1], [67, .75], [67, .25], [67, 1.5], [69, .5], [71, .75], [71, .25], [71, 1.5], [71, .5], [69, .5], [71, .5], [72, 1], [66, 1], [69, 1], [67, 3]];
+const JINGLE = [[71, .5], [71, .5], [71, 1], [71, .5], [71, .5], [71, 1], [71, .5], [74, .5], [67, .75], [69, .25], [71, 2], [72, .5], [72, .5], [72, .75], [72, .25], [72, .5], [71, .5], [71, .5], [71, .25], [71, .25], [71, .5], [69, .5], [69, .5], [71, .5], [69, 1], [74, 1], [71, .5], [71, .5], [71, 1], [71, .5], [71, .5], [71, 1], [71, .5], [74, .5], [67, .75], [69, .25], [71, 2], [72, .5], [72, .5], [72, .75], [72, .25], [72, .5], [71, .5], [71, .5], [71, .25], [71, .25], [74, .5], [74, .5], [72, .5], [69, .5], [67, 2]];
+const MUS = { kind: '' };
+function musicKind() { const inTown = TOWN && P.scene === TOWN.scene; if (P.mode === 'mission') return 'still'; if (inTown) return 'stadt'; if (P.scene === village && REG && Math.hypot(P.pos.x - REG.market.x, P.pos.z - REG.market.z) < 32) return 'markt'; if (PHASE === 'nacht') return 'nacht'; if (P.mode === 'inside') return 'drinnen'; return 'dorf'; }
+function music() { let t = AC.currentTime + 1; const loop = () => { if (!AC) return; const k = musicKind(); MUS.kind = k; let tt = t;
+  const mel = k === 'markt' ? TANNE : k === 'stadt' ? JINGLE : MEL, beat = k === 'nacht' ? .6 : k === 'stadt' ? .3 : k === 'markt' ? .36 : k === 'drinnen' ? .5 : .42, oct = k === 'nacht' ? .5 : 1, vol = k === 'still' ? 0 : k === 'nacht' ? .35 : k === 'drinnen' ? .3 : .5;
+  if (vol > 0) for (const [n, d] of mel) { const f = 440 * Math.pow(2, (n - 69) / 12) * oct, at = tt - AC.currentTime; tone(f, d * beat * 1.6, k === 'nacht' ? 'sine' : 'triangle', vol, at, musicGain); tone(f * 2, d * beat, 'sine', k === 'stadt' ? .18 : .12, at, musicGain); if (k === 'stadt' && d >= .5) tone(f * 4, .05, 'square', .03, at, musicGain); if (k === 'markt' && d >= 1) tone(f / 2, d * beat, 'triangle', .2, at, musicGain); tt += d * beat; }
+  else tt += 12;
+  t = tt + (k === 'nacht' ? 10 : 6); setTimeout(loop, Math.max(500, (t - AC.currentTime - 2) * 1000)); }; loop(); }
 
 // ================= Grafik =================
 const renderer = new THREE.WebGLRenderer({ antialias: GFX !== 'fast', powerPreference: 'high-performance' });
@@ -2019,7 +2030,7 @@ function frame(now) {
 }
 ensureDay(); hud(); needs(); festivals(); renderTool(); $('#mission').addEventListener('click', () => $('#mission').classList.toggle('mini')); title();
 requestAnimationFrame(frame);
-window.__dbg = { SB, sbStart, wishes, wishTalk, giveGift, camera, sky, WX, SUNDIR, THIN, CLIMB, pollPad, WOOD, CRASH, mobDamage, mobRepair, woodNear, chopTree, chopLog, holzShop, F, mobil, K0, placeStory, TEAM, SCN, STP, colliders, circles, W, setDay2: v => { dayT = v; }, getDay: () => dayT, TR, travelTo, getTOWN: () => TOWN, worldMap, waitExpress, enterBuilding, exitBuilding, REG, getIN: () => IN, Q, qState, setupStep, stepDone, questEvent, questTalk, QS, targets, npcs, throwBall, renderer, village, S, P, V, MS, startMission, endMission, useTool, S, setDay: v => { dayT = v; }, get TOWN() { return TOWN; }, getTRV: () => TRV, startFly, land, JOBS, toggleMap, CAM, interact, findNear: () => near };
+window.__dbg = { MUS, musicKind, SB, sbStart, wishes, wishTalk, giveGift, camera, sky, WX, SUNDIR, THIN, CLIMB, pollPad, WOOD, CRASH, mobDamage, mobRepair, woodNear, chopTree, chopLog, holzShop, F, mobil, K0, placeStory, TEAM, SCN, STP, colliders, circles, W, setDay2: v => { dayT = v; }, getDay: () => dayT, TR, travelTo, getTOWN: () => TOWN, worldMap, waitExpress, enterBuilding, exitBuilding, REG, getIN: () => IN, Q, qState, setupStep, stepDone, questEvent, questTalk, QS, targets, npcs, throwBall, renderer, village, S, P, V, MS, startMission, endMission, useTool, S, setDay: v => { dayT = v; }, get TOWN() { return TOWN; }, getTRV: () => TRV, startFly, land, JOBS, toggleMap, CAM, interact, findNear: () => near };
 
 // ================= Freier Flug über echten Städten + Wichtel-Bus =================
 const TF = { m: null, speed: 0, yaw: 0, pitch: 0, roll: 0 }; window.__tf = { start: a => startTownFly(a), land: () => landTownFly(), upd: dt => updateTownFly(dt), TF };
