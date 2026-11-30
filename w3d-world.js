@@ -1,6 +1,6 @@
 // Welt: Gelände, Himmel, Dorf, Wald, Kollisionen, Kinderhaus
 import * as THREE from './three.min.js';
-import * as MD from './w3d-models.js?v=44';
+import * as MD from './w3d-models.js?v=45';
 
 // ---------- Rauschen & Gelände ----------
 function hash(x, z) { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); }
@@ -51,10 +51,13 @@ export function mergeStatic(group) {
 export function makeSky() {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { uTime: { value: 0 }, uNight: { value: 1 }, uAur: { value: 1 } },
+    uniforms: { uTime: { value: 0 }, uNight: { value: 1 }, uAur: { value: 1 }, uSun: { value: new THREE.Vector3(0, .25, 1).normalize() }, uCloud: { value: .5 }, uMoonOn: { value: 1 } },
     vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `varying vec3 vDir; uniform float uTime; uniform float uNight; uniform float uAur;
+    fragmentShader: `varying vec3 vDir; uniform float uTime; uniform float uNight; uniform float uAur; uniform vec3 uSun; uniform float uCloud; uniform float uMoonOn;
       float h(vec3 p){ p=fract(p*0.3183099+.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+      float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+      float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x), mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x), f.y); }
+      float fbm(vec2 p){ float a=0.5, s=0.0; for(int i=0;i<5;i++){ s+=a*vn(p); p=p*2.03+vec2(1.7,9.2); a*=0.5; } return s; }
       void main(){
         float y = max(vDir.y, 0.0);
         vec3 nightTop = vec3(0.01,0.02,0.07), nightHor = vec3(0.06,0.11,0.24);
@@ -69,6 +72,24 @@ export function makeSky() {
         float mask = smoothstep(0.08, 0.35, y) * smoothstep(0.95, 0.45, y);
         vec3 aur = mix(vec3(0.1,1.0,0.55), vec3(0.55,0.3,1.0), smoothstep(0.3,0.8,y));
         col += aur * a * mask * 0.55 * uNight * uAur;
+        // Sonne, Abendrot, Mond
+        vec3 nd = normalize(vDir); vec3 sd3 = normalize(uSun); float sd = dot(nd, sd3);
+        float low = 1.0 - smoothstep(0.0, 0.32, abs(sd3.y));
+        vec3 sunset = vec3(1.0, 0.42, 0.18);
+        col = mix(col, sunset, low * pow(1.0 - y, 4.0) * pow(max(sd, 0.0) * 0.5 + 0.5, 3.0) * 0.85);
+        float sunV = smoothstep(-0.06, 0.04, sd3.y);
+        col += vec3(1.0, 0.86, 0.6) * (smoothstep(0.9993, 0.9997, sd) * 4.0 + pow(max(sd, 0.0), 80.0) * 0.35) * sunV;
+        vec3 mD = -sd3; float md = dot(nd, mD); float moonV = smoothstep(-0.05, 0.06, mD.y) * uMoonOn;
+        float disk = smoothstep(0.9991, 0.9994, md), sh = smoothstep(0.9991, 0.9994, dot(nd, normalize(mD + vec3(0.03, 0.006, 0.0))));
+        col += vec3(0.92, 0.95, 1.0) * disk * (1.0 - sh * 0.55) * 1.6 * moonV + vec3(0.45, 0.55, 0.8) * pow(max(md, 0.0), 300.0) * 0.35 * moonV;
+        // Wolken
+        vec2 cp = vDir.xz / (vDir.y + 0.12) * 0.9 + vec2(uTime * 0.012, uTime * 0.005);
+        float n = fbm(cp);
+        float cl = smoothstep(0.62 - uCloud * 0.32, 0.95, n) * smoothstep(0.0, 0.22, y) * min(1.0, uCloud * 2.0);
+        vec3 cc = mix(vec3(0.95, 0.96, 1.0), vec3(0.1, 0.12, 0.19), uNight);
+        cc = mix(cc, vec3(1.0, 0.6, 0.45), low * (1.0 - uNight * 0.6) * 0.7);
+        cc *= 0.82 + 0.25 * smoothstep(0.4, 0.9, fbm(cp * 1.7 + 3.0));
+        col = mix(col, cc, cl * 0.88);
         gl_FragColor = vec4(col, 1.0);
       }`
   });
@@ -188,7 +209,7 @@ export function buildVillage(scene) {
   [[-36, -16, 1], [-35, -14.6, 2], [24, -12, 1], [25.2, -12.6, 2], [-28, 18, 1], [-27, 19.2, 2], [-39.5, 8, 1], [-38.6, 9.2, 2], [-21, -2, 1], [-20.4, -3.2, 2], [44, 8, 1], [44.8, 9.4, 2], [-34, -30, 1], [9, 30, 1], [10, 29, 2]].forEach(([x, z, n], i) => { for (let k = 0; k < n; k++) { const c = MD.makeCrate(); c.position.set(x, H(x, z) + k * .63, z); c.rotation.y = i + k * .4; props.add(c); } circles.push({ x, z, r: .62, top: H(x, z) + n * .63 }); });
   scene.add(mergeStatic(props));
   // Gefrorener See (Eisbahn)
-  const ice = new THREE.Mesh(new THREE.CircleGeometry(LAKE.r, 48), new THREE.MeshStandardMaterial({ map: MD.T.ice, color: 0xbfe6ff, roughness: .08, metalness: .2 })); ice.rotation.x = -Math.PI / 2; ice.position.set(LAKE.x, .02, LAKE.z); ice.receiveShadow = true; scene.add(ice);
+  const ice = new THREE.Mesh(new THREE.CircleGeometry(LAKE.r, 48), new THREE.MeshStandardMaterial({ map: MD.T.ice, color: 0xbfe6ff, roughness: .035, metalness: .55, envMapIntensity: 1.4 })); ice.rotation.x = -Math.PI / 2; ice.position.set(LAKE.x, .02, LAKE.z); ice.receiveShadow = true; scene.add(ice);
   // Wald (instanziert)
   const forestGeo = [MD.spruceGeometry(3, 8, true), MD.spruceGeometry(7, 11, true)], nearGeo = [MD.spruceGeometry(3, 8), MD.spruceGeometry(7, 11)], fmat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95 });
   const trees = [[], []]; let seed = 1; const rr = () => (seed = (seed * 16807) % 2147483647) / 2147483647;

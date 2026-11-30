@@ -1,11 +1,11 @@
 // Wichtel 3D – Das Leben im Wichteldorf
 import * as THREE from './three.min.js';
-import { makeTextures } from './w3d-tex.js?v=44';
-import * as MD from './w3d-models.js?v=44';
-import * as W from './w3d-world.js?v=44';
-import { Particles, Footprints, candyFly } from './w3d-fx.js?v=44';
-import * as TR from './w3d-travel.js?v=44';
-import * as CH from './w3d-chars.js?v=44';
+import { makeTextures } from './w3d-tex.js?v=45';
+import * as MD from './w3d-models.js?v=45';
+import * as W from './w3d-world.js?v=45';
+import { Particles, Footprints, candyFly } from './w3d-fx.js?v=45';
+import * as TR from './w3d-travel.js?v=45';
+import * as CH from './w3d-chars.js?v=45';
 
 const $ = s => document.querySelector(s);
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -1768,6 +1768,7 @@ function title() {
 }
 
 // ================= Hauptschleife =================
+const SUNDIR = new THREE.Vector3(0, .3, 1), _moonD = new THREE.Vector3();
 let last = performance.now(), T = 0, dayT = typeof S.dayT === 'number' ? S.dayT : .1;
 P.speed = 0;
 function frame(now) {
@@ -1780,7 +1781,10 @@ function frame(now) {
   fpsAcc += now - (PREVF || now); PREVF = now; fpsN++; if (fpsAcc > 2500 && !TEST) { const fps = fpsN * 1000 / fpsAcc; fpsAcc = 0; fpsN = 0; const np = fps < 45 ? Math.max(PRMIN, PR - .2) : fps > 56 ? Math.min(PRMAX, PR + .05) : PR; if (Math.abs(np - PR) > .01) { PR = np; renderer.setPixelRatio(PR); fit(); } }
   dayT = (dayT + dt / 1440) % 1; S.dayT = dayT; const day = Math.pow(Math.max(0, Math.sin(dayT * Math.PI * 2)), 1.2) * .8; DAYV = day;
   sky.material.uniforms.uTime.value = T; sky.material.uniforms.uNight.value = 1 - day; { const u = sky.material.uniforms.uAur; if (u) { const tg = WX.kind === 'nordlicht' ? 2.6 : WX.kind === 'klar' ? 1.1 : WX.kind === 'sturm' || WX.kind === 'nebel' ? 0 : .5; u.value += (tg - u.value) * Math.min(1, dt * .3); } }
-  hemi.intensity = .75 + day * .9; sun.intensity = 1.2 + day * 1.4; sun.color.setRGB(.75 + day * .25, .82 + day * .1, 1 - day * .15);
+  const SEL = Math.sin(dayT * Math.PI * 2) * .55, SAZ = dayT * Math.PI * 2 + 1.1; SUNDIR.set(Math.cos(SAZ) * Math.cos(SEL), Math.sin(SEL), Math.sin(SAZ) * Math.cos(SEL));
+  { const U = sky.material.uniforms; if (U.uSun) { U.uSun.value.copy(SUNDIR); const ct = { klar: 0, nordlicht: .05, leicht: .55, schnee: .8, sturm: 1, nebel: .95 }[WX.kind] ?? .5; U.uCloud.value += (ct - U.uCloud.value) * Math.min(1, dt * .2); } }
+  const low = 1 - Math.min(1, Math.abs(SEL) / .2);
+  hemi.intensity = .75 + day * .9; sun.intensity = 1.2 + day * 1.4; if (SEL > 0) sun.color.setRGB(.75 + day * .25 + low * .25, .82 + day * .1 - low * .2, 1 - day * .15 - low * .45); else sun.color.setRGB(.62, .72, 1);
   village.fog.color.setRGB(.05 + day * .35, .1 + day * .3, .21 + day * .3);
   const inVillage = P.scene === village;
   // Eingabe → Bewegung
@@ -1871,7 +1875,7 @@ function frame(now) {
     if (A.reindeer) A.reindeer.forEach((r, i) => { r.userData.head.rotation.z = Math.sin(T * .8 + i) * .15 - .1; });
     mobil.userData.glow.material.opacity = .2 + Math.sin(T * 4) * .08; if (P.mode !== 'fly') mobil.position.y = W.H(W.PAD.x, W.PAD.z) + .7 + Math.sin(T * 1.5) * .12;
     snow.userData.update(dt, P.pos.x, P.pos.z, T); smoke.userData.update(dt);
-    sun.position.set(P.pos.x + 30, P.pos.y + 55, P.pos.z + 18); sun.target.position.copy(P.pos);
+    { const L = SUNDIR.y > 0 ? SUNDIR : _moonD.copy(SUNDIR).negate(); const ly = Math.max(L.y, .32), k = Math.sqrt(Math.max(.0001, 1 - ly * ly)) / (Math.hypot(L.x, L.z) || 1); sun.position.set(P.pos.x + L.x * k * 64, P.pos.y + ly * 64, P.pos.z + L.z * k * 64); } sun.target.position.copy(P.pos);
   }
   if (P.mode === 'mission') updateMission(dt);
   if (IN && P.scene === IN.scene) IN.anim.forEach(f => f(T, dt));
@@ -1922,12 +1926,13 @@ function frame(now) {
   if (P.mode === 'town' && TOWN && TOWN.houses && TOWN.houses.length) { let best = null, bd = 1e9, any = null, ad = 1e9; for (const h of TOWN.houses) { const d = Math.hypot(h.pos.x - P.pos.x, h.pos.z - P.pos.z); if (d < ad) { ad = d; any = h; } if (!h.done && d < bd) { bd = d; best = h; } } const h = best || any; if (h) tt = { txt: '🏠 Kinderhaus' + (h.name ? ': ' + h.name : ''), pos: h.pos }; }
   if (tt && tt.pos) { const dx = tt.pos.x - P.pos.x, dz = tt.pos.z - P.pos.z, a = Math.atan2(dx, dz) - (CAM.yaw + Math.PI); cmp.classList.add('on'); $('#carrow').style.transform = `rotate(${-a}rad)`; $('#ctext').textContent = tt.txt; $('#cdist').textContent = Math.round(Math.hypot(dx, dz)) + ' m'; } else cmp.classList.remove('on');
   CH.tick(Math.min(dt, .1));
+  if (QP.has('qa') && window.__look) { const v = window.__look; camera.position.set(P.pos.x, 2.5, P.pos.z); camera.lookAt(P.pos.x + v[0] * 50, 2.5 + v[1] * 50, P.pos.z + v[2] * 50); }
   if (composer && P.scene === village) { renderPass.scene = P.scene; composer.render(); } else renderer.render(P.scene, camera);
   if (!window.__ready) { window.__ready = 1; $('#loading').classList.remove('on'); }
 }
 ensureDay(); hud(); needs(); festivals(); renderTool(); $('#mission').addEventListener('click', () => $('#mission').classList.toggle('mini')); title();
 requestAnimationFrame(frame);
-window.__dbg = { THIN, CLIMB, pollPad, WOOD, CRASH, mobDamage, mobRepair, woodNear, chopTree, chopLog, holzShop, F, mobil, K0, placeStory, TEAM, SCN, STP, colliders, circles, W, setDay2: v => { dayT = v; }, getDay: () => dayT, TR, travelTo, getTOWN: () => TOWN, worldMap, waitExpress, enterBuilding, exitBuilding, REG, getIN: () => IN, Q, qState, setupStep, stepDone, questEvent, questTalk, QS, targets, npcs, throwBall, renderer, village, S, P, V, MS, startMission, endMission, useTool, S, setDay: v => { dayT = v; }, get TOWN() { return TOWN; }, getTRV: () => TRV, startFly, land, JOBS, toggleMap, CAM, interact, findNear: () => near };
+window.__dbg = { camera, sky, WX, SUNDIR, THIN, CLIMB, pollPad, WOOD, CRASH, mobDamage, mobRepair, woodNear, chopTree, chopLog, holzShop, F, mobil, K0, placeStory, TEAM, SCN, STP, colliders, circles, W, setDay2: v => { dayT = v; }, getDay: () => dayT, TR, travelTo, getTOWN: () => TOWN, worldMap, waitExpress, enterBuilding, exitBuilding, REG, getIN: () => IN, Q, qState, setupStep, stepDone, questEvent, questTalk, QS, targets, npcs, throwBall, renderer, village, S, P, V, MS, startMission, endMission, useTool, S, setDay: v => { dayT = v; }, get TOWN() { return TOWN; }, getTRV: () => TRV, startFly, land, JOBS, toggleMap, CAM, interact, findNear: () => near };
 
 // ================= Freier Flug über echten Städten + Wichtel-Bus =================
 const TF = { m: null, speed: 0, yaw: 0, pitch: 0, roll: 0 }; window.__tf = { start: a => startTownFly(a), land: () => landTownFly(), upd: dt => updateTownFly(dt), TF };
