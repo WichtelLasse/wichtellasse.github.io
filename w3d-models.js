@@ -1,6 +1,6 @@
 // Realistische, prozedurale 3D-Modelle für Wichtel 3D
 import * as THREE from './three.min.js';
-import { signTexture, windowTexture } from './w3d-tex.js?v=14';
+import { signTexture, windowTexture } from './w3d-tex.js?v=30';
 
 export let T = null;
 // Foto-Oberflächen (Poly Haven, CC0), 512 px
@@ -188,7 +188,7 @@ function windowMesh(w, h, seed) {
   const top = new THREE.Mesh(roundBox(w + .16, .1, .1, .03), fr); top.position.set(0, h / 2 + .04, .03); g.add(top);
   const sill = new THREE.Mesh(roundBox(w + .26, .08, .2, .03), fr); sill.position.set(0, -h / 2 - .04, .08); g.add(sill);
   const snow = new THREE.Mesh(roundBox(w + .22, .07, .18, .035), std('snowsoft', { color: 0xf6f9ff, roughness: .95 })); snow.position.set(0, -h / 2 + .03, .09); g.add(snow);
-  for (const s of [-1, 1]) { const sh = new THREE.Mesh(roundBox(w * .5, h + .1, .05, .02), std('shutter' + (seed % 3), { color: [0x2e5a3a, 0x7a2a22, 0x2c4a6e][seed % 3], roughness: .8 })); sh.position.set(s * (w * .75 + .06), 0, .02); g.add(sh); }
+  for (const s of [-1, 1]) { const sh = new THREE.Mesh(roundBox(w * .5, h + .1, .05, .02), std('shutter' + (((Math.round(seed) % 3) + 3) % 3), { color: [0x2e5a3a, 0x7a2a22, 0x2c4a6e][((Math.round(seed) % 3) + 3) % 3], roughness: .8 })); sh.position.set(s * (w * .75 + .06), 0, .02); g.add(sh); }
   return g;
 }
 

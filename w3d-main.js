@@ -1,11 +1,11 @@
 // Wichtel 3D – Das Leben im Wichteldorf
 import * as THREE from './three.min.js';
-import { makeTextures } from './w3d-tex.js?v=14';
-import * as MD from './w3d-models.js?v=14';
-import * as W from './w3d-world.js?v=16';
-import { Particles, Footprints, candyFly } from './w3d-fx.js?v=14';
-import * as TR from './w3d-travel.js?v=22';
-import * as CH from './w3d-chars.js?v=14';
+import { makeTextures } from './w3d-tex.js?v=30';
+import * as MD from './w3d-models.js?v=30';
+import * as W from './w3d-world.js?v=30';
+import { Particles, Footprints, candyFly } from './w3d-fx.js?v=30';
+import * as TR from './w3d-travel.js?v=30';
+import * as CH from './w3d-chars.js?v=30';
 
 const $ = s => document.querySelector(s);
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -19,6 +19,7 @@ const SKEY = 'wl3d_save_v1';
 const def = () => ({ name: '', coat: 'coatRed', hat: 0xc4161c, beard: false, candy: 25, xp: 0, stars: [], built: [], missions: 0, rings: 0, ringIdx: 0, tut: 0, day: '', tasks: [], tp: {}, tclaimed: false, streak: 0, lastDone: '', facts: [], music: true, sound: true, jobs: 0, food: 100, energy: 100, gfx: 'auto', fest: {}, inv: {}, tool: null, mobils: ['classic'], mob: 'classic' });
 let S; try { S = Object.assign(def(), JSON.parse(localStorage.getItem(SKEY)) || {}); } catch (e) { S = def(); }
 const save = () => { try { localStorage.setItem(SKEY, JSON.stringify(S)); } catch (e) { } };
+setInterval(() => { if (S.name) save(); }, 8000); addEventListener('pagehide', () => { if (S.name) save(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && S.name) save(); });
 const RANKS = [[0, 'Wichtel-Lehrling'], [120, 'Junior-Wichtel'], [350, 'Wichtel'], [800, 'Meister-Wichtel'], [1600, 'Ober-Wichtel'], [3000, 'Nordpol-Legende']];
 const rank = () => { let i = 0; RANKS.forEach((r, k) => { if (S.xp >= r[0]) i = k; }); return i; };
 function addXP(n) { const r0 = rank(); S.xp += n; if (n >= 10) P.cheer = 1; if (rank() > r0) { toast('🎉 Neuer Rang: ' + RANKS[rank()][1] + '!', 4000); sfx('rank'); } hud(); save(); }
@@ -390,6 +391,7 @@ let QUEST = null;
 let near = null;
 function findNear() {
   if (P.mode === 'walk') {
+    { const qn = questNpc(); let best = null, bd = 2.6; for (const n of npcs) { const dd = n.m.position.distanceTo(P.pos) - (n.d.n === qn ? 1.2 : 0); if (n.m.visible !== false && dd < bd) { bd = dd; best = n; } } if (best) return { t: 'npc', n: best, label: (best.d.n === qn ? '💬 ' : '') + 'Mit ' + best.d.n + ' reden' }; }
     for (const d of V.doors) if (d.job && P.pos.distanceTo(d.pos) < 3.2) return { t: 'door', d, label: INSIDE_JOB[d.id] ? d.name + ' betreten' : (JOBLABEL[d.job] ? d.name + ': ' + JOBLABEL[d.job] : d.name) };
     for (const n of npcs) if (n.m.position.distanceTo(P.pos) < 2.4) return { t: 'npc', n, label: 'Mit ' + n.d.n + ' reden' };
     if (Math.hypot(P.pos.x - W.PAD.x, P.pos.z - W.PAD.z) < 5.5) return { t: 'mobil', label: 'Ins Wichtelmobil steigen' };
@@ -1091,7 +1093,9 @@ function playScene(s, done) {
   const next = e => { e && e.preventDefault(); i++; if (i >= s.lines.length) { el.classList.remove('on'); el.onclick = null; SCN.on = false; P.mode = SCN.prev === 'ui' ? 'walk' : SCN.prev; if (s.fireworks) fireworks(); done(); return; } show(); };
   el.onclick = next; show();
 }
-function sceneCam(dt) { if (!SCN.on) return; CAM.yaw += dt * .25; CAM.pitch += (.32 - CAM.pitch) * dt; CAM.dist += (22 - CAM.dist) * dt; CAM.tgt.lerp(new THREE.Vector3(SCN.at.x, W.H(SCN.at.x, SCN.at.z) + 4, SCN.at.z), Math.min(1, dt * 1.5)); }
+function sceneCam(dt) { if (!SCN.on) return;
+  if (SCN.path) { SCN.t += dt; const u = Math.min(1, SCN.t / SCN.dur), seg = u * (SCN.path.length - 1), i = Math.min(SCN.path.length - 2, Math.floor(seg)), f = seg - i, a = SCN.path[i], b = SCN.path[i + 1], e = f * f * (3 - 2 * f); SCN.at = new THREE.Vector3(a[0] + (b[0] - a[0]) * e, 0, a[1] + (b[1] - a[1]) * e); CAM.dist = 70 - 58 * u; CAM.pitch = .62 - .27 * u; CAM.yaw += dt * .35; CAM.tgt.set(SCN.at.x, W.H(SCN.at.x, SCN.at.z) + 3 + 10 * (1 - u), SCN.at.z); if (u >= 1) SCN.end(); return; }
+  CAM.yaw += dt * .25; CAM.pitch += (.32 - CAM.pitch) * dt; CAM.dist += (22 - CAM.dist) * dt; CAM.tgt.lerp(new THREE.Vector3(SCN.at.x, W.H(SCN.at.x, SCN.at.z) + 4, SCN.at.z), Math.min(1, dt * 1.5)); }
 function riddle(s) {
   panel(`<h2>❄️ Das Eistor</h2><p class="say">${s.q}</p><div class="rlist">${s.a.map((a, i) => `<button class="btn" data-a="${i}">${a}</button>`).join('')}</div>`);
   $('#panel').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; if (+b.dataset.a === s.ok) { closePanel(); toast('✅ Richtig! Das Eistor knackt …', 2500); stepDone(); } else { sfx('fail'); b.classList.add('off'); toast('❌ Falsch! Versuch es nochmal.'); } });
@@ -1219,7 +1223,7 @@ function title() {
   sel('[data-th]', S.hat); sel('[data-tc]', S.coat);
   document.querySelectorAll('[data-th]').forEach(b => b.onclick = () => { S.hat = +b.dataset.v; sel('[data-th]', S.hat); makePlayer(); village.add(player); });
   document.querySelectorAll('[data-tc]').forEach(b => b.onclick = () => { S.coat = b.dataset.v; sel('[data-tc]', S.coat); makePlayer(); village.add(player); });
-  const go = () => { S.name = ($('#tname').value || '').trim().slice(0, 16) || S.name || 'Wichtel'; save(); $('#title').classList.remove('on'); audio(); P.mode = 'walk'; CAM.yaw = 0; hud(); renderTasks(); setupStep(); $('#hudwrap').classList.add('on'); const t = tutTarget(); toast(t ? 'Hallo ' + S.name + '! ' + t.txt : 'Willkommen zurück, ' + S.name + '!', 4500); };
+  const go = () => { S.name = ($('#tname').value || '').trim().slice(0, 16) || S.name || 'Wichtel'; save(); $('#title').classList.remove('on'); audio(); P.mode = 'walk'; CAM.yaw = 0; hud(); renderTasks(); $('#hudwrap').classList.add('on'); const fin = () => { setupStep(); const t = tutTarget(); toast(t ? 'Hallo ' + S.name + '! ' + t.txt : 'Willkommen zurück, ' + S.name + '!', 4500); }; if (!QP.has('qa')) playIntro(fin); else fin(); };
   const land = () => { try { if (isTouch && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { })).catch(() => { }); } catch (e) { } };
   $('#tstart').onclick = () => { land(); go(); }; $('#tcont').onclick = () => { land(); go(); };
 }
@@ -1556,4 +1560,13 @@ function spotAct(s) {
   if (s.act === 'eat') { if (!S.plate) { toast('Der Teller ist leer. Koch zuerst etwas am Herd!'); return; } const r = RECIPES.find(x => x.id === S.plate); S.food = Math.min(100, S.food + r.food); S.energy = Math.min(100, S.energy + r.en); S.plate = null; needs(); sfx('ok'); P.cheer = 1.2; toast(`😋 Mmmh, ${r.n}! Bauch +${r.food}`, 3000); save(); return; }
   if (s.act === 'sleep') { const f = $('#fade'); f.style.transition = 'opacity 1s'; f.style.opacity = 1; P.mode = 'ui'; toast('😴 Zzz … Gute Nacht, ' + (S.name || 'Wichtel') + '!', 2000);
     setTimeout(() => { S.energy = 100; S.food = Math.max(0, S.food - 15); needs(); progress('sleep'); save(); f.style.opacity = 0; P.mode = 'inside'; toast('☀️ Ausgeschlafen! Energie voll. Zeit fürs Frühstück?', 3500); sfx('bell'); }, 2600); return; }
+}
+
+// ================= Start-Kamerafahrt (überspringbar) =================
+function playIntro(done) {
+  let el = $('#intro'); if (!el) { el = document.createElement('div'); el.id = 'intro'; el.innerHTML = '<div class="bar top"></div><div class="ititle"><small>Willkommen im</small><b>Wichteldorf</b><i>am Nordpol</i></div><div class="bar bot"><small>Tippen zum Überspringen</small></div>'; document.body.appendChild(el); }
+  SCN.on = true; SCN.prev = 'walk'; P.mode = 'ui'; SCN.t = 0; SCN.dur = 9; SCN.path = [[0, -60], [-40, -10], [-20, 40], [30, 30], [P.pos.x, P.pos.z]];
+  el.classList.add('on'); $('#hudwrap').classList.remove('on'); sfx('bell');
+  SCN.end = () => { if (!SCN.on) return; SCN.on = false; SCN.path = null; el.classList.remove('on'); P.mode = 'walk'; CAM.dist = 7.5; CAM.pitch = .38; $('#hudwrap').classList.add('on'); el.onclick = null; done && done(); };
+  el.onclick = () => SCN.end();
 }
