@@ -70,6 +70,7 @@ function updateAmb(dt) {
   if (P.onG && P.speed > .6 && (P.mode === 'walk' || P.mode === 'town' || inMis || P.mode === 'inside')) { stepT -= dt * Math.min(2.2, P.speed / 3.2); if (stepT <= 0) { stepT = .36; const snowy = P.scene === village || (inTown && TOWN.dest.snow); noiseBurst(snowy ? .09 : .04, snowy ? 1800 + Math.random() * 900 : 900, (inMis ? .03 : .06) * (P.speed > 4.6 ? 1.4 : .8)); } }
 }
 function tone2() { tone(660, .12, 'triangle', .07); tone(990, .2, 'triangle', .06, .06); }
+function haptic(ms) { if (navigator.vibrate) try { navigator.vibrate(ms); } catch (e) { } }
 function sfx(k) {
   if (!AC) return;
   if (k === 'coin') { tone(988, .12, 'triangle', .1); tone(1319, .25, 'triangle', .1, .08); }
@@ -316,11 +317,12 @@ function supportY(p, cols, circs, base) {
   return g;
 }
 // Kamera nicht durch Häuser
-function camBlock(from, to) {
-  const d = to.clone().sub(from), steps = 22, pt = new THREE.Vector3();
+function camBlock(from, to, cols) {
+  const d = to.clone().sub(from), steps = 22, pt = new THREE.Vector3(), L = d.length() + 3;
+  const near = (cols || colliders).filter(c => c.top !== undefined && c.top >= 1 && Math.abs(c.x - from.x) < L + c.hw + c.hd && Math.abs(c.z - from.z) < L + c.hw + c.hd);
   for (let i = 1; i <= steps; i++) {
     pt.copy(from).addScaledVector(d, i / steps);
-    for (const c of colliders) {
+    for (const c of near) {
       if (c.top === undefined || c.top < 1) continue;
       const dx = pt.x - c.x, dz = pt.z - c.z; if (Math.abs(dx) > c.hw + c.hd || Math.abs(dz) > c.hw + c.hd) continue;
       const cs = Math.cos(c.ry), sn = Math.sin(c.ry), lx = dx * cs - dz * sn, lz = dx * sn + dz * cs;
@@ -1114,7 +1116,8 @@ function frame(now) {
     if (P.mode === 'mission') sp *= 1.6;
     const fx = -Math.sin(CAM.yaw), fz = -Math.cos(CAM.yaw);
     const mx = (fx * iy + -fz * ix) * mag * sp, mz = (fz * iy + fx * ix) * mag * sp;
-    const ice = inVillage && W.onIce(P.pos.x, P.pos.z); const k = ice ? 1.2 : 12;
+    const ice = inVillage && W.onIce(P.pos.x, P.pos.z); const accel = mx * P.vel.x + mz * P.vel.z > 0 || Math.hypot(P.vel.x, P.vel.z) < .5; const k = ice ? 1.2 : (mag > .05 ? (accel ? 14 : 9) : 7.5);
+    if (P.onG && !ice && P.speed > 6 && mag > .3 && (mx * P.vel.x + mz * P.vel.z) < 0 && Math.random() < dt * 30) FX.emit(P.pos, 2, { speed: 1.4, life: .45, size: .35, grav: 2, up: .3 });
     P.vel.x += (mx - P.vel.x) * Math.min(1, dt * k); P.vel.z += (mz - P.vel.z) * Math.min(1, dt * k);
     P.pos.x += P.vel.x * dt; P.pos.z += P.vel.z * dt;
     P.speed = Math.hypot(P.vel.x, P.vel.z);
@@ -1124,7 +1127,12 @@ function frame(now) {
     const base = inVillage ? (ice ? .02 : W.H(P.pos.x, P.pos.z)) : 0;
     const gy = inVillage ? supportY(P.pos, colliders, circles, base) : supportY(P.pos, RM.colliders, RM.circles, base);
     const jumpHeld = K.Space || holdJ;
+    P.coy = P.onG ? .12 : Math.max(0, (P.coy || 0) - dt); if (jumpPressed) P.jbuf = .14; else P.jbuf = Math.max(0, (P.jbuf || 0) - dt);
+    if (P.jbuf > 0 && P.coy > 0 && !P.onG && P.jumps === 0 && P.mode !== 'build') { P.onG = true; }
+    if (!jumpHeld && P.vy > 3 && P.jumps === 1 && !P.cut) { P.vy *= .55; P.cut = true; }
+    if (P.jbuf > 0 && P.onG && !jumpPressed && P.mode !== 'build') jumpPressed = true;
     if (jumpPressed && P.mode !== 'build') {
+      P.jbuf = 0; P.coy = 0; P.cut = false; haptic(12);
       if (P.onG) { P.vy = 8.2; P.onG = false; P.jumps = 1; sfx('jump'); FX.emit(P.pos, 8, { speed: 1.5, life: .5, size: .4, grav: 2 }); if (P.mode === 'mission') MS.noise += 6; }
       else if (P.jumps < 2) { P.vy = 7.6; P.jumps = 2; P.flip = 1; sfx('jump'); tone2(); FX.emit(P.pos.clone().setY(P.pos.y + .4), 14, { speed: 2, life: .6, size: .25, glow: 1, color: 0xffe7a0, grav: 0 }); if (P.mode === 'mission') MS.noise += 8; }
     }
@@ -1132,7 +1140,7 @@ function frame(now) {
     P.vy -= (P.glide ? 6 : 20) * dt; if (P.glide) { P.vy = Math.max(P.vy, -2.2); if (Math.random() < dt * 20) FX.emit(P.pos.clone().setY(P.pos.y + .2), 1, { speed: .3, life: .8, size: .18, glow: 1, color: 0xbfe6ff, grav: -0.3 }); }
     const wasAir = !P.onG; P.pos.y += P.vy * dt;
     if (P.pos.y <= gy) {
-      if (wasAir) { const hard = -P.vy; if (hard > 4) { P.land = Math.min(1, hard / 14); FX.emit(P.pos, Math.min(22, 6 + hard * 1.2), { speed: 1.2 + hard * .15, life: .7, size: .45, grav: 3, up: .6 }); sfx('step'); if (P.mode === 'mission') MS.noise += hard > 9 ? 10 : 3; } }
+      if (wasAir) { const hard = -P.vy; if (hard > 4) { P.land = Math.min(1, hard / 14); CAM.shake = Math.min(.35, hard * .025); if (hard > 9) haptic(25); FX.emit(P.pos, Math.min(22, 6 + hard * 1.2), { speed: 1.2 + hard * .15, life: .7, size: .45, grav: 3, up: .6 }); sfx('step'); if (P.mode === 'mission') MS.noise += hard > 9 ? 10 : 3; } }
       P.pos.y = gy; P.vy = 0; P.onG = true; P.jumps = 0; P.airT = 0;
     } else if (P.pos.y > gy + .05) { P.onG = false; P.airT += dt; }
     P.flip = Math.max(0, P.flip - dt * 2.2); P.land = Math.max(0, P.land - dt * 5); P.cheer = Math.max(0, P.cheer - dt); P.throwT = Math.max(0, P.throwT - dt);
@@ -1203,7 +1211,12 @@ function frame(now) {
   if (P.mode === 'travel') { if (TRV && TRV.self) { dist = 12; pitch = .3; yaw = FL.V.yaw + Math.PI; CAM.yaw += (yaw - CAM.yaw) * .08; } else { dist = 9; pitch = .25; yaw = -Math.PI / 2 + Math.sin(T * .3) * .6; } }
   const cp = new THREE.Vector3(CAM.tgt.x + Math.sin(yaw) * Math.cos(pitch) * dist, CAM.tgt.y + Math.sin(pitch) * dist, CAM.tgt.z + Math.cos(yaw) * Math.cos(pitch) * dist);
   if (inVillage) { const gh = W.H(cp.x, cp.z) + .6; if (cp.y < gh) cp.y = gh; if (P.mode === 'walk' || P.mode === 'build') cp.copy(camBlock(CAM.tgt, cp)); } else { const RMc = P.mode === 'inside' ? IN : P.mode === 'mission' ? MS.kh : null; if (RMc) { cp.x = Math.max(-RMc.W + .6, Math.min(RMc.W - .6, cp.x)); cp.z = Math.max(-RMc.D + .6, Math.min(RMc.D - .6, cp.z)); cp.y = Math.min(cp.y, P.mode === 'inside' ? 3.7 : 10); } }
-  camera.position.lerp(cp, P.mode === 'title' ? 1 : Math.min(1, dt * 8)); camera.lookAt(CAM.tgt);
+  if (!inVillage && (P.mode === 'town' || P.mode === 'mission' || P.mode === 'inside')) { const RMb = P.mode === 'town' ? TOWN : P.mode === 'mission' ? MS.kh : IN; if (RMb && RMb.colliders) cp.copy(camBlock(CAM.tgt, cp, RMb.colliders)); }
+  { const want = cp.distanceTo(CAM.tgt); CAM.cd = CAM.cd === undefined ? want : (want < CAM.cd ? want : CAM.cd + (want - CAM.cd) * Math.min(1, dt * 2.5)); if (CAM.cd < want - .01) cp.sub(CAM.tgt).setLength(CAM.cd).add(CAM.tgt); }
+  camera.position.lerp(cp, P.mode === 'title' ? 1 : Math.min(1, dt * 8));
+  { const run = (P.mode === 'walk' || P.mode === 'town') ? Math.max(0, Math.min(1, (P.speed - 5) / 4)) : 0; const fov = 60 + run * 6; if (Math.abs(camera.fov - fov) > .05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); } }
+  if (CAM.shake > 0) { CAM.shake = Math.max(0, CAM.shake - dt * 1.6); camera.position.y -= Math.sin(T * 60) * CAM.shake * .3; }
+  camera.lookAt(CAM.tgt);
   // Interaktionen
   near = (P.mode === 'walk' || P.mode === 'fly' || P.mode === 'mission' || P.mode === 'inside' || P.mode === 'town') ? findNear() : null;
   const pr = $('#prompt'); if (near) { pr.textContent = (isTouch ? '✋ ' : '[E] ') + near.label; pr.classList.add('on'); } else pr.classList.remove('on');
