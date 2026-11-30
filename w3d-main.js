@@ -1,11 +1,11 @@
 // Wichtel 3D – Das Leben im Wichteldorf
 import * as THREE from './three.min.js';
-import { makeTextures } from './w3d-tex.js?v=43';
-import * as MD from './w3d-models.js?v=43';
-import * as W from './w3d-world.js?v=43';
-import { Particles, Footprints, candyFly } from './w3d-fx.js?v=43';
-import * as TR from './w3d-travel.js?v=43';
-import * as CH from './w3d-chars.js?v=43';
+import { makeTextures } from './w3d-tex.js?v=44';
+import * as MD from './w3d-models.js?v=44';
+import * as W from './w3d-world.js?v=44';
+import { Particles, Footprints, candyFly } from './w3d-fx.js?v=44';
+import * as TR from './w3d-travel.js?v=44';
+import * as CH from './w3d-chars.js?v=44';
 
 const $ = s => document.querySelector(s);
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -1531,6 +1531,78 @@ function mobCollide(dt) {
 }
 
 woodInit(); if (S.mobWreck) charMobil(mobil, true);
+
+// ================= Dünnes Eis im Wald: einbrechen =================
+const THIN = { x: -150, z: -60, r: 6.5, t: 0, hole: 0, dunk: 0, crackN: 0, mesh: null, water: null };
+function buildThinIce() {
+  clearTreesAround(new THREE.Vector3(THIN.x, 0, THIN.z), THIN.r + 4);
+  const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); const g = x.createRadialGradient(256, 256, 40, 256, 256, 256); g.addColorStop(0, '#5a8ab0'); g.addColorStop(.7, '#8ab8d8'); g.addColorStop(1, '#d8ecf8'); x.fillStyle = g; x.fillRect(0, 0, 512, 512); x.strokeStyle = 'rgba(255,255,255,.55)'; x.lineWidth = 2; for (let i = 0; i < 22; i++) { let px = 256, py = 256, a = i / 22 * 6.28; x.beginPath(); x.moveTo(px, py); for (let k = 0; k < 7; k++) { a += (Math.sin(i * 7 + k * 3) * .6); px += Math.cos(a) * 34; py += Math.sin(a) * 34; x.lineTo(px, py); } x.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const gy = W.H(THIN.x, THIN.z);
+  THIN.mesh = new THREE.Mesh(new THREE.CircleGeometry(THIN.r, 40), new THREE.MeshStandardMaterial({ map: t, roughness: .05, metalness: .35, transparent: true, opacity: .92 })); THIN.mesh.rotation.x = -Math.PI / 2; THIN.mesh.position.set(THIN.x, gy + .03, THIN.z); THIN.mesh.receiveShadow = true; village.add(THIN.mesh);
+  THIN.water = new THREE.Mesh(new THREE.CircleGeometry(1.6, 24), new THREE.MeshStandardMaterial({ color: 0x0a1a2a, roughness: .02, metalness: .6 })); THIN.water.rotation.x = -Math.PI / 2; THIN.water.position.set(THIN.x, gy + .05, THIN.z); THIN.water.visible = false; village.add(THIN.water);
+  const post = new THREE.Group(), pm = new THREE.MeshStandardMaterial({ map: MD.T.wood, color: 0x8a6a4a }); const pl = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, 1.6, 6), pm); pl.position.y = .8; post.add(pl); const sg = new THREE.Mesh(new THREE.PlaneGeometry(1.5, .55), new THREE.MeshStandardMaterial({ map: signTex('⚠ Dünnes Eis!', '#c4161c', '#fff'), side: THREE.DoubleSide })); sg.position.y = 1.5; post.add(sg); const sx = THIN.x + THIN.r + 1.2, sz = THIN.z + 1; post.position.set(sx, W.H(sx, sz), sz); post.rotation.y = Math.atan2(-sx, -sz); village.add(post);
+}
+function updateThinIce(dt) {
+  if (P.scene !== village || !THIN.mesh) return;
+  THIN.hole = Math.max(0, THIN.hole - dt); THIN.water.visible = THIN.hole > 0;
+  if (THIN.dunk > 0) { THIN.dunk -= dt; P.pos.set(THIN.x, W.H(THIN.x, THIN.z) - .85 + Math.sin(T * 6) * .08, THIN.z); player.position.copy(P.pos); if (Math.random() < dt * 20) FX.emit(P.pos.clone().setY(P.pos.y + .9), 2, { speed: 1.5, life: .5, size: .3, color: 0x9fd8ff, grav: 4, up: 1 });
+    if (THIN.dunk <= 0) { const a = Math.atan2(P.pos.z - 0, P.pos.x - 0) + Math.PI; P.pos.set(THIN.x + Math.cos(a) * (THIN.r + 1.5), 0, THIN.z + Math.sin(a) * (THIN.r + 1.5)); P.pos.y = W.H(P.pos.x, P.pos.z); P.vel.set(0, 0, 0); P.mode = 'walk'; toast('🥶 Brrr! Raus aus dem Wasser. Ein heisser Kakao im Café wärmt dich auf.', 4000); } return; }
+  if (P.mode !== 'walk') return;
+  const d = Math.hypot(P.pos.x - THIN.x, P.pos.z - THIN.z), on = d < THIN.r && P.onG;
+  if (!on) { THIN.t = Math.max(0, THIN.t - dt * .5); THIN.crackN = Math.min(THIN.crackN, Math.floor(THIN.t / .6)); return; }
+  if (THIN.hole > 0 && d < 1.8) return iceBreak();
+  THIN.t += dt * (P.speed > 6 ? 1.8 : P.speed > 1 ? 1 : .55) * (GEAR.riding ? 2 : 1);
+  const n = Math.floor(THIN.t / .6); if (n > THIN.crackN) { THIN.crackN = n; try { noiseBurst(.12, 2400, .35); tone(1800, .05, 'square', .04); } catch (e) { } haptic(15); if (n === 1) toast('😬 Knacks! Das Eis knirscht …', 1800); if (n === 3) toast('⚠️ Es knackt überall! Schnell weg hier!', 1800); }
+  if (THIN.t > 2.6) iceBreak();
+}
+function iceBreak() {
+  THIN.t = 0; THIN.crackN = 0; THIN.hole = 90; THIN.dunk = 2.6; THIN.water.position.x = THIN.x; P.mode = 'ui'; if (GEAR.riding) toggleRide();
+  try { noiseBurst(.9, 260, .7); noiseBurst(.6, 1400, .3); } catch (e) { } haptic([60, 30, 90]);
+  FX.emit(new THREE.Vector3(THIN.x, W.H(THIN.x, THIN.z) + .3, THIN.z), 60, { speed: 5, life: 1, size: .5, color: 0xbfe6ff, grav: 6, up: 2.5 });
+  S.energy = Math.max(0, (S.energy || 100) - 20); S.dunks = (S.dunks || 0) + 1; toast('💦 PLATSCH! Du bist ins Eis eingebrochen!', 3000); save();
+}
+
+// ================= Klettern an Wänden =================
+const CLIMB = { hint: false };
+function climbStep(dt, pushed, mag, jumpHeld) {
+  P.wall = pushed > .002 && mag > .35 ? .18 : Math.max(0, (P.wall || 0) - dt);
+  if (P.onG) P.climbT = 0;
+  const can = P.wall > 0 && jumpHeld && !P.onG && (P.climbT || 0) < 3.5 && P.mode === 'walk' && !GEAR.riding && !WOOD.carry;
+  if (can) { P.climbT = (P.climbT || 0) + dt; P.climbing = true; if (!CLIMB.hint) { CLIMB.hint = true; S.climbed = 1; toast('🧗 Du kletterst! Springen gedrückt halten, bis du oben bist.', 2500); } if (Math.random() < dt * 8) FX.emit(P.pos.clone().setY(P.pos.y + 1), 1, { speed: .6, life: .5, size: .25, grav: 3 }); }
+  else P.climbing = false;
+  if (P.wall > 0 && !P.onG && !jumpHeld && P.vy < 0 && (P.climbT || 0) > 0 && (P.climbT || 0) < 3.5) { P.vy = Math.max(P.vy, -1.2); P.hanging = true; } else P.hanging = false;
+  return P.climbing;
+}
+
+// ================= Controller (Gamepad) =================
+const PADC = { on: false, prev: [], focus: 0, run: false };
+addEventListener('gamepadconnected', e => { toast('🎮 Controller verbunden: ' + (e.gamepad.id || '').split('(')[0].slice(0, 28) + ' · A springen · X Aktion · B Schneeball · Y Buch · LB Karte', 5000); });
+function padButtons() { return [...document.querySelectorAll('#panel.on button, #panel.on .buy, #title.on button, #scene.on')].filter(b => b.offsetParent !== null); }
+function pollPad(dt) {
+  const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.connected) : null;
+  if (!gp) { if (PADC.on) { PADC.on = false; joy.x = joy.y = 0; joy.on = false; } return; }
+  const b = i => !!(gp.buttons[i] && gp.buttons[i].pressed), was = i => !!PADC.prev[i], down = i => b(i) && !was(i);
+  const ax = gp.axes, dz = v => Math.abs(v) > .18 ? v : 0, lx = dz(ax[0] || 0), ly = dz(ax[1] || 0), rx = dz(ax[2] || 0), ry = dz(ax[3] || 0);
+  if (lx || ly) { joy.x = lx; joy.y = -ly; joy.on = true; PADC.on = true; } else if (PADC.on) { joy.x = joy.y = 0; joy.on = false; }
+  if (rx || ry) { CAM.yaw -= rx * dt * 2.6; CAM.pitch = Math.max(.05, Math.min(1.25, CAM.pitch + ry * dt * 1.6)); PADC.on = true; }
+  const uiBtns = padButtons();
+  if (uiBtns.length && (P.mode === 'ui' || $('#title.on'))) {
+    if (down(12) || down(14)) PADC.focus = (PADC.focus - 1 + uiBtns.length) % uiBtns.length;
+    if (down(13) || down(15)) PADC.focus = (PADC.focus + 1) % uiBtns.length;
+    uiBtns.forEach((x, i) => x.style.outline = i === PADC.focus % uiBtns.length ? '3px solid #ffd27a' : '');
+    if (down(0)) { const t = uiBtns[PADC.focus % uiBtns.length]; if (t) t.click(); PADC.focus = 0; }
+    if (down(1)) { const c = $('#panel [data-close]'); if (c) c.click(); }
+  } else {
+    const hold = (i, set) => { if (b(i)) set(true); else if (was(i)) set(false); };
+    hold(0, v => holdJ = v); hold(2, v => holdA = v); hold(6, v => holdD = v); hold(7, v => K.ShiftLeft = v);
+    if (down(0)) jumpPressed = true; if (down(2)) actionPressed = true;
+    if (down(1)) throwBall(); if (down(3)) book(); if (down(4)) toggleMap(); if (down(5)) useTool(); if (down(9)) $('#hMenu').click();
+  }
+  PADC.prev = gp.buttons.map(x => x.pressed);
+}
+
+buildThinIce();
 // Ganzjährig: Ein neues Kapitel pro Tag, sobald das vorherige fertig ist (kein Adventskalender)
 function storyDayOk(ch) { if (!ch || ch.day === undefined || ch.day === 0 || QP.has('alle')) return true; const i = Q.indexOf(ch), prev = (S.chDone || {})[i - 1]; return !prev || prev !== today(); }
 function clueMesh() { const g = new THREE.Group(); const c = new THREE.Mesh(new THREE.OctahedronGeometry(.32, 0), new THREE.MeshStandardMaterial({ color: 0xbfeaff, emissive: 0x6fd6ff, emissiveIntensity: 1.6, roughness: .1, metalness: .3, transparent: true, opacity: .9 })); c.scale.y = 1.6; c.position.y = .5; g.add(c); g.userData.spin = true; return g; }
@@ -1700,7 +1772,7 @@ let last = performance.now(), T = 0, dayT = typeof S.dayT === 'number' ? S.dayT 
 P.speed = 0;
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(QP.has('qa') && window.__dtmax ? window.__dtmax : .05, (now - last) / 1000); last = now; T += dt;
+  const dt = Math.min(QP.has('qa') && window.__dtmax ? window.__dtmax : .05, (now - last) / 1000); last = now; T += dt; try { pollPad(dt); } catch (e) { }
   if (kakaoT > 0) kakaoT -= dt;
   updateNeeds(dt); updateWeather(dt); updateFest(dt); updateGear(dt); updatePass(dt); updateAmb(dt);
   { const ws = (P.mode === 'town' || P.mode === 'mission') ? .72 : 1; if (P.mode !== 'express' && P.mode !== 'travel' && player.scale.x !== ws) player.scale.setScalar(ws); }
@@ -1731,8 +1803,10 @@ function frame(now) {
     P.pos.x += P.vel.x * dt; P.pos.z += P.vel.z * dt;
     P.speed = Math.hypot(P.vel.x, P.vel.z);
     if (P.speed > .3) { const a = Math.atan2(P.vel.x, P.vel.z); let d = a - player.rotation.y; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; player.rotation.y += d * Math.min(1, dt * 10); }
+    const bx0 = P.pos.x, bz0 = P.pos.z;
     if (inVillage) { collide(P.pos, colliders, circles); const r = Math.hypot(P.pos.x, P.pos.z); if (r > 235) { P.pos.x *= 235 / r; P.pos.z *= 235 / r; } }
     else collide(P.pos, RM.colliders, RM.circles);
+    const pushed0 = Math.hypot(P.pos.x - bx0, P.pos.z - bz0);
     const base = inVillage ? (ice ? .02 : W.H(P.pos.x, P.pos.z)) : 0;
     const gy = inVillage ? supportY(P.pos, colliders, circles, base) : supportY(P.pos, RM.colliders, RM.circles, base);
     const jumpHeld = K.Space || holdJ;
@@ -1746,7 +1820,7 @@ function frame(now) {
       else if (P.jumps < 2) { P.vy = 7.6; P.jumps = 2; P.flip = 1; sfx('jump'); tone2(); FX.emit(P.pos.clone().setY(P.pos.y + .4), 14, { speed: 2, life: .6, size: .25, glow: 1, color: 0xffe7a0, grav: 0 }); if (P.mode === 'mission') MS.noise += 8; }
     }
     P.glide = !P.onG && P.vy < 0 && jumpHeld && P.jumps >= 1 && P.airT > .25;
-    P.vy -= (P.glide ? 6 : 20) * dt; if (P.glide) { P.vy = Math.max(P.vy, -2.2); if (Math.random() < dt * 20) FX.emit(P.pos.clone().setY(P.pos.y + .2), 1, { speed: .3, life: .8, size: .18, glow: 1, color: 0xbfe6ff, grav: -0.3 }); }
+    if (climbStep(dt, pushed0, mag, jumpHeld)) { P.glide = false; P.vy = 3.6; P.jumps = 1; } else P.vy -= (P.glide ? 6 : 20) * dt; if (P.glide) { P.vy = Math.max(P.vy, -2.2); if (Math.random() < dt * 20) FX.emit(P.pos.clone().setY(P.pos.y + .2), 1, { speed: .3, life: .8, size: .18, glow: 1, color: 0xbfe6ff, grav: -0.3 }); }
     const wasAir = !P.onG; P.pos.y += P.vy * dt;
     if (P.pos.y <= gy) {
       if (wasAir) { const hard = -P.vy; if (hard > 4) { P.land = Math.min(1, hard / 14); CAM.shake = Math.min(.35, hard * .025); if (hard > 9) haptic(25); FX.emit(P.pos, Math.min(22, 6 + hard * 1.2), { speed: 1.2 + hard * .15, life: .7, size: .45, grav: 3, up: .6 }); sfx('step'); if (P.mode === 'mission') MS.noise += hard > 9 ? 10 : 3; } }
@@ -1754,7 +1828,7 @@ function frame(now) {
     } else if (P.pos.y > gy + .05) { P.onG = false; P.airT += dt; }
     P.flip = Math.max(0, P.flip - dt * 2.2); P.land = Math.max(0, P.land - dt * 5); P.cheer = Math.max(0, P.cheer - dt); P.throwT = Math.max(0, P.throwT - dt);
     player.position.copy(P.pos);
-    MD.animateWichtel(player, dt, P.onG ? P.speed : 0, { ride: GEAR.riding, air: !P.onG && !GEAR.riding, vy: P.vy, glide: P.glide, flip: P.flip, land: P.land, cheer: P.cheer, throwT: P.throwT, sneak: P.mode === 'mission' && P.speed < 4.6 });
+    MD.animateWichtel(player, dt, P.onG ? P.speed : 0, { ride: GEAR.riding, air: !P.onG && !GEAR.riding, vy: P.climbing || P.hanging ? 5 : P.vy, glide: P.glide, flip: P.flip, land: P.land, cheer: P.cheer, throwT: P.throwT, sneak: P.mode === 'mission' && P.speed < 4.6 });
     if (P.throwT > 0 && !player.userData.rig) player.userData.arms[1].rotation.x = -2.6 + (1 - P.throwT / .35) * 3.4;
     if (P.onG && P.speed > 1) { P.stepT -= dt * P.speed; if (P.stepT < 0) { P.stepT = 2.2; if (inVillage && !ice && P.pos.y - base < .1) { STEPS.add(P.pos.x, P.pos.y, P.pos.z, player.rotation.y); if (P.speed > 6) FX.emit(P.pos, 2, { speed: .8, life: .5, size: .3, grav: 3, up: .4 }); } if (P.mode !== 'mission') sfx('step'); else if (P.speed > 4) { sfx('step'); } } }
     if (ice && P.speed > 6 && P.onG && Math.random() < dt * 30) FX.emit(P.pos, 1, { speed: .5, life: .4, size: .2, glow: 1, color: 0xcff0ff, grav: 0 });
@@ -1768,7 +1842,7 @@ function frame(now) {
   if (P.scene === village) { updateFauna(dt); updateSkate(dt); }
   if (P.scene === village) { for (const o of EXPL.objs) if (o.parent && o.userData.kind === 'cr') { o.rotation.y += dt * 1.5; o.position.y += Math.sin(T * 2 + o.userData.i) * .003; } if (P.mode === 'walk' && Math.random() < .2) viewCheck(); }
   // Sterne
-  updateBalls(dt); FX.update(dt); if (P.mode === 'walk' || P.mode === 'fly') updateQuest(dt); try { updateTeam(dt); } catch (e) { } try { if (P.scene === village) { updateWood(dt); if (P.mode !== 'fly') mobEffects(dt, mobil); else mobEffects(dt, mobil); } } catch (e) { console.error(e); }
+  updateBalls(dt); FX.update(dt); if (P.mode === 'walk' || P.mode === 'fly') updateQuest(dt); try { updateTeam(dt); } catch (e) { } try { updateThinIce(dt); } catch (e) { console.error(e); } try { if (P.scene === village) { updateWood(dt); if (P.mode !== 'fly') mobEffects(dt, mobil); else mobEffects(dt, mobil); } } catch (e) { console.error(e); }
   for (const s of starMeshes) if (s.visible) { s.rotation.y += dt * 2; s.position.y += Math.sin(T * 2 + s.userData.i) * .004; if (P.mode === 'walk' && s.position.distanceTo(player.position.clone().setY(player.position.y + .8)) < 1.4) collectStar(s); }
   // NPC
   { const ph = day > .3 ? 'tag' : day > .02 ? 'abend' : 'nacht'; if (ph !== PHASE) { PHASE = ph; npcs.forEach(n => { if (!n.d.stay) { n.target = null; n.wait = Math.random() * 3; } }); if (inVillage && P.mode === 'walk') toast(ph === 'tag' ? '☀️ Der Wichtel-Tag beginnt: Alle gehen an die Arbeit.' : ph === 'abend' ? '🌆 Feierabend! Die Wichtel bummeln durchs Dorf.' : '🌙 Nacht im Dorf: Die meisten Wichtel gehen schlafen. Zeit für Streiche bei den Menschen!', 3500); } }
@@ -1853,7 +1927,7 @@ function frame(now) {
 }
 ensureDay(); hud(); needs(); festivals(); renderTool(); $('#mission').addEventListener('click', () => $('#mission').classList.toggle('mini')); title();
 requestAnimationFrame(frame);
-window.__dbg = { WOOD, CRASH, mobDamage, mobRepair, woodNear, chopTree, chopLog, holzShop, F, mobil, K0, placeStory, TEAM, SCN, STP, colliders, circles, W, setDay2: v => { dayT = v; }, getDay: () => dayT, TR, travelTo, getTOWN: () => TOWN, worldMap, waitExpress, enterBuilding, exitBuilding, REG, getIN: () => IN, Q, qState, setupStep, stepDone, questEvent, questTalk, QS, targets, npcs, throwBall, renderer, village, S, P, V, MS, startMission, endMission, useTool, S, setDay: v => { dayT = v; }, get TOWN() { return TOWN; }, getTRV: () => TRV, startFly, land, JOBS, toggleMap, CAM, interact, findNear: () => near };
+window.__dbg = { THIN, CLIMB, pollPad, WOOD, CRASH, mobDamage, mobRepair, woodNear, chopTree, chopLog, holzShop, F, mobil, K0, placeStory, TEAM, SCN, STP, colliders, circles, W, setDay2: v => { dayT = v; }, getDay: () => dayT, TR, travelTo, getTOWN: () => TOWN, worldMap, waitExpress, enterBuilding, exitBuilding, REG, getIN: () => IN, Q, qState, setupStep, stepDone, questEvent, questTalk, QS, targets, npcs, throwBall, renderer, village, S, P, V, MS, startMission, endMission, useTool, S, setDay: v => { dayT = v; }, get TOWN() { return TOWN; }, getTRV: () => TRV, startFly, land, JOBS, toggleMap, CAM, interact, findNear: () => near };
 
 // ================= Freier Flug über echten Städten + Wichtel-Bus =================
 const TF = { m: null, speed: 0, yaw: 0, pitch: 0, roll: 0 }; window.__tf = { start: a => startTownFly(a), land: () => landTownFly(), upd: dt => updateTownFly(dt), TF };
