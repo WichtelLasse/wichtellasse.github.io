@@ -1,11 +1,11 @@
 // Wichtel 3D – Das Leben im Wichteldorf
 import * as THREE from './three.min.js';
-import { makeTextures } from './w3d-tex.js?v=47';
-import * as MD from './w3d-models.js?v=47';
-import * as W from './w3d-world.js?v=47';
-import { Particles, Footprints, candyFly } from './w3d-fx.js?v=47';
-import * as TR from './w3d-travel.js?v=47';
-import * as CH from './w3d-chars.js?v=47';
+import { makeTextures } from './w3d-tex.js?v=48';
+import * as MD from './w3d-models.js?v=48';
+import * as W from './w3d-world.js?v=48';
+import { Particles, Footprints, candyFly } from './w3d-fx.js?v=48';
+import * as TR from './w3d-travel.js?v=48';
+import * as CH from './w3d-chars.js?v=48';
 
 const $ = s => document.querySelector(s);
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -442,6 +442,7 @@ function findNear() {
     { const e = exploreNear() || sledNear() || snowmanNear() || skateNear() || catNear(); if (e) return e; }
     for (const d of V.doors) if (d.job && P.pos.distanceTo(d.pos) < 3.2) return { t: 'door', d, label: INSIDE_JOB[d.id] ? d.name + ' betreten' : (JOBLABEL[d.job] ? d.name + ': ' + JOBLABEL[d.job] : d.name) };
     if (S.mobWreck && (Math.hypot(P.pos.x - W.PAD.x, P.pos.z - W.PAD.z) < 5.5 || Math.hypot(P.pos.x - mobil.position.x, P.pos.z - mobil.position.z) < 4.5)) return { t: 'repair', label: '🔧 Wichtelmobil reparieren lassen (20 🍬)' };
+    { const sn = secretNear(); if (sn) return sn; }
     { const w = woodNear(); if (w && (S.axe || w.t === 'holz' || w.t === 'drop')) return w; }
     for (const n of npcs) if (n.m.position.distanceTo(P.pos) < 2.4) return { t: 'npc', n, label: 'Mit ' + n.d.n + ' reden' };
     if (Math.hypot(P.pos.x - W.PAD.x, P.pos.z - W.PAD.z) < 5.5) return { t: 'mobil', label: 'Ins Wichtelmobil steigen' };
@@ -481,9 +482,10 @@ function interact(n) {
   else if (n.t === 'out') exitBuilding();
   else if (n.t === 'npc' && questTalk(n.n.d.n)) { if (!n.n.talkedToday) { n.n.talkedToday = true; progress('talk'); } }
   else if (n.t === 'npc' && (letterTalk(n.n) || wishTalk(n.n))) { if (!n.n.talkedToday) { n.n.talkedToday = true; progress('talk'); } }
-  else if (n.t === 'npc') { const line = n.n.d.say[Math.floor(Math.random() * n.n.d.say.length)], fr = (S.fr || {})[n.n.d.n] || 0; const p = panel(`<h2>${n.n.d.n}</h2><p class="say">«${line}»</p><p style="font-size:.8rem;margin:2px">💛 Freundschaft: ${'♥'.repeat(Math.ceil(fr / 2))}${'♡'.repeat(5 - Math.ceil(fr / 2))}</p>${giftHtml(n.n)}${['Flocki', 'Pips', 'Max', 'Zoe'].includes(n.n.d.n) && !SB.on ? '<button class="btn" data-sb>❄️ Schneeballschlacht im Team!</button>' : ''}<button class="btn ghost" data-close>Tschüss!</button>`); p.addEventListener('click', e => { const g = e.target.closest('[data-gift]'); if (g) { giveGift(n.n, g.dataset.gift); closePanel(); } if (e.target.closest('[data-sb]')) { closePanel(); sbStart(); } }); if (!n.n.talkedToday) { n.n.talkedToday = true; progress('talk'); addXP(2); } }
+  else if (n.t === 'npc') { const line = n.n.d.say[Math.floor(Math.random() * n.n.d.say.length)], fr = (S.fr || {})[n.n.d.n] || 0; const p = panel(`<h2>${n.n.d.n}</h2><p class="say">«${line}»</p><p style="font-size:.8rem;margin:2px">💛 Freundschaft: ${'♥'.repeat(Math.ceil(fr / 2))}${'♡'.repeat(5 - Math.ceil(fr / 2))}</p>${giftHtml(n.n)}${['Flocki', 'Pips', 'Max', 'Zoe'].includes(n.n.d.n) && !SB.on ? '<button class="btn" data-sb>❄️ Schneeballschlacht im Team!</button>' : ''}${['Pips', 'Zoe', 'Lina', 'Max', 'Sternli'].includes(n.n.d.n) && !HIDE.on ? '<button class="btn" data-hide>🙈 Verstecken spielen!</button>' : ''}<button class="btn ghost" data-close>Tschüss!</button>`); p.addEventListener('click', e => { const g = e.target.closest('[data-gift]'); if (g) { giveGift(n.n, g.dataset.gift); closePanel(); } if (e.target.closest('[data-sb]')) { closePanel(); sbStart(); } if (e.target.closest('[data-hide]')) { closePanel(); hideStart(); } }); if (!n.n.talkedToday) { n.n.talkedToday = true; progress('talk'); addXP(2); } }
   else if (n.t === 'mobil') travelMenu();
   else if (n.t === 'repair') mobRepair();
+  else if (n.t === 'secret') useSecret(n.e);
   else if (n.t === 'tree') chopTree(n.tr);
   else if (n.t === 'log') { if (!(n.l.hits > 0) && S.axe) { const p = panel(`<h2>🌲 Baumstamm</h2><p class="say">Was machst du mit dem Stamm?</p><div class="rlist"><button class="btn" data-lg="chop">🪓 Holz hacken (Scheite)</button><button class="btn" data-lg="carry">💪 Ganzen Stamm tragen (mehr wert)</button></div>`); p.addEventListener('click', e => { const b = e.target.closest('[data-lg]'); if (!b) return; closePanel(); chopLog(n.l, b.dataset.lg === 'carry'); }); } else chopLog(n.l); }
   else if (n.t === 'holz') holzShop();
@@ -990,7 +992,7 @@ function book(tab = 'jetzt') {
   else if (tab === 'fall') body = `<div class="bk-main"><small>Detektiv-Notizbuch</small><b>Der Fall der verschwundenen Geschenke</b></div>` + notesHtml();
   else if (tab === 'heute') body = '<ul class="bk-list">' + S.tasks.map(k => `<li class="${taskDone(k) ? 'ok' : ''}">${taskDone(k) ? '✅' : '⬜'} ${TASKS[k][0]} <b>${Math.min(S.tp[k] || 0, TASKS[k][1])}/${TASKS[k][1]}</b></li>`).join('') + `</ul><p style="font-size:.78rem;opacity:.75">🔥 Serie: ${S.streak} Tage · Neue Aufträge jeden Tag</p>` + wishesHtml();
   else if (tab === 'welt') body = '<ul class="bk-list">' + TR.DEST.filter(d => d.id !== 'nordpol').map(d => { const ps = (S.pass || {})[d.id]; const vis = (S.visited || []).includes(d.id); return `<li>${ps && ps.done ? '🏅' : vis ? '📍' : '❔'} <b>${d.name}</b> <span style="opacity:.8">${ps ? `🎁 ${ps.g.length}/5 · ${ps.foto ? '📸✅' : '📸⬜'} · ${ps.streich ? '😈✅' : '😈⬜'}` : vis ? 'noch nichts' : 'noch nicht besucht'}</span></li>`; }).join('') + '</ul>';
-  else body = `<div class="bk-main"><b>${S.name}</b><span>${RANKS[rank()][1]} · ${S.xp} XP</span></div><ul class="bk-list"><li>🍬 Zuckerstangen: <b>${S.candy}</b></li><li>😈 Streiche geschafft: <b>${S.missions || 0}</b></li><li>✨ Glitzersterne: <b>${(S.stars || []).length}/30</b></li><li>🌍 Orte besucht: <b>${(S.visited || []).length}</b></li><li>🪵 Holz: <b>${S.wood || 0}</b> Scheite · Axt: <b>${S.axe === 2 ? 'gross' : S.axe ? 'ja' : 'nein'}</b> · 🛷 ${Math.round(mobHP())} %</li><li>🎒 Erfindungen: <b>${Object.keys(S.inv || {}).filter(k => S.inv[k]).length}</b></li><li>🍪 Hunger ${Math.round(S.food)} % · ⚡ Energie ${Math.round(S.energy)} %</li></ul><p style="font-size:.8rem;text-align:left;margin:6px 2px">💛 Freunde im Dorf (jeden Tag grüssen):</p><ul class="bk-list">${NPCS.map(d => `<li>${d.n} <b style="float:right;color:#ffd27a">${'♥'.repeat(Math.ceil(((S.fr || {})[d.n] || 0) / 2))}${'♡'.repeat(5 - Math.ceil(((S.fr || {})[d.n] || 0) / 2))}</b></li>`).join('')}</ul>`;
+  else body = `<div class="bk-main"><b>${S.name}</b><span>${RANKS[rank()][1]} · ${S.xp} XP</span></div><ul class="bk-list"><li>🍬 Zuckerstangen: <b>${S.candy}</b></li><li>😈 Streiche geschafft: <b>${S.missions || 0}</b></li><li>✨ Glitzersterne: <b>${(S.stars || []).length}/30</b></li><li>🌍 Orte besucht: <b>${(S.visited || []).length}</b></li><li>🗝️ Geheimgänge: <b>${(S.secrets || []).length}/${SECRETS.length}</b> · 🙈 Verstecken gewonnen: <b>${S.hideWins || 0}</b> · ❄️ Schlachten: <b>${S.sbWins || 0}</b></li><li>🪵 Holz: <b>${S.wood || 0}</b> Scheite · Axt: <b>${S.axe === 2 ? 'gross' : S.axe ? 'ja' : 'nein'}</b> · 🛷 ${Math.round(mobHP())} %</li><li>🎒 Erfindungen: <b>${Object.keys(S.inv || {}).filter(k => S.inv[k]).length}</b></li><li>🍪 Hunger ${Math.round(S.food)} % · ⚡ Energie ${Math.round(S.energy)} %</li></ul><p style="font-size:.8rem;text-align:left;margin:6px 2px">💛 Freunde im Dorf (jeden Tag grüssen):</p><ul class="bk-list">${NPCS.map(d => `<li>${d.n} <b style="float:right;color:#ffd27a">${'♥'.repeat(Math.ceil(((S.fr || {})[d.n] || 0) / 2))}${'♡'.repeat(5 - Math.ceil(((S.fr || {})[d.n] || 0) / 2))}</b></li>`).join('')}</ul>`;
   const p = panel(`<h2>📖 Wichtel-Buch</h2><div class="sw">${Object.entries(tabs).map(([k, v]) => `<button class="opt ${k === tab ? 'on' : ''}" data-bt="${k}">${v}</button>`).join('')}</div>${body}<button class="btn ghost" data-close>Schliessen</button>`);
   p.addEventListener('click', e => { const b = e.target.closest('[data-bt]'); if (b) { sfx('click'); book(b.dataset.bt); } });
 }
@@ -1665,6 +1667,39 @@ function updateWishes(dt) {
 }
 function wishesHtml() { const l = wishes(); return '<p style="font-size:.8rem;text-align:left;margin:8px 2px 4px">🙋 Wünsche der Bewohner (jeden Tag neu):</p><ul class="bk-list">' + l.map(w => `<li class="${w.st === 'done' ? 'ok' : ''}">${w.st === 'done' ? '✅' : w.st === 'new' ? '❗' : '⏳'} <b>${w.n}</b>: ${w.k === 'wood' ? w.need + ' Holzscheite' : w.k === 'lost' ? w.item + ' finden (' + w.where + ')' : 'Brief zu ' + w.to}</li>`).join('') + '</ul>'; }
 
+// ================= Verstecken spielen =================
+const HIDE = { on: false, kids: [], t: 0, el: null, gig: 0 };
+function hideSpots() { const out = []; for (const c of colliders) { if (c.top === undefined || c.top > 40 || c.hw < 2 || Math.hypot(c.x, c.z) > 75 || Math.hypot(c.x, c.z) < 12) continue; const a = Math.atan2(c.z, c.x); out.push([c.x + Math.cos(a) * (c.hd + 1.1), c.z + Math.sin(a) * (c.hd + 1.1)]); } for (const t of WOOD.trees) if (!t.gone && Math.hypot(t.x, t.z) < 80 && Math.hypot(t.x, t.z) > 15) out.push([t.x + 1.2, t.z + 1.2]); return out; }
+function hideStart() {
+  if (HIDE.on || SB.on || P.mode !== 'walk') return; const sp = hideSpots().sort(() => Math.random() - .5); if (sp.length < 4) return;
+  HIDE.on = true; HIDE.t = 120; HIDE.kids = []; const looks = [['Pips', 'coatBlue', 0x30c0a0], ['Zoe', 'coatRed', 0x30c0a0], ['Max', 'coatBlue', 0xd8a62a], ['Lina', 'coatGreen', 0x2a4aa8]];
+  for (let i = 0; i < 4; i++) { const [n, coat, hat] = looks[i], [x, z] = sp[i]; const m = MD.makeWichtel({ coat, hat, female: i % 2 }); m.scale.multiplyScalar(.82); m.position.set(x, W.H(x, z), z); m.rotation.y = Math.atan2(-x, -z) + Math.PI; village.add(m); HIDE.kids.push({ n, m, found: false }); const real = npcBy(n); if (real) real.scnHide = true; }
+  HIDE.el = document.createElement('div'); HIDE.el.style.cssText = 'position:fixed;top:calc(env(safe-area-inset-top) + 64px);left:50%;transform:translateX(-50%);background:#0b1430cc;color:#fff;padding:6px 14px;border-radius:14px;font:700 .9rem system-ui;z-index:30;pointer-events:none'; document.body.appendChild(HIDE.el);
+  sfx('bell'); toast('🙈 … 8, 9, 10! Ich komme! Finde die 4 Kinder (hinter Häusern und Tannen). Hör gut hin: sie kichern!', 5000);
+}
+function hideEnd(win) { HIDE.on = false; HIDE.kids.forEach(k => { village.remove(k.m); const r = npcBy(k.n); if (r) r.scnHide = false; }); const f = HIDE.kids.filter(k => k.found).length; HIDE.kids = []; if (HIDE.el) HIDE.el.remove(); HIDE.el = null; const r = f * 8 + (win ? 15 : 0); if (r) { addCandy(r); addXP(r); } S.hideWins = (S.hideWins || 0) + (win ? 1 : 0); toast(win ? '🎉 Alle gefunden! +' + r + ' 🍬' : '⏱ Zeit um! ' + f + ' von 4 gefunden. +' + r + ' 🍬', 4000); sfx(win ? 'rank' : 'ok'); save(); }
+function updateHide(dt) {
+  if (!HIDE.on) return; HIDE.t -= dt; if (P.scene !== village) return hideEnd(false);
+  let nearest = 1e9;
+  for (const k of HIDE.kids) { if (k.found) { k.m.position.y += dt * .8; k.m.rotation.y += dt * 8; MD.animateWichtel(k.m, dt, 0, { cheer: 1 }); continue; } const d = Math.hypot(P.pos.x - k.m.position.x, P.pos.z - k.m.position.z); nearest = Math.min(nearest, d); MD.animateWichtel(k.m, dt, 0, {});
+    if (d < 2.6) { k.found = true; sfx('star'); P.cheer = 1; FX.emit(k.m.position.clone().setY(k.m.position.y + 1), 25, { speed: 2.5, life: 1, size: .35, glow: 1, color: 0xffd27a, grav: -1 }); toast('👀 ' + k.n + ' gefunden! «Mist, erwischt!»', 2000); setTimeout(() => { if (k.m.parent) village.remove(k.m); }, 1500); } }
+  HIDE.gig -= dt; if (nearest < 16 && HIDE.gig <= 0) { HIDE.gig = 2.5 + nearest * .15; for (let i = 0; i < 3; i++) tone(900 + Math.random() * 300 + (16 - nearest) * 20, .06, 'triangle', .05 * (1 - nearest / 18), i * .09); }
+  const left = HIDE.kids.filter(k => !k.found).length; if (HIDE.el) HIDE.el.innerHTML = `🙈 ${Math.ceil(HIDE.t)} s · noch ${left} versteckt ${nearest < 10 ? '🔥 ganz heiss!' : nearest < 20 ? '♨️ warm' : '❄️ kalt'}`;
+  if (!left) hideEnd(true); else if (HIDE.t <= 0) hideEnd(false);
+}
+
+// ================= Geheimgänge =================
+const SECRETS = [{ id: 'bib', a: [-50.5, -17.5], b: [REG.cave.x + 1.5, REG.cave.z + 1.5], name: 'Bibliothek ↔ Eishöhle' }, { id: 'brunnen', a: [-6.5, 6.5], b: [SPEICHER.x - 5, SPEICHER.z + 4], name: 'Dorfplatz ↔ Geschenke-Speicher' }, { id: 'knorz', a: [KNORZ.x + 3.5, KNORZ.z - 5], b: [INSEL.x + 13.5, INSEL.z - 6], name: 'Knorz’ Keller ↔ Eissee' }];
+const SECM = [];
+function buildSecrets() {
+  const stone = new THREE.MeshStandardMaterial({ map: MD.T.stone, color: 0x8a8f9a, roughness: .95 }), rune = new THREE.MeshStandardMaterial({ color: 0x6fd6ff, emissive: 0x3ab0ff, emissiveIntensity: 0, transparent: true, opacity: .9 });
+  for (const s of SECRETS) for (const end of ['a', 'b']) { const pv = new THREE.Vector3(s[end][0], 0, s[end][1]); for (let i = 0; i < 4; i++) collide(pv, colliders, circles, 1.1); s[end] = [pv.x, pv.z]; const [x, z] = s[end]; const g = new THREE.Group(); const slab = new THREE.Mesh(new THREE.CylinderGeometry(.75, .8, .12, 8), stone); g.add(slab); const r = new THREE.Mesh(new THREE.TorusGeometry(.45, .04, 6, 20), rune.clone()); r.rotation.x = Math.PI / 2; r.position.y = .07; g.add(r); g.position.set(x, W.H(x, z) + .02, z); village.add(g); SECM.push({ s, end, g, rune: r.material }); }
+}
+function secretNear() { for (const e of SECM) { const d = Math.hypot(P.pos.x - e.g.position.x, P.pos.z - e.g.position.z); if (d < 1.4) return { t: 'secret', e, label: (S.secrets || []).includes(e.s.id) ? '🕳️ Geheimgang: ' + e.s.name : '🕳️ Komische Steinplatte … hineinklettern?' }; } return null; }
+function useSecret(e) { const to = e.s[e.end === 'a' ? 'b' : 'a']; S.secrets = S.secrets || []; const neu = !S.secrets.includes(e.s.id); fade(() => { P.pos.set(to[0] + 1.6, 0, to[1] + 1.6); P.pos.y = W.H(P.pos.x, P.pos.z); P.vel.set(0, 0, 0); }); sfx('pop'); try { noiseBurst(.5, 300, .3); } catch (er) { } if (neu) { S.secrets.push(e.s.id); addCandy(15); addXP(20); setTimeout(() => toast('🗝️ Geheimgang entdeckt: ' + e.s.name + '! (' + S.secrets.length + '/' + SECRETS.length + ') +15 🍬', 4000), 600); } else setTimeout(() => toast('🕳️ ' + e.s.name, 1600), 600); save(); }
+function updateSecrets() { for (const e of SECM) { const d = Math.hypot(P.pos.x - e.g.position.x, P.pos.z - e.g.position.z); e.rune.emissiveIntensity = d < 6 ? (1 - d / 6) * 2.2 + Math.sin(T * 4) * .3 : 0; e.rune.opacity = d < 6 ? .9 : .15; } }
+buildSecrets();
+
 // ================= Schneeballschlacht im Team (Dorfplatz) =================
 const SB = { on: false, bots: [], balls: [], t: 0, php: 5, el: null };
 function sbStart() {
@@ -1944,7 +1979,7 @@ function frame(now) {
   if (P.scene === village) { updateFauna(dt); updateSkate(dt); }
   if (P.scene === village) { for (const o of EXPL.objs) if (o.parent && o.userData.kind === 'cr') { o.rotation.y += dt * 1.5; o.position.y += Math.sin(T * 2 + o.userData.i) * .003; } if (P.mode === 'walk' && Math.random() < .2) viewCheck(); }
   // Sterne
-  updateBalls(dt); FX.update(dt); if (P.mode === 'walk' || P.mode === 'fly') updateQuest(dt); try { updateTeam(dt); } catch (e) { } try { updateThinIce(dt); } catch (e) { console.error(e); } try { updateWishes(dt); updateSB(dt); } catch (e) { console.error(e); } try { if (P.scene === village) { updateWood(dt); if (P.mode !== 'fly') mobEffects(dt, mobil); else mobEffects(dt, mobil); } } catch (e) { console.error(e); }
+  updateBalls(dt); FX.update(dt); if (P.mode === 'walk' || P.mode === 'fly') updateQuest(dt); try { updateTeam(dt); } catch (e) { } try { updateThinIce(dt); } catch (e) { console.error(e); } try { updateWishes(dt); updateSB(dt); updateHide(dt); if (P.scene === village) updateSecrets(); } catch (e) { console.error(e); } try { if (P.scene === village) { updateWood(dt); if (P.mode !== 'fly') mobEffects(dt, mobil); else mobEffects(dt, mobil); } } catch (e) { console.error(e); }
   for (const s of starMeshes) if (s.visible) { s.rotation.y += dt * 2; s.position.y += Math.sin(T * 2 + s.userData.i) * .004; if (P.mode === 'walk' && s.position.distanceTo(player.position.clone().setY(player.position.y + .8)) < 1.4) collectStar(s); }
   // NPC
   { const ph = day > .3 ? 'tag' : day > .02 ? 'abend' : 'nacht'; if (ph !== PHASE) { PHASE = ph; npcs.forEach(n => { if (!n.d.stay) { n.target = null; n.wait = Math.random() * 3; } }); if (inVillage && P.mode === 'walk') toast(ph === 'tag' ? '☀️ Der Wichtel-Tag beginnt: Alle gehen an die Arbeit.' : ph === 'abend' ? '🌆 Feierabend! Die Wichtel bummeln durchs Dorf.' : '🌙 Nacht im Dorf: Die meisten Wichtel gehen schlafen. Zeit für Streiche bei den Menschen!', 3500); } }
@@ -2030,7 +2065,7 @@ function frame(now) {
 }
 ensureDay(); hud(); needs(); festivals(); renderTool(); $('#mission').addEventListener('click', () => $('#mission').classList.toggle('mini')); title();
 requestAnimationFrame(frame);
-window.__dbg = { MUS, musicKind, SB, sbStart, wishes, wishTalk, giveGift, camera, sky, WX, SUNDIR, THIN, CLIMB, pollPad, WOOD, CRASH, mobDamage, mobRepair, woodNear, chopTree, chopLog, holzShop, F, mobil, K0, placeStory, TEAM, SCN, STP, colliders, circles, W, setDay2: v => { dayT = v; }, getDay: () => dayT, TR, travelTo, getTOWN: () => TOWN, worldMap, waitExpress, enterBuilding, exitBuilding, REG, getIN: () => IN, Q, qState, setupStep, stepDone, questEvent, questTalk, QS, targets, npcs, throwBall, renderer, village, S, P, V, MS, startMission, endMission, useTool, S, setDay: v => { dayT = v; }, get TOWN() { return TOWN; }, getTRV: () => TRV, startFly, land, JOBS, toggleMap, CAM, interact, findNear: () => near };
+window.__dbg = { HIDE, hideStart, SECRETS, SECM, useSecret, MUS, musicKind, SB, sbStart, wishes, wishTalk, giveGift, camera, sky, WX, SUNDIR, THIN, CLIMB, pollPad, WOOD, CRASH, mobDamage, mobRepair, woodNear, chopTree, chopLog, holzShop, F, mobil, K0, placeStory, TEAM, SCN, STP, colliders, circles, W, setDay2: v => { dayT = v; }, getDay: () => dayT, TR, travelTo, getTOWN: () => TOWN, worldMap, waitExpress, enterBuilding, exitBuilding, REG, getIN: () => IN, Q, qState, setupStep, stepDone, questEvent, questTalk, QS, targets, npcs, throwBall, renderer, village, S, P, V, MS, startMission, endMission, useTool, S, setDay: v => { dayT = v; }, get TOWN() { return TOWN; }, getTRV: () => TRV, startFly, land, JOBS, toggleMap, CAM, interact, findNear: () => near };
 
 // ================= Freier Flug über echten Städten + Wichtel-Bus =================
 const TF = { m: null, speed: 0, yaw: 0, pitch: 0, roll: 0 }; window.__tf = { start: a => startTownFly(a), land: () => landTownFly(), upd: dt => updateTownFly(dt), TF };
