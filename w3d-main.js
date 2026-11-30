@@ -1077,7 +1077,8 @@ const STORY = [
   ] },
 ];
 Q.push(...STORY);
-function storyDayOk(ch) { if (!ch || ch.day === undefined || QP.has('alle')) return true; const now = new Date(), y = now.getMonth() === 11 || now.getMonth() === 10 ? now.getFullYear() : now.getFullYear() - 1; const open = new Date(y, 11, Math.max(1, ch.day), 0, 0, 0); return ch.day === 0 || now >= open; }
+// Ganzjährig: Ein neues Kapitel pro Tag, sobald das vorherige fertig ist (kein Adventskalender)
+function storyDayOk(ch) { if (!ch || ch.day === undefined || ch.day === 0 || QP.has('alle')) return true; const i = Q.indexOf(ch), prev = (S.chDone || {})[i - 1]; return !prev || prev !== today(); }
 function clueMesh() { const g = new THREE.Group(); const c = new THREE.Mesh(new THREE.OctahedronGeometry(.32, 0), new THREE.MeshStandardMaterial({ color: 0xbfeaff, emissive: 0x6fd6ff, emissiveIntensity: 1.6, roughness: .1, metalness: .3, transparent: true, opacity: .9 })); c.scale.y = 1.6; c.position.y = .5; g.add(c); g.userData.spin = true; return g; }
 function iceTower() { const g = new THREE.Group(), ice = new THREE.MeshStandardMaterial({ color: 0x9fd8ff, emissive: 0x2a6aaa, emissiveIntensity: .5, roughness: .15, metalness: .2, transparent: true, opacity: .92 });
   const b = new THREE.Mesh(new THREE.CylinderGeometry(4, 6, 22, 7), ice); b.position.y = 11; g.add(b); const top = new THREE.Mesh(new THREE.ConeGeometry(5, 10, 7), ice); top.position.y = 27; g.add(top);
@@ -1089,8 +1090,8 @@ const SCN = { on: false };
 function playScene(s, done) {
   let el = $('#scene'); if (!el) { el = document.createElement('div'); el.id = 'scene'; el.innerHTML = '<div class="bar top"></div><div class="bar bot"><div class="who"></div><div class="line"></div><small>Tippen = weiter</small></div>'; document.body.appendChild(el); }
   const at = s.at ? s.at() : P.pos.clone(); SCN.on = true; SCN.at = at; SCN.prev = P.mode; P.mode = 'ui'; el.classList.add('on'); let i = 0;
-  const show = () => { const [w, t] = s.lines[i]; el.querySelector('.who').textContent = w || (S.name || 'Du'); el.querySelector('.line').textContent = t; sfx('click'); };
-  const next = e => { e && e.preventDefault(); i++; if (i >= s.lines.length) { el.classList.remove('on'); el.onclick = null; SCN.on = false; P.mode = SCN.prev === 'ui' ? 'walk' : SCN.prev; if (s.fireworks) fireworks(); done(); return; } show(); };
+  const show = () => { const [w, t] = s.lines[i]; el.querySelector('.who').textContent = w || (S.name || 'Du'); el.querySelector('.line').textContent = t; const my = i; playVO(voId(s, i), () => setTimeout(() => { if (i === my && SCN.on) next(); }, 700)); };
+  const next = e => { e && e.preventDefault(); stopVO(); i++; if (i >= s.lines.length) { el.classList.remove('on'); el.onclick = null; SCN.on = false; P.mode = SCN.prev === 'ui' ? 'walk' : SCN.prev; if (s.fireworks) fireworks(); done(); return; } show(); };
   el.onclick = next; show();
 }
 function sceneCam(dt) { if (!SCN.on) return;
@@ -1126,12 +1127,12 @@ function stepDone() {
   if (s.reward) { addCandy(s.reward); addXP(s.reward); }
   if (s.fireworks) fireworks();
   q.st++; q.n = 0; sfx('ok'); FX.emit(P.pos.clone().setY(P.pos.y + 1), 30, { speed: 3, life: 1, size: .45, glow: 1, color: 0x9fffd8, grav: 1 }); P.cheer = 1;
-  if (q.st >= Q[q.ch].steps.length) { toast('🏆 ' + Q[q.ch].t + ' geschafft!', 4500); sfx('rank'); q.ch++; q.st = 0; addXP(40); if (Q[q.ch]) { const nt = Q[q.ch].t; setTimeout(() => toast('Neues Kapitel: ' + nt, 4500), 4600); } else setTimeout(() => toast('🎉 Du hast die ganze Geschichte geschafft! Jetzt warten jeden Tag neue Aufgaben im Rathaus.', 6000), 4600); }
+  if (q.st >= Q[q.ch].steps.length) { toast('🏆 ' + Q[q.ch].t + ' geschafft!', 4500); sfx('rank'); q.ch++; q.st = 0; addXP(40); if (Q[q.ch]) { const nt = Q[q.ch].t; S.chDone = S.chDone || {}; S.chDone[q.ch - 1] = today(); setTimeout(() => toast(storyDayOk(Q[q.ch]) ? 'Neues Kapitel: ' + nt : '📖 Morgen geht die Geschichte weiter: ' + nt, 4500), 4600); } else setTimeout(() => toast('🎉 Du hast die ganze Geschichte geschafft! Jetzt warten jeden Tag neue Aufgaben im Rathaus.', 6000), 4600); }
   save(); setupStep();
 }
 function questTalk(name) {
   const s = curStep(); if (!s || s.k !== 'talk' || s.npc !== name) return false;
-  panel(`<h2>${name}</h2><p class="say">«${s.say}»</p><button class="btn" data-close>${s.reward ? 'Danke!' : 'Mach ich!'}</button>`); stepDone(); return true;
+  panel(`<h2>${name}</h2><p class="say">«${s.say}»</p><button class="btn" data-close>${s.reward ? 'Danke!' : 'Mach ich!'}</button>`); playVO(voId(s)); const pb = $('#panel [data-close]'); if (pb) pb.addEventListener('click', stopVO); stepDone(); return true;
 }
 function questEvent(type, data) {
   const s = curStep(), q = qState(); if (!s) return;
@@ -1169,7 +1170,7 @@ function questTarget() {
   if (s.k === 'hitnpc') { const n = npcBy(s.npc); return n ? { txt: s.txt + ' ' + q.n + '/' + s.n, pos: n.m.position } : null; }
   return { txt: s.txt, pos: null };
 }
-function renderQuest() { const s = curStep(), q = qState(), el = $('#quest'); if (!el) return; if (!s) { const ch = Q[q.ch]; el.innerHTML = ch ? `<small>${ch.t}</small><b>🔒 Geht weiter am ${ch.day}. Dezember. Bis dann: Alltag, Tagesaufgaben und Streiche!</b>` : '<small>Dorfheld</small><b>Alle Kapitel geschafft! Tagesaufgaben gibt es im Rathaus.</b>'; return; } el.innerHTML = `<small>${Q[q.ch].t}</small><b>${s.txt}${s.n ? ' <span>' + q.n + '/' + s.n + '</span>' : ''}</b><i id="qtimer"></i>`; }
+function renderQuest() { const s = curStep(), q = qState(), el = $('#quest'); if (!el) return; if (!s) { const ch = Q[q.ch]; el.innerHTML = ch ? `<small>${ch.t}</small><b>📖 Morgen geht die Geschichte weiter. Bis dann: Alltag, Tagesaufgaben, Erkunden und Streiche!</b>` : '<small>Dorfheld</small><b>Alle Kapitel geschafft! Tagesaufgaben gibt es im Rathaus.</b>'; return; } el.innerHTML = `<small>${Q[q.ch].t}</small><b>${s.txt}${s.n ? ' <span>' + q.n + '/' + s.n + '</span>' : ''}</b><i id="qtimer"></i>`; }
 function renderQuestTimer() { const e = $('#qtimer'); if (e) e.textContent = Math.max(0, Math.ceil(QS.timer)) + ' s'; }
 // ================= Wetter =================
 const WX = { kind: 'schnee', t: 90, fog: .0075, snowMul: 1, wind: 0, tgt: { fog: .0075, snowMul: 1, wind: 0 } };
@@ -1566,7 +1567,19 @@ function spotAct(s) {
 function playIntro(done) {
   let el = $('#intro'); if (!el) { el = document.createElement('div'); el.id = 'intro'; el.innerHTML = '<div class="bar top"></div><div class="ititle"><small>Willkommen im</small><b>Wichteldorf</b><i>am Nordpol</i></div><div class="bar bot"><small>Tippen zum Überspringen</small></div>'; document.body.appendChild(el); }
   SCN.on = true; SCN.prev = 'walk'; P.mode = 'ui'; SCN.t = 0; SCN.dur = 9; SCN.path = [[0, -60], [-40, -10], [-20, 40], [30, 30], [P.pos.x, P.pos.z]];
-  el.classList.add('on'); $('#hudwrap').classList.remove('on'); sfx('bell');
+  el.classList.add('on'); $('#hudwrap').classList.remove('on'); sfx('bell'); setTimeout(() => { if (SCN.on) playVO('intro'); }, 1200);
   SCN.end = () => { if (!SCN.on) return; SCN.on = false; SCN.path = null; el.classList.remove('on'); P.mode = 'walk'; CAM.dist = 7.5; CAM.pitch = .38; $('#hudwrap').classList.add('on'); el.onclick = null; done && done(); };
-  el.onclick = () => SCN.end();
+  el.onclick = () => { stopVO(); SCN.end(); };
+}
+
+// ================= Echte Stimme (ElevenLabs «Finn Fable») =================
+const VO = { a: null, have: null };
+function voId(st, li) { for (let ci = 0; ci < STORY.length; ci++) { const si = STORY[ci].steps.indexOf(st); if (si >= 0) return 'c' + (ci + 10) + '_' + si + (li !== undefined ? '_' + li : ''); } return null; }
+function stopVO() { if (VO.a) { try { VO.a.pause(); } catch (e) { } VO.a = null; } if (musicGain && S.music) musicGain.gain.value = .12; }
+function playVO(id, onEnd) {
+  stopVO(); if (!id || !S.sound) return false;
+  const a = new Audio('vo3/' + id + '.mp3'); a.volume = 1; VO.a = a; if (musicGain && S.music) musicGain.gain.value = .035;
+  a.onended = () => { if (VO.a === a) { VO.a = null; if (musicGain && S.music) musicGain.gain.value = .12; onEnd && onEnd(); } };
+  a.onerror = () => { if (VO.a === a) VO.a = null; };
+  a.play().catch(() => { }); return true;
 }
