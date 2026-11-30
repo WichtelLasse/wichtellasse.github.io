@@ -2,9 +2,9 @@
 import * as THREE from './three.min.js';
 import { makeTextures } from './w3d-tex.js?v=14';
 import * as MD from './w3d-models.js?v=14';
-import * as W from './w3d-world.js?v=14';
+import * as W from './w3d-world.js?v=16';
 import { Particles, Footprints, candyFly } from './w3d-fx.js?v=14';
-import * as TR from './w3d-travel.js?v=21';
+import * as TR from './w3d-travel.js?v=22';
 import * as CH from './w3d-chars.js?v=14';
 
 const $ = s => document.querySelector(s);
@@ -25,7 +25,7 @@ function addXP(n) { const r0 = rank(); S.xp += n; if (n >= 10) P.cheer = 1; if (
 function addCandy(n) { S.candy += n; if (n > 0) { try { candyFly(camera, player.getWorldPosition(new THREE.Vector3()).setY(player.getWorldPosition(new THREE.Vector3()).y + 1), Math.ceil(n / 3), $('#candy').parentNode); } catch (e) { } floatText('+' + n); } hud(); save(); }
 
 // ================= Tagesaufgaben =================
-const TASKS = { bake: ['Backe Plätzchen in der Bäckerei', 1], toy: ['Baue Spielzeug in der Werkstatt', 1], school: ['Mach den Unterricht in der Akademie', 1], post: ['Sortiere Wunschzettel in der Post', 1], stall: ['Füttere die Rentiere', 1], build: ['Bau etwas Neues ins Dorf', 1], mission: ['Mach einen Streich bei einem Kind', 1], rings: ['Flieg durch 5 Nordlicht-Ringe', 5], stars: ['Finde 2 Glitzersterne', 2], talk: ['Rede mit 3 Wichteln', 3] };
+const TASKS = { shop: ['Kauf im Wichtel-Markt ein', 1], cook: ['Koch dir zuhause etwas Feines', 1], sleep: ['Schlaf dich in deinem Bett aus', 1], bake: ['Backe Plätzchen in der Bäckerei', 1], toy: ['Baue Spielzeug in der Werkstatt', 1], school: ['Mach den Unterricht in der Akademie', 1], post: ['Sortiere Wunschzettel in der Post', 1], stall: ['Füttere die Rentiere', 1], build: ['Bau etwas Neues ins Dorf', 1], mission: ['Mach einen Streich bei einem Kind', 1], rings: ['Flieg durch 5 Nordlicht-Ringe', 5], stars: ['Finde 2 Glitzersterne', 2], talk: ['Rede mit 3 Wichteln', 3] };
 function today() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
 function ensureDay() {
   const t = today(); if (S.day === t) return;
@@ -175,6 +175,16 @@ const NPCS = [
   { n: 'Marktfrau Nelli', female: 1, coat: 'coatGreen', hat: 0xd8a62a, beard: false, home: 'bib', stay: [80, 20], say: ['Willkommen auf dem Weihnachtsmarkt! Hier duftet es nach gebrannten Mandeln.', 'Hast du die Eishöhle im Norden schon gesehen? Dort glitzert es überall!', 'Die Lichterketten hier hat Flocki aufgehängt. Ganz allein!'] },
   { n: 'Höhlenforscher Ole', coat: 'coatBlue', hat: 0x2f8a4e, beard: true, home: 'bib', stay: [-50, -84], say: ['Die Eishöhle ist uralt. Die Kristalle leuchten seit tausend Jahren.', 'Irgendwo hier drin sollen Glitzersterne versteckt sein …', 'Pass auf, der Boden ist rutschig!'] },
   { n: 'Lotte', female: 1, coat: 'coatRed', hat: 0xff4fa8, beard: false, home: 'bib', say: ['In der Bibliothek gibt es Wichtel-Wissen. Lies alles, dann wirst du schlauer!', 'Auf dem gefrorenen See kann man rutschen. Juhuu!', 'Hast du schon alle Glitzersterne gefunden?'] },
+  { n: 'Kassiererin Mina', female: 1, coat: 'coatBlue', hat: 0xd8302a, beard: false, home: 'markt', say: ['Grüezi! Heute sind die Rüebli frisch vom Feld.', 'Für Milchreis brauchst du Milch, Reis, Zucker und Zimt.', 'Sammelst du auch Zuckerstangen-Pünktli?'] },
+  { n: 'Herr Tannzapf', coat: 'coatGreen', hat: 0x5a3a22, beard: true, home: 'n0', say: ['Ich schaufle jeden Morgen Schnee. Und dann schneit es wieder.', 'Mein Rücken! Ich werde alt.'] },
+  { n: 'Frieda', female: 1, coat: 'coatRed', hat: 0xffffff, beard: false, home: 'n3', say: ['Ich gehe gleich einkaufen. Brauchst du auch etwas?', 'Heute Abend gibt es bei uns Fondue!'] },
+  { n: 'Pips', coat: 'coatBlue', hat: 0x30c0a0, beard: false, home: 'n6', say: ['Fang mich doch!', 'Ich habe einen Schneemann gebaut, der ist grösser als das Rathaus! Fast.'] },
+  { n: 'Tante Kringel', female: 1, coat: 'coatGreen', hat: 0xc04080, beard: false, home: 'n9', say: ['Hast du schon Zimtsterne gebacken? Mehl, Zucker, Zimt und ein Ei.', 'Mein Kühlschrank ist leer. Ab in den Markt!'] },
+  { n: 'Bruno Bart', coat: 'coatRed', hat: 0x2a2a2a, beard: true, home: 'n12', say: ['Ich arbeite in der Werkstatt. Spielzeug für die ganze Welt!', 'Nach der Arbeit ein heisser Kakao. Das ist das Beste.'] },
+  { n: 'Sternli', female: 1, coat: 'coatBlue', hat: 0xffd200, beard: false, home: 'n15', say: ['Ich will auch mal in die Menschenwelt fliegen!', 'In Volketswil gibt es einen grossen Wald. Warst du schon dort?'] },
+  { n: 'Opa Fichte', coat: 'coatGreen', hat: 0x2f6a3a, beard: true, home: 'n18', say: ['Früher hatten wir kein Wichtelmobil. Wir sind gelaufen!', 'Setz dich, ich erzähl dir eine Geschichte vom Nordpol.'] },
+  { n: 'Lumi', female: 1, coat: 'coatRed', hat: 0x9a6aff, beard: false, home: 'n21', say: ['Ich arbeite in der Post. So viele Briefe!', 'Morgen ist mein freier Tag. Dann gehe ich Schlittschuh laufen.'] },
+  { n: 'Knut', coat: 'coatBlue', hat: 0xd86a20, beard: false, home: 'n24', say: ['Ich habe meinen Schlitten verloren. Hast du ihn gesehen?', 'Im Markt gibt es heute Schoggi im Angebot!'] },
 ];
 const npcs = NPCS.map((d, i) => { const m = MD.makeWichtel({ coat: d.coat, hat: d.hat, beard: d.beard, female: d.female }); const door = V.doors.find(x => x.id === d.home) || V.doors[0]; m.position.set(door.pos.x, 0, door.pos.z); if (d.stay) m.position.set(d.stay[0], W.H(d.stay[0], d.stay[1]), d.stay[1]); village.add(m); return { d, m, target: null, wait: Math.random() * 3, talkedToday: false }; });
 let PHASE = 'abend';
@@ -188,6 +198,7 @@ function npcHome(n) { return (V.doors.find(x => x.id === n.d.home) || V.doors[0]
 function npcTarget(n) {
   const sleeper = npcs.indexOf(n) % 3 !== 0;
   if (PHASE === 'nacht' && sleeper && n.d.n !== questNpc()) { n.target = npcHome(n); n.goSleep = true; return; }
+  if (PHASE !== 'nacht' && /^n\d/.test(n.d.home) && Math.random() < .4) { const mk = V.doors.find(x => x.id === 'markt'); if (mk) { n.target = mk.pos.clone().add(new THREE.Vector3((Math.random() - .5) * 4, 0, (Math.random() - .5) * 2)); return; } }
   if (PHASE === 'tag' && Math.random() < .7) { const h = npcHome(n); n.target = h.add(new THREE.Vector3((Math.random() - .5) * 3, 0, (Math.random() - .5) * 3)); n.goWork = true; return; }
   const all = V.doors.filter(x => x.job); const t = Math.random() < .35 ? new THREE.Vector3((Math.random() - .5) * 20, 0, (Math.random() - .5) * 20) : all[Math.floor(Math.random() * all.length)].pos.clone(); n.target = t; }
 
@@ -247,7 +258,7 @@ function updateNeeds(dt) {
   if (P.mode === 'title' || P.mode === 'ui') return;
   S.food = Math.max(0, S.food - dt / 9); S.energy = Math.max(0, S.energy - dt * (P.speed > 7 ? 1 / 5 : 1 / 14));
   needT += dt; if (needT > 1) { needT = 0; needs(); }
-  needWarn -= dt; if (needWarn <= 0 && (S.food < 15 || S.energy < 15)) { needWarn = 60; toast(S.food < 15 ? '🍪 Dein Bauch knurrt! Iss etwas im Café oder in der Bäckerei.' : '😪 Du bist müde! Schlaf in deinem Wichtelhaus, sonst wirst du langsam.', 4200); }
+  needWarn -= dt; if (needWarn <= 0 && (S.food < 15 || S.energy < 15)) { needWarn = 60; toast(S.food < 15 ? '🍪 Dein Bauch knurrt! Kauf im Wichtel-Markt ein und koch dir zuhause etwas.' : '😪 Du bist müde! Leg dich zuhause ins Bett, sonst wirst du langsam.', 4200); }
 }
 function hud() { $('#candy').textContent = S.candy; $('#starsN').textContent = S.stars.length + '/' + W.STAR_SPOTS.length; const r = rank(), lo = RANKS[r][0], hi = RANKS[r + 1] ? RANKS[r + 1][0] : lo + 1; $('#rank').textContent = RANKS[r][1]; $('#xpbar').style.width = Math.min(100, (S.xp - lo) / (hi - lo) * 100) + '%'; $('#pname').textContent = S.name || 'Wichtel'; }
 function renderTasks() { ensureDay(); $('#tasks').innerHTML = S.tasks.map(k => `<li class="${taskDone(k) ? 'ok' : ''}">${taskDone(k) ? '✅' : '⬜'} ${TASKS[k][0]} <b>${Math.min(S.tp[k] || 0, TASKS[k][1])}/${TASKS[k][1]}</b></li>`).join('') + `<li class="streak">🔥 Serie: ${S.streak} Tag${S.streak === 1 ? '' : 'e'}</li>`; }
@@ -389,6 +400,7 @@ function findNear() {
     for (const h of TOWN.houses) if (Math.hypot(P.pos.x - h.pos.x, P.pos.z - h.pos.z) < 2.4) return { t: 'kidhouse', h, label: 'Durch die Wichteltür: ' + h.name };
     if (Math.hypot(P.pos.x - TOWN.pad.x, P.pos.z - TOWN.pad.z) < 4.5) return { t: 'order', label: orderT > 0 ? 'Wichtelmobil kommt …' : 'Wichtelmobil bestellen (5 Zuckerstangen)' };
   } else if (P.mode === 'inside' && IN) {
+    if (IN.spots) for (const sp of IN.spots) if (Math.hypot(P.pos.x - sp.pos.x, P.pos.z - sp.pos.z) < 1.3) return { t: 'spot', s: sp, label: sp.label };
     if (Math.hypot(P.pos.x - IN.station.x, P.pos.z - IN.station.z) < 1.5) return { t: 'station', label: IN.stationLabel };
     if (Math.hypot(P.pos.x - IN.exit.x, P.pos.z - IN.exit.z) < 1.6) return { t: 'out', label: 'Nach draussen gehen' };
     if (IN.owner && IN.owner.m.position.distanceTo(P.pos) < 2.2) { const n = npcs.find(x => x.d.n === IN.owner.d.n); if (n) return { t: 'npc', n, label: 'Mit ' + n.d.n + ' reden' }; }
@@ -400,10 +412,11 @@ function findNear() {
   }
   return null;
 }
-const JOBLABEL = { bake: 'Plätzchen backen', toy: 'Spielzeug bauen', school: 'Unterricht', post: 'Wunschzettel sortieren', stall: 'Rentiere füttern', cafe: 'Kakao kaufen', build: 'Bau-Laden', home: 'Kleiderschrank', rathaus: 'Tagesaufgaben', lib: 'Wichtel-Wissen lesen', talk: 'Besuchen' };
+const JOBLABEL = { shop: 'Einkaufen', bake: 'Plätzchen backen', toy: 'Spielzeug bauen', school: 'Unterricht', post: 'Wunschzettel sortieren', stall: 'Rentiere füttern', cafe: 'Kakao kaufen', build: 'Bau-Laden', home: 'Kleiderschrank', rathaus: 'Tagesaufgaben', lib: 'Wichtel-Wissen lesen', talk: 'Besuchen' };
 function interact(n) {
   sfx('click');
   if (n.t === 'door') { if (INSIDE_JOB[n.d.id]) enterBuilding(n.d); else JOBS[n.d.job] && JOBS[n.d.job](n.d); }
+  else if (n.t === 'spot') spotAct(n.s);
   else if (n.t === 'station') JOBS[INSIDE_JOB[IN.door.id]](IN.door);
   else if (n.t === 'out') exitBuilding();
   else if (n.t === 'npc' && questTalk(n.n.d.n)) { if (!n.n.talkedToday) { n.n.talkedToday = true; progress('talk'); } }
@@ -421,7 +434,7 @@ function interact(n) {
 }
 
 // ================= Begehbare Häuser =================
-const INSIDE_JOB = { baeckerei: 'bake', werkstatt: 'toy', schule: 'school', post: 'post', cafe: 'cafe', bib: 'lib', home: 'home' };
+const INSIDE_JOB = { markt: 'shop', baeckerei: 'bake', werkstatt: 'toy', schule: 'school', post: 'post', cafe: 'cafe', bib: 'lib', home: 'home' };
 const ROOMS = {}; let IN = null;
 function enterBuilding(d) {
   fade(() => {
@@ -431,11 +444,13 @@ function enterBuilding(d) {
     // Besitzer/in steht drinnen bei der Arbeit (z. B. Frau Post am Schalter)
     { const od = NPCS.find(x => x.home === d.id && !x.stay); if (od && d.id !== 'home') { if (!IN.owner) { const m = MD.makeWichtel({ coat: od.coat, hat: od.hat, beard: od.beard, female: od.female }); m.position.copy(IN.host); IN.scene.add(m); IN.owner = { m, d: od }; IN.anim.push((t, dt) => { const o = IN.owner, a = Math.atan2(P.pos.x - o.m.position.x, P.pos.z - o.m.position.z); o.m.rotation.y += Math.atan2(Math.sin(a - o.m.rotation.y), Math.cos(a - o.m.rotation.y)) * Math.min(1, dt * 3); MD.animateWichtel(o.m, dt, 0, { talk: P.pos.distanceTo(o.m.position) < 3 }); if (o.bubT > 0) { o.bubT -= dt; if (o.bubT <= 0 && o.bub) { o.m.remove(o.bub); o.bub = null; } } }); IN.colliders.push({ x: IN.host.x, z: IN.host.z, hw: .4, hd: .4, ry: 0 }); }
       setTimeout(() => { if (IN && IN.owner) say(IN.owner, (od.say && od.say[Math.floor(Math.random() * od.say.length)]) || 'Hoi ' + S.name + '!'); }, 600); } }
-    if (d.id === 'home' && S.energy < 90) { S.energy = 100; setTimeout(() => toast('😴 Du hast dich in dein Wichtelbett gekuschelt. Energie voll!', 3500), 400); needs(); }
+    if (d.id === 'home') setTimeout(() => toast('🏠 Zuhause! Kühlschrank, Herd, Esstisch und Bett warten auf dich.', 3500), 400);
+    if (d.id === 'markt') { S.bag = {}; setTimeout(() => toast('🛒 Willkommen im Wichtel-Markt! Geh zu einem Regal und tippe ✋, dann an die Kasse.', 4200), 400); }
     if (d.id === 'baeckerei' && S.food < 80 && (!S.lastSnack || Date.now() - S.lastSnack > 120000)) { S.lastSnack = Date.now(); S.food = Math.min(100, S.food + 30); setTimeout(() => toast('🍪 Oma Zimt schenkt dir einen warmen Zimtstern. Mmmh!', 3500), 400); needs(); }
   });
 }
 function exitBuilding() {
+  if (IN && IN.door && IN.door.id === 'markt' && bagN()) { S.bag = {}; sfx('fail'); toast('🚨 Piep piep piep! Du hast nicht bezahlt. Die Sachen bleiben im Laden.', 3800); }
   fade(() => { IN.scene.remove(player); village.add(player); P.scene = village; P.mode = 'walk'; const d = IN.door; P.pos.set(d.pos.x, W.H(d.pos.x, d.pos.z), d.pos.z); player.rotation.y = d.ry; CAM.yaw = d.ry + Math.PI; CAM.dist = 7.5; FX.move(village); $('#quest').style.display = ''; IN = null; });
 }
 
@@ -555,7 +570,7 @@ function updateFly(dt) {
   const dir = new THREE.Vector3(Math.sin(F.yaw) * Math.cos(F.pitch), Math.sin(F.pitch), Math.cos(F.yaw) * Math.cos(F.pitch));
   mobil.position.addScaledVector(dir, F.speed * dt);
   const gy = Math.max(0, W.H(mobil.position.x, mobil.position.z)) + 1.6; if (mobil.position.y < gy) { mobil.position.y = gy; F.pitch = Math.max(F.pitch, 0); }
-  mobil.position.y = Math.min(mobil.position.y, 120); const r = Math.hypot(mobil.position.x, mobil.position.z); if (r > 330 && !F.leaving) { F.leaving = true; setTimeout(() => F.leaving = false, 5000); enterRealWorld(); } if (r > 360) { mobil.position.x *= 360 / r; mobil.position.z *= 360 / r; F.yaw += Math.PI * dt; }
+  mobil.position.y = Math.min(mobil.position.y, 120); const r = Math.hypot(mobil.position.x, mobil.position.z); if (r > 400 && !F.leaving) { F.leaving = true; setTimeout(() => F.leaving = false, 5000); enterRealWorld(); } if (r > 430) { mobil.position.x *= 430 / r; mobil.position.z *= 430 / r; F.yaw += Math.PI * dt; }
   mobil.rotation.set(0, 0, 0); mobil.rotateY(F.yaw - Math.PI / 2); mobil.rotateX(F.roll); mobil.rotateZ(F.pitch);
   // Ringe
   const ring = rings[S.ringIdx % 12]; if (ring.position.distanceTo(mobil.position) < 5) { S.ringIdx++; S.rings++; addCandy(3); addXP(4); progress('rings'); sfx('star'); if (S.ringIdx % 12 === 0) { addCandy(30); toast('🌌 Ganze Ring-Runde geschafft! +30 🍬'); } ringStyle(); }
@@ -1132,7 +1147,7 @@ function frame(now) {
     P.pos.x += P.vel.x * dt; P.pos.z += P.vel.z * dt;
     P.speed = Math.hypot(P.vel.x, P.vel.z);
     if (P.speed > .3) { const a = Math.atan2(P.vel.x, P.vel.z); let d = a - player.rotation.y; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; player.rotation.y += d * Math.min(1, dt * 10); }
-    if (inVillage) { collide(P.pos, colliders, circles); const r = Math.hypot(P.pos.x, P.pos.z); if (r > 150) { P.pos.x *= 150 / r; P.pos.z *= 150 / r; } }
+    if (inVillage) { collide(P.pos, colliders, circles); const r = Math.hypot(P.pos.x, P.pos.z); if (r > 235) { P.pos.x *= 235 / r; P.pos.z *= 235 / r; } }
     else collide(P.pos, RM.colliders, RM.circles);
     const base = inVillage ? (ice ? .02 : W.H(P.pos.x, P.pos.z)) : 0;
     const gy = inVillage ? supportY(P.pos, colliders, circles, base) : supportY(P.pos, RM.colliders, RM.circles, base);
@@ -1393,4 +1408,38 @@ function enterRealWorld() {
   mobil.remove(player); mobil.position.set(W.PAD.x, W.H(W.PAD.x, W.PAD.z) + .7, W.PAD.z); mobil.rotation.set(0, Math.PI, 0);
   FL = FL || TR.buildFlight(); FL.mobil.add(player); TRV = { dest, t: 0, dur: 0, express: false, self: true, done: true };
   toast('✨ Du fliegst aus dem Wichteldorf hinaus … nach Volketswil!', 3000); arrive();
+}
+
+// ================= Alltag: Einkaufen, Kochen, Essen, Schlafen =================
+const PRICE = { milch: 2, brot: 3, eier: 2, mehl: 2, zucker: 1, reis: 2, aepfel: 2, rueebli: 1, kaese: 4, schoggi: 3, zimt: 1, kakao: 2 };
+const ICON = { milch: '🥛', brot: '🍞', eier: '🥚', mehl: '🌾', zucker: '🧂', reis: '🍚', aepfel: '🍎', rueebli: '🥕', kaese: '🧀', schoggi: '🍫', zimt: '🌰', kakao: '☕' };
+const RECIPES = [
+  { id: 'milchreis', n: 'Milchreis mit Zimt', i: { milch: 1, reis: 1, zucker: 1, zimt: 1 }, food: 70, en: 5, t: 'Lasses Lieblingsessen! Langsam rühren, sonst brennt er an.' },
+  { id: 'rueeblikuchen', n: 'Rüeblitorte', i: { mehl: 1, eier: 1, rueebli: 1, zucker: 1 }, food: 55, en: 5, t: 'Eine echte Aargauer Rüeblitorte.' },
+  { id: 'zimtsterne', n: 'Zimtsterne', i: { mehl: 1, zucker: 1, zimt: 1, eier: 1 }, food: 40, en: 10, t: 'Die gehören zu Weihnachten wie der Schnee.' },
+  { id: 'kaesebrot', n: 'Käsebrot', i: { brot: 1, kaese: 1 }, food: 40, en: 0, t: 'Schnell gemacht und macht satt.' },
+  { id: 'fondue', n: 'Mini-Fondue', i: { kaese: 2, brot: 1 }, food: 80, en: 10, t: 'Wer sein Brot verliert, muss singen!' },
+  { id: 'schoggi', n: 'Heisse Schoggi', i: { milch: 1, kakao: 1 }, food: 20, en: 25, t: 'Wärmt von innen.' },
+  { id: 'apfel', n: 'Bratapfel', i: { aepfel: 1, zucker: 1 }, food: 25, en: 5, t: 'Duftet durchs ganze Haus.' },
+];
+const MARKTN = W.MARKT_NAMES || {};
+function bagN() { return Object.values(S.bag || {}).reduce((a, b) => a + b, 0); }
+function bagSum() { return Object.entries(S.bag || {}).reduce((a, [k, v]) => a + PRICE[k] * v, 0); }
+function itemsHtml(o) { const e = Object.entries(o || {}).filter(([, v]) => v > 0); return e.length ? e.map(([k, v]) => `<span class="chip">${ICON[k] || '📦'} ${MARKTN[k] || k} × ${v}</span>`).join(' ') : '<i>leer</i>'; }
+function spotAct(s) {
+  S.bag = S.bag || {}; S.fridge = S.fridge || {}; S.meals = S.meals || {};
+  if (s.act === 'pick') { if (bagN() >= 20) { toast('🧺 Dein Korb ist voll!'); return; } S.bag[s.item] = (S.bag[s.item] || 0) + 1; sfx('pop'); P.cheer = .4; toast(`🧺 ${ICON[s.item]} ${MARKTN[s.item]} im Korb · ${bagN()} Sachen · ${bagSum()} 🍬`, 1800); return; }
+  if (s.act === 'pay') { const sum = bagSum(); if (!bagN()) { if (IN.owner) say(IN.owner, 'Grüezi! Nimm dir einen Korb und such dir etwas aus.'); return; } if (S.candy < sum) { if (IN.owner) say(IN.owner, `Das macht ${sum} Zuckerstangen. Du hast nur ${S.candy}. Leg etwas zurück!`); sfx('fail'); return; }
+    addCandy(-sum); for (const [k, v] of Object.entries(S.bag)) S.fridge[k] = (S.fridge[k] || 0) + v; S.bag = {}; sfx('ok'); progress('shop'); if (IN.owner) say(IN.owner, 'Merci vielmal! E schöne Tag no!'); toast(`🧾 Bezahlt: ${sum} 🍬. Alles kommt in deinen Kühlschrank zuhause.`, 3500); save(); return; }
+  if (s.act === 'fridge') { panel(`<h2>🧊 Kühlschrank</h2><p>${itemsHtml(S.fridge)}</p><p style="opacity:.8">Einkaufen kannst du im <b>Wichtel-Markt</b> im Süden der Neustadt.</p><button class="btn" id="pclose">Zu</button>`); $('#pclose').onclick = closePanel; return; }
+  if (s.act === 'cook') { const can = r => Object.entries(r.i).every(([k, v]) => (S.fridge[k] || 0) >= v);
+    panel(`<h2>🍳 Kochen</h2><p style="opacity:.85">Im Kühlschrank: ${itemsHtml(S.fridge)}</p><div class="rlist">${RECIPES.map(r => `<button class="btn ${can(r) ? '' : 'off'}" data-r="${r.id}">${r.n}<br><small>${Object.entries(r.i).map(([k, v]) => (ICON[k] || '') + (v > 1 ? '×' + v : '')).join(' ')} · +${r.food} 🍪</small></button>`).join('')}</div><button class="btn" id="pclose">Zu</button>`);
+    $('#pclose').onclick = closePanel;
+    $('#panel').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (!b) return; const r = RECIPES.find(x => x.id === b.dataset.r); if (!can(r)) { toast('Dir fehlen Zutaten. Geh einkaufen!'); sfx('fail'); return; }
+      for (const [k, v] of Object.entries(r.i)) S.fridge[k] -= v; S.meals[r.id] = (S.meals[r.id] || 0) + 1; closePanel(); sfx('bell'); FX.emit(P.pos.clone().setY(P.pos.y + 1.2), 18, { speed: .8, life: 1.4, size: .35, color: 0xffffff, grav: -1 });
+      toast(`🍳 ${r.n} ist fertig! ${r.t} Setz dich an den Tisch zum Essen.`, 4200); S.plate = r.id; progress('cook'); save(); });
+    return; }
+  if (s.act === 'eat') { if (!S.plate) { toast('Der Teller ist leer. Koch zuerst etwas am Herd!'); return; } const r = RECIPES.find(x => x.id === S.plate); S.food = Math.min(100, S.food + r.food); S.energy = Math.min(100, S.energy + r.en); S.plate = null; needs(); sfx('ok'); P.cheer = 1.2; toast(`😋 Mmmh, ${r.n}! Bauch +${r.food}`, 3000); save(); return; }
+  if (s.act === 'sleep') { const f = $('#fade'); f.style.transition = 'opacity 1s'; f.style.opacity = 1; P.mode = 'ui'; toast('😴 Zzz … Gute Nacht, ' + (S.name || 'Wichtel') + '!', 2000);
+    setTimeout(() => { S.energy = 100; S.food = Math.max(0, S.food - 15); needs(); progress('sleep'); save(); f.style.opacity = 0; P.mode = 'inside'; toast('☀️ Ausgeschlafen! Energie voll. Zeit fürs Frühstück?', 3500); sfx('bell'); }, 2600); return; }
 }

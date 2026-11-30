@@ -116,6 +116,7 @@ body:not(.touch) #buildbar{bottom:90px}
 #map{position:fixed;inset:0;z-index:44;background:rgba(0,0,0,.6);display:none;place-items:center}
 #map.on{display:grid}
 #mapc{width:min(92vw,80vh);height:min(92vw,80vh);border-radius:20px;box-shadow:0 30px 80px #000}
+  .chip{display:inline-block;background:#ffffff1a;border-radius:999px;padding:4px 10px;margin:2px;font-size:.85rem}.rlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;max-height:46vh;overflow:auto}.rlist .btn{margin:0;border-radius:14px;padding:10px;font-size:.9rem}.rlist .btn small{font-weight:600;opacity:.8}.btn.off{opacity:.4}
 #mapc.real{width:min(96vw,calc(92vh * 1.6));height:auto;max-height:92vh;cursor:crosshair;touch-action:none}
 #fade{position:fixed;inset:0;background:#000;z-index:58;opacity:0;pointer-events:none;transition:opacity .45s}
 #fade.on{opacity:1}
@@ -224,7 +225,7 @@ body.touch #joy{opacity:.75}body.touch .tbtn{opacity:.85}
 <div id="map"><canvas id="mapc" width="800" height="800"></canvas></div>
 <div id="fade"></div>
 <div id="rotate"><div class="phone"></div><b>Bitte dreh dein Handy</b><p>Wichtel 3D wird im Querformat gespielt.</p></div>
-<script type="module" src="w3d-main.js?v=26"></script>
+<script type="module" src="w3d-main.js?v=27"></script>
 <noscript><p style="padding:20px">Wichtel 3D braucht JavaScript.</p></noscript>
 </body>
 </html>

@@ -10,8 +10,9 @@ function smooth(a, b, x) { const t = Math.max(0, Math.min(1, (x - a) / (b - a)))
 export const LAKE = { x: -46, z: 44, r: 13 };
 export function H(x, z) {
   const r = Math.hypot(x, z);
-  let h = (fbm(x * .02, z * .02) - .5) * 1.2 * smooth(30, 70, r);
-  h += Math.pow(smooth(90, 230, r), 1.4) * (30 + fbm(x * .012 + 5, z * .012) * 55);
+  const band = smooth(72, 80, r) * (1 - smooth(122, 132, r));
+  let h = (fbm(x * .02, z * .02) - .5) * 1.2 * smooth(30, 70, r) * (1 - .9 * band);
+  h += Math.pow(smooth(165, 330, r), 1.4) * (30 + fbm(x * .012 + 5, z * .012) * 55);
   const ld = Math.hypot(x - LAKE.x, z - LAKE.z); if (ld < LAKE.r + 4) h = h * smooth(LAKE.r, LAKE.r + 4, ld) - .25 * (1 - smooth(LAKE.r - 1, LAKE.r, ld));
   return h;
 }
@@ -109,8 +110,11 @@ export const PLACES = [
   { id: 'laden', name: 'Bau-Laden', x: 26, z: 0, w: 8, d: 7, h: 4.2, wall: 'woodGreen', roof: 'roofRed', job: 'build', door: 2, ry: -Math.PI / 2 },
   { id: 'home', name: 'Dein Wichtelhaus', x: -26, z: -2, w: 8, d: 7, h: 4.2, wall: 'wood', roof: 'roofGreen', job: 'home', door: 1, ry: Math.PI / 2 },
   { id: 'bib', name: 'Bibliothek', x: -52, z: -14, w: 10, d: 8, h: 5, wall: 'stone', roof: 'roofGreen', job: 'lib', door: 3 },
+  { id: 'markt', name: 'Wichtel-Markt', x: 0, z: 88, w: 18, d: 12, h: 5.5, wall: 'woodCream', roof: 'roofRed', job: 'shop', door: 2 },
   { id: 'arzt', name: 'Wichtel-Doktor', x: 50, z: -6, w: 9, d: 7, h: 4.4, wall: 'woodCream', roof: 'roofGreen', job: 'talk', door: 2 },
 ];
+const HOMES2 = []; for (let i = 0; i < 34; i++) { const ring = i % 2 ? 112 : 92, a = i / 34 * Math.PI * 2 + (i % 2) * .09; const x = Math.cos(a) * ring, z = Math.sin(a) * ring; if (Math.hypot(x - 0, z - 88) < 16 || Math.hypot(x + 50, z + 84) < 22 || Math.hypot(x - 80, z - 20) < 18 || Math.hypot(x - LAKE.x, z - LAKE.z) < 22) continue; HOMES2.push([Math.round(x), Math.round(z)]); }
+export const MARKT_NAMES = { milch: 'Milch', brot: 'Brot', eier: 'Eier', mehl: 'Mehl', zucker: 'Zucker', reis: 'Reis', aepfel: 'Äpfel', rueebli: 'Rüebli', kaese: 'Käse', schoggi: 'Schoggi', zimt: 'Zimt', kakao: 'Kakaopulver' };
 const HOMES = [[-12, -56], [14, -58], [-40, -44], [42, -42], [-60, 14], [60, 22], [-36, 60], [38, 56], [0, 62], [-62, -30], [62, -28], [24, -46]];
 export const PAD = { x: 0, z: 46 };      // Landeplatz Wichtelmobil  (zwischen Rathaus und Café)
 export const PORTAL = new THREE.Vector3(0, 34, -150);
@@ -137,6 +141,7 @@ export function buildVillage(scene) {
   const townLater = () => { const mt = mergeStatic(town); scene.add(mt); };
   // Wohnhäuser der anderen Wichtel
   const walls = ['wood', 'woodRed', 'woodBlue', 'woodGreen', 'woodCream', 'brick'], roofs = ['roofRed', 'roofDark', 'roofGreen'];
+  HOMES2.forEach(([x, z], i) => place({ id: 'n' + i, name: '', x, z, w: 7 + (i % 3), d: 6 + (i % 2), h: 3.8 + (i % 3) * .7, floors: i % 4 === 0 ? 2 : 1, wall: ['wood', 'woodRed', 'woodBlue', 'woodGreen', 'woodCream', 'brick'][(i * 5) % 6], roof: ['roofRed', 'roofDark', 'roofGreen'][(i * 2) % 3], job: null, door: (i + 1) % 4, far: 1 }));
   HOMES.forEach(([x, z], i) => place({ id: 'h' + i, name: '', x, z, w: 7 + (i % 3), d: 6 + (i % 2), h: 3.8 + (i % 2) * .6, wall: walls[i % 6], roof: roofs[i % 3], job: null, door: i % 4 }));
   townLater();
   // Dorfplatz mit grossem Weihnachtsbaum
@@ -151,7 +156,7 @@ export function buildVillage(scene) {
   // Laternen entlang der Wege
   const lampPos = [];
   for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; lampPos.push([Math.cos(a) * 16.5, Math.sin(a) * 16.5]); }
-  for (const d of doors) { const mx = (d.x + 0) / 2, mz = (d.z + 0) / 2; lampPos.push([mx + (d.z > 0 ? 2 : -2), mz]); }
+  for (const d of doors) { if (d.far) { lampPos.push([d.pos.x * .94 + 1.5, d.pos.z * .94]); continue; } const mx = (d.x + 0) / 2, mz = (d.z + 0) / 2; lampPos.push([mx + (d.z > 0 ? 2 : -2), mz]); }
   for (const [x, z] of lampPos) { const l = MD.makeLantern(); l.position.set(x, H(x, z), z); props.add(l); circles.push({ x, z, r: .4, top: H(x, z) + 3.9 }); }
   // Echte Lichter an wenigen Stellen (Rest leuchtet über Emission)
   const lightsAt = [[0, 0, 9, 0xffc070, 30], [-30, -14, 3.5, 0xffb060, 16], [31, -13, 3.5, 0xffb060, 16], [15, 28, 3.5, 0xffb060, 16], [0, -29, 4, 0xffb060, 18], [-14, 30, 3.5, 0xffb060, 14]];
@@ -160,10 +165,13 @@ export function buildVillage(scene) {
   const pathMat = new THREE.MeshStandardMaterial({ map: MD.T.stone.clone(), roughness: .95, color: 0xc8ccd8, polygonOffset: true, polygonOffsetFactor: -1 });
   pathMat.map.repeat.set(1, 6); pathMat.map.needsUpdate = true;
   for (const d of doors) {
-    const len = Math.hypot(d.pos.x, d.pos.z) - 14; if (len < 1) continue;
+    if (d.far) continue; const len = Math.hypot(d.pos.x, d.pos.z) - 14; if (len < 1) continue;
     const p = new THREE.Mesh(new THREE.PlaneGeometry(2.6, len), pathMat); p.rotation.x = -Math.PI / 2; const holder = new THREE.Group(); holder.add(p);
     holder.position.set(d.pos.x * (14 + len / 2) / (14 + len), .03, d.pos.z * (14 + len / 2) / (14 + len)); holder.rotation.y = Math.atan2(d.pos.x, d.pos.z); p.receiveShadow = true; scene.add(holder);
   }
+  // Ringstrassen der Neustadt + vier Hauptwege vom Dorfplatz
+  for (const R of [83, 102]) { const rg = new THREE.Mesh(new THREE.RingGeometry(R - 1.6, R + 1.6, 160, 1), pathMat.clone()); rg.material.map = MD.T.stone.clone(); rg.material.map.wrapS = rg.material.map.wrapT = THREE.RepeatWrapping; rg.material.map.repeat.set(1, 1); rg.rotation.x = -Math.PI / 2; rg.position.y = .05; rg.receiveShadow = true; scene.add(rg); }
+  for (const a of [Math.PI / 4, 3 * Math.PI / 4, 5 * Math.PI / 4, 7 * Math.PI / 4]) { const len = 88, p = new THREE.Mesh(new THREE.PlaneGeometry(3, len), pathMat); p.rotation.x = -Math.PI / 2; const hd = new THREE.Group(); hd.add(p); hd.position.set(Math.cos(a) * (15 + len / 2), .04, Math.sin(a) * (15 + len / 2)); hd.rotation.y = -a + Math.PI / 2; p.receiveShadow = true; scene.add(hd); }
   // Landeplatz für das Wichtelmobil
   const pad = new THREE.Mesh(new THREE.CylinderGeometry(5, 5.3, .3, 40), new THREE.MeshStandardMaterial({ map: MD.T.stone, roughness: .9 })); pad.position.set(PAD.x, H(PAD.x, PAD.z) + .1, PAD.z); pad.receiveShadow = true; scene.add(pad);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(4.6, .08, 8, 60), new THREE.MeshStandardMaterial({ color: 0x9fe6ff, emissive: 0x6fd6ff, emissiveIntensity: 2 })); ring.rotation.x = Math.PI / 2; ring.position.set(PAD.x, pad.position.y + .2, PAD.z); scene.add(ring); anim.padRing = ring;
@@ -185,8 +193,10 @@ export function buildVillage(scene) {
   const forestGeo = [MD.spruceGeometry(3, 8, true), MD.spruceGeometry(7, 11, true)], nearGeo = [MD.spruceGeometry(3, 8), MD.spruceGeometry(7, 11)], fmat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95 });
   const trees = [[], []]; let seed = 1; const rr = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < 1400; i++) {
-    const a = rr() * Math.PI * 2, d = 70 + Math.pow(rr(), .8) * 170, x = Math.cos(a) * d, z = Math.sin(a) * d;
+    const a = rr() * Math.PI * 2, d = 70 + Math.pow(rr(), .6) * 190, x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 4) continue;
+    if (d > 74 && d < 128 && rr() > .1) continue; // Neustadt: nur wenige Bäume
+    if (HOMES2.some(([hx, hz]) => Math.hypot(x - hx, z - hz) < 9) || Math.hypot(x, z - 88) < 16) continue;
     if (Math.abs(x) < 10 && z < -60 && z > -150) continue; // Schneise Richtung Portal
     if (Math.hypot(x - 82, z - 30) < 22 || Math.hypot(x + 60, z + 95) < 17) continue; // Markt & Eishöhle
     if (Math.abs(x - 41) < 5 && Math.hypot(x, z) < 100 && z > 30 && z < 34) continue;
@@ -342,7 +352,7 @@ export function buildInterior(type, name) {
   scene.background = new THREE.Color(0x1a120c); scene.fog = new THREE.Fog(0x1a120c, 20, 40);
   const floorMat = new THREE.MeshStandardMaterial({ map: MD.T.wood.clone(), roughness: .6 }); floorMat.map.repeat.set(5, 4); floorMat.map.needsUpdate = true;
   const fl = new THREE.Mesh(new THREE.PlaneGeometry(W2 * 2, D2 * 2), floorMat); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; scene.add(fl);
-  const wallKey = { baeckerei: 'brick', werkstatt: 'wood', schule: 'woodCream', post: 'woodBlue', cafe: 'woodCream', bib: 'wood', home: 'woodRed' }[type] || 'wood';
+  const wallKey = { markt: 'woodCream', baeckerei: 'brick', werkstatt: 'wood', schule: 'woodCream', post: 'woodBlue', cafe: 'woodCream', bib: 'wood', home: 'woodRed' }[type] || 'wood';
   const wm = new THREE.MeshStandardMaterial({ map: MD.T[wallKey].clone(), roughness: .85 }); wm.map.repeat.set(4, 1.4); wm.map.needsUpdate = true;
   const wall = (x, z, w, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, HH), wm); m.position.set(x, HH / 2, z); m.rotation.y = ry; m.receiveShadow = true; scene.add(m); };
   wall(0, -D2, W2 * 2, 0); wall(0, D2, W2 * 2, Math.PI); wall(-W2, 0, D2 * 2, Math.PI / 2); wall(W2, 0, D2 * 2, -Math.PI / 2);
@@ -362,7 +372,7 @@ export function buildInterior(type, name) {
   scene.add(new THREE.HemisphereLight(0xffe2c0, 0x3a2414, 1.1));
   const lamp = new THREE.PointLight(0xffc080, 40, 26, 1.3); lamp.position.set(0, HH - .6, 0); scene.add(lamp);
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(.25, 12, 10), new THREE.MeshStandardMaterial({ color: 0xfff2c0, emissive: 0xffc060, emissiveIntensity: 3 })); bulb.position.copy(lamp.position); scene.add(bulb);
-  let station = new THREE.Vector3(0, 0, -3), stationLabel = 'Arbeiten', host = new THREE.Vector3(3, 0, -3.5), anim = [];
+  let station = new THREE.Vector3(0, 0, -3), stationLabel = 'Arbeiten', host = new THREE.Vector3(3, 0, -3.5), anim = []; const spots = [];
   if (type === 'baeckerei') {
     const oven = new THREE.Group(); const body = box(3.2, 2.6, 2, new THREE.MeshStandardMaterial({ map: MD.T.brick, roughness: .9 }), .2); body.position.y = 1.3; oven.add(body); const mouth = new THREE.Mesh(new THREE.CircleGeometry(.6, 24, 0, Math.PI), new THREE.MeshStandardMaterial({ color: 0xff7a20, emissive: 0xff5a10, emissiveIntensity: 2.5 })); mouth.position.set(0, .9, 1.01); oven.add(mouth); anim.push(t => { mouth.material.emissiveIntensity = 2 + Math.sin(t * 9) * .6 + Math.sin(t * 23) * .3; });
     const fire = new THREE.PointLight(0xff6a20, 12, 8, 1.5); fire.position.set(0, 1, 1.6); oven.add(fire); add(oven, 0, 0, -5.8, 0, true, 1.7, 1.1);
@@ -397,7 +407,32 @@ export function buildInterior(type, name) {
   } else if (type === 'bib') {
     for (let i = 0; i < 4; i++) { const sh = new THREE.Group(); const fr = box(4, 3.4, .5, dark); fr.position.y = 1.7; sh.add(fr); for (let r = 0; r < 4; r++) for (let k = 0; k < 14; k++) { const b = new THREE.Mesh(new THREE.BoxGeometry(.2, .55 + (k % 3) * .08, .35), new THREE.MeshStandardMaterial({ color: [0x8a1e1e, 0x1f4a7a, 0x2f6a3e, 0xb8862a, 0x5a3a7a][(k + r + i) % 5], roughness: .8 })); b.position.set(-1.6 + k * .24, .55 + r * .8, .2); sh.add(b); } add(sh, -6 + (i % 2) * 12, 0, -2.5 + Math.floor(i / 2) * 5, Math.PI / 2 * (i % 2 ? -1 : 1), true, .4, 2.1); }
     const desk = box(3, .9, 1.4, wood); add(desk, 0, .45, -4, 0, true, 1.6, .8); station.set(0, 0, -2.6); stationLabel = 'Wichtel-Wissen lesen';
+  } else if (type === 'markt') {
+    // Supermarkt: Regale mit echten Produkten, Kasse vorne rechts
+    const shelfM = new THREE.MeshStandardMaterial({ color: 0xe8e4dc, roughness: .6 }), metal = new THREE.MeshStandardMaterial({ color: 0x9aa3b0, metalness: .7, roughness: .35 });
+    const GOODS = [['milch', 0xf4f8ff], ['brot', 0xc98a3a], ['eier', 0xf0e2c0], ['mehl', 0xe8dcc0], ['zucker', 0xffffff], ['reis', 0xf2eee0], ['aepfel', 0xd8302a], ['rueebli', 0xf08a20], ['kaese', 0xf2c84a], ['schoggi', 0x5a2e1a], ['zimt', 0x8a4a20], ['kakao', 0x6a3a22]];
+    let gi = 0;
+    for (const z of [-4.2, -.6, 3]) {
+      const sh = new THREE.Group(); const back = box(9, 2.2, .3, shelfM); back.position.y = 1.1; sh.add(back);
+      for (const y of [.35, .95, 1.55]) for (const sd of [-1, 1]) { const b = box(9, .06, .55, metal, .02); b.position.set(0, y, sd * .45); sh.add(b); }
+      add(sh, -2.2, 0, z, 0, true, 4.6, .8);
+      for (let k = 0; k < 4; k++) { const [id, col] = GOODS[gi++]; const x0 = -2.2 - 4.5 + k * 2.25 + .4; const pm = new THREE.MeshStandardMaterial({ color: col, roughness: .5 });
+        for (const y of [.35, .95, 1.55]) for (const sd of [-1, 1]) for (let j = 0; j < 4; j++) { const it = id === 'milch' || id === 'kakao' ? new THREE.Mesh(new THREE.BoxGeometry(.16, .32, .16), pm) : id === 'aepfel' ? new THREE.Mesh(new THREE.SphereGeometry(.1, 8, 6), pm) : id === 'rueebli' ? new THREE.Mesh(new THREE.ConeGeometry(.06, .3, 6), pm) : new THREE.Mesh(new THREE.BoxGeometry(.3, .22, .18), pm); it.position.set(x0 + j * .38, y + .15, z + sd * .45); if (id === 'rueebli') it.rotation.z = Math.PI / 2; scene.add(it); }
+        const tag = new THREE.Mesh(new THREE.PlaneGeometry(1.6, .35), new THREE.MeshBasicMaterial({ map: canvasTex(256, 56, g => { g.fillStyle = '#ffd200'; g.fillRect(0, 0, 256, 56); g.fillStyle = '#1a1a1a'; g.font = 'bold 30px system-ui'; g.textAlign = 'center'; g.fillText(MARKT_NAMES[id], 128, 38); }) }));
+        tag.position.set(x0 + .6, 2.35, z + .17); scene.add(tag); const tag2 = tag.clone(); tag2.rotation.y = Math.PI; tag2.position.z = z - .17; scene.add(tag2);
+        spots.push({ pos: new THREE.Vector3(x0 + .6, 0, z + 1.35), label: MARKT_NAMES[id] + ' in den Korb', act: 'pick', item: id }); }
+    }
+    const kasse = new THREE.Group(); const kb = box(1.2, 1, 3, new THREE.MeshStandardMaterial({ color: 0x2a6ad8, roughness: .5 })); kb.position.y = .5; kasse.add(kb); const belt = box(1.1, .05, 2.2, new THREE.MeshStandardMaterial({ color: 0x1a1a1a })); belt.position.set(0, 1.02, .3); kasse.add(belt); const scr = box(.5, .4, .06, new THREE.MeshStandardMaterial({ color: 0x0a1a2a, emissive: 0x2a8aff, emissiveIntensity: .8 })); scr.position.set(.2, 1.4, -1); kasse.add(scr);
+    add(kasse, 6.2, 0, 3.4, 0, true, .7, 1.6); host.set(7.6, 0, 3.4);
+    spots.push({ pos: new THREE.Vector3(4.9, 0, 3.4), label: 'An der Kasse bezahlen', act: 'pay' });
+    const cart = new THREE.Group(); const cb = box(.8, .5, 1.2, metal, .03); cb.position.y = .7; cart.add(cb); for (const sx of [-.3, .3]) for (const sz of [-.45, .45]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, .06, 10), dark); w.rotation.z = Math.PI / 2; w.position.set(sx, .08, sz); cart.add(w); } add(cart, 6.5, 0, -1, .3, true, .5, .7);
+    station.set(99, 0, 99); stationLabel = '';
   } else if (type === 'home') {
+    // Küche: Kühlschrank, Herd, Esstisch
+    const fridge = box(1.1, 2.2, 1, new THREE.MeshStandardMaterial({ color: 0xf2f4f6, roughness: .3, metalness: .2 })); add(fridge, -8.3, 1.1, 1, Math.PI / 2, true, .6, .6);
+    const stove = new THREE.Group(); const sb = box(1.1, .95, 1.1, new THREE.MeshStandardMaterial({ color: 0xe8e8ea, roughness: .4 })); sb.position.y = .47; stove.add(sb); for (const [px, pz] of [[-.25, -.25], [.25, -.25], [-.25, .25], [.25, .25]]) { const pl = new THREE.Mesh(new THREE.CylinderGeometry(.17, .17, .02, 16), new THREE.MeshStandardMaterial({ color: 0x2a2a2a, emissive: 0xff3010, emissiveIntensity: .25 })); pl.position.set(px, .96, pz); stove.add(pl); } const pot = new THREE.Mesh(new THREE.CylinderGeometry(.2, .18, .22, 14), new THREE.MeshStandardMaterial({ color: 0x9aa3b0, metalness: .8, roughness: .3 })); pot.position.set(.25, 1.08, -.25); stove.add(pot); add(stove, -8.3, 0, 3, Math.PI / 2, true, .6, .6);
+    const table = new THREE.Group(); const tt = box(2.4, .1, 1.4, wood); tt.position.y = .9; table.add(tt); for (const sx of [-1, 1]) for (const sz of [-.55, .55]) { const lg = box(.1, .9, .1, wood); lg.position.set(sx * 1.05, .45, sz); table.add(lg); } for (const sx of [-.7, .7]) { const ch = box(.6, .08, .6, wood); ch.position.set(sx, .5, 1.1); table.add(ch); } add(table, -3, 0, 3.5, 0, true, 1.3, .8);
+    spots.push({ pos: new THREE.Vector3(-7.2, 0, 1), label: 'Kühlschrank öffnen', act: 'fridge' }, { pos: new THREE.Vector3(-7.2, 0, 3), label: 'Kochen', act: 'cook' }, { pos: new THREE.Vector3(-3, 0, 5), label: 'Am Tisch essen', act: 'eat' }, { pos: new THREE.Vector3(-6.5, 0, -2.4), label: 'Schlafen', act: 'sleep' });
     const bed = new THREE.Group(); const fr = box(2, .5, 3, wood); fr.position.y = .25; bed.add(fr); const mat2 = box(1.8, .3, 2.8, new THREE.MeshStandardMaterial({ map: MD.T.knit, roughness: 1 })); mat2.position.y = .6; bed.add(mat2); const pil = box(1.2, .25, .5, new THREE.MeshStandardMaterial({ color: 0xffffff }), .12); pil.position.set(0, .85, -1.1); bed.add(pil); add(bed, -6.5, 0, -4.5, 0, true, 1.1, 1.6);
     const fp = new THREE.Group(); const st = box(2.6, 2.4, 1, new THREE.MeshStandardMaterial({ map: MD.T.stone, roughness: .9 }), .1); st.position.y = 1.2; fp.add(st); const fire = new THREE.Mesh(new THREE.ConeGeometry(.35, .8, 8), new THREE.MeshStandardMaterial({ color: 0xff7a20, emissive: 0xff5a10, emissiveIntensity: 3 })); fire.position.set(0, .7, .45); fp.add(fire); const fl2 = new THREE.PointLight(0xff7a30, 14, 9, 1.5); fl2.position.set(0, 1, 1.2); fp.add(fl2); add(fp, 4, 0, -6.3, 0, true, 1.4, .6); anim.push(t => { fire.scale.y = 1 + Math.sin(t * 11) * .2; fl2.intensity = 12 + Math.sin(t * 17) * 3; });
     const ward = box(2, 3, .9, new THREE.MeshStandardMaterial({ map: MD.T.woodRed, roughness: .8 })); add(ward, 7.5, 1.5, -3, -Math.PI / 2, true, .5, 1.1); station.set(6, 0, -3); stationLabel = 'Kleiderschrank öffnen';
@@ -408,7 +443,7 @@ export function buildInterior(type, name) {
   // Namensschild innen
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.2, .8), new THREE.MeshStandardMaterial({ map: canvasTex(512, 128, g => { g.fillStyle = '#2b1a0e'; g.fillRect(0, 0, 512, 128); g.strokeStyle = '#ffd27a'; g.lineWidth = 6; g.strokeRect(6, 6, 500, 116); g.fillStyle = '#ffd27a'; g.font = 'bold 54px Georgia'; g.textAlign = 'center'; g.fillText(name, 256, 84); }), roughness: .6 }));
   sign.position.set(0, 3.5, -D2 + .06); scene.add(sign);
-  return { scene, colliders, circles, W: W2, D: D2, spawn: new THREE.Vector3(0, 0, D2 - 3.2), exit: new THREE.Vector3(0, 0, D2 - .6), station, stationLabel, host, anim };
+  return { scene, colliders, circles, W: W2, D: D2, spawn: new THREE.Vector3(0, 0, D2 - 3.2), exit: new THREE.Vector3(0, 0, D2 - .6), station, stationLabel, host, anim, spots };
 }
 
 // ---------- Neues Gebiet: Weihnachtsmarkt und Eishöhle ----------
