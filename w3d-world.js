@@ -1,6 +1,6 @@
 // Welt: Gelände, Himmel, Dorf, Wald, Kollisionen, Kinderhaus
 import * as THREE from './three.min.js';
-import * as MD from './w3d-models.js?v=37';
+import * as MD from './w3d-models.js?v=39';
 
 // ---------- Rauschen & Gelände ----------
 function hash(x, z) { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); }
@@ -196,6 +196,7 @@ export function buildVillage(scene) {
     const a = rr() * Math.PI * 2, d = 70 + Math.pow(rr(), .6) * 190, x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 4) continue;
     if (d > 74 && d < 140 && rr() > .1) continue; // Neustadt: nur wenige Bäume
+    { const sa = 2.4; if (d > 125 && x * Math.cos(sa) + z * Math.sin(sa) > 0 && Math.abs(x * Math.sin(sa) - z * Math.cos(sa)) < 11) continue; } // Schlittenbahn frei
     if (HOMES2.some(([hx, hz]) => Math.hypot(x - hx, z - hz) < 9) || Math.hypot(x, z - 88) < 16) continue;
     if (Math.abs(x) < 10 && z < -60 && z > -150) continue; // Schneise Richtung Portal
     if (Math.hypot(x - 82, z - 30) < 22 || Math.hypot(x + 60, z + 95) < 17) continue; // Markt & Eishöhle

@@ -1,11 +1,11 @@
 // Wichtel 3D – Das Leben im Wichteldorf
 import * as THREE from './three.min.js';
-import { makeTextures } from './w3d-tex.js?v=37';
-import * as MD from './w3d-models.js?v=37';
-import * as W from './w3d-world.js?v=37';
-import { Particles, Footprints, candyFly } from './w3d-fx.js?v=37';
-import * as TR from './w3d-travel.js?v=37';
-import * as CH from './w3d-chars.js?v=37';
+import { makeTextures } from './w3d-tex.js?v=39';
+import * as MD from './w3d-models.js?v=39';
+import * as W from './w3d-world.js?v=39';
+import { Particles, Footprints, candyFly } from './w3d-fx.js?v=39';
+import * as TR from './w3d-travel.js?v=39';
+import * as CH from './w3d-chars.js?v=39';
 
 const $ = s => document.querySelector(s);
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -26,7 +26,7 @@ function addXP(n) { const r0 = rank(); S.xp += n; if (n >= 10) P.cheer = 1; if (
 function addCandy(n) { S.candy += n; if (n > 0) { try { candyFly(camera, player.getWorldPosition(new THREE.Vector3()).setY(player.getWorldPosition(new THREE.Vector3()).y + 1), Math.ceil(n / 3), $('#candy').parentNode); } catch (e) { } floatText('+' + n); } hud(); save(); }
 
 // ================= Tagesaufgaben =================
-const TASKS = { fish: ['Fang einen Fisch im Eisloch am See', 1], shop: ['Kauf im Wichtel-Markt ein', 1], cook: ['Koch dir zuhause etwas Feines', 1], sleep: ['Schlaf dich in deinem Bett aus', 1], bake: ['Backe Plätzchen in der Bäckerei', 1], toy: ['Baue Spielzeug in der Werkstatt', 1], school: ['Mach den Unterricht in der Akademie', 1], post: ['Sortiere Wunschzettel in der Post', 1], stall: ['Füttere die Rentiere', 1], build: ['Bau etwas Neues ins Dorf', 1], mission: ['Mach einen Streich bei einem Kind', 1], rings: ['Flieg durch 5 Nordlicht-Ringe', 5], stars: ['Finde 2 Glitzersterne', 2], talk: ['Rede mit 3 Wichteln', 3] };
+const TASKS = { sled: ['Fahr das Schlittenrennen bis ins Ziel', 1], snowman: ['Bau einen Schneemann auf dem Dorfplatz', 1], fish: ['Fang einen Fisch im Eisloch am See', 1], shop: ['Kauf im Wichtel-Markt ein', 1], cook: ['Koch dir zuhause etwas Feines', 1], sleep: ['Schlaf dich in deinem Bett aus', 1], bake: ['Backe Plätzchen in der Bäckerei', 1], toy: ['Baue Spielzeug in der Werkstatt', 1], school: ['Mach den Unterricht in der Akademie', 1], post: ['Sortiere Wunschzettel in der Post', 1], stall: ['Füttere die Rentiere', 1], build: ['Bau etwas Neues ins Dorf', 1], mission: ['Mach einen Streich bei einem Kind', 1], rings: ['Flieg durch 5 Nordlicht-Ringe', 5], stars: ['Finde 2 Glitzersterne', 2], talk: ['Rede mit 3 Wichteln', 3] };
 function today() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
 function ensureDay() {
   const t = today(); if (S.day === t) return;
@@ -416,7 +416,7 @@ let near = null;
 function findNear() {
   if (P.mode === 'walk') {
     { const qn = questNpc(); let best = null, bd = 2.6; for (const n of npcs) { const dd = n.m.position.distanceTo(P.pos) - (n.d.n === qn ? 1.2 : 0); if (n.m.visible !== false && dd < bd) { bd = dd; best = n; } } if (best) return { t: 'npc', n: best, label: (best.d.n === qn ? '💬 ' : '') + 'Mit ' + best.d.n + ' reden' }; }
-    { const e = exploreNear(); if (e) return e; }
+    { const e = exploreNear() || sledNear() || snowmanNear(); if (e) return e; }
     for (const d of V.doors) if (d.job && P.pos.distanceTo(d.pos) < 3.2) return { t: 'door', d, label: INSIDE_JOB[d.id] ? d.name + ' betreten' : (JOBLABEL[d.job] ? d.name + ': ' + JOBLABEL[d.job] : d.name) };
     for (const n of npcs) if (n.m.position.distanceTo(P.pos) < 2.4) return { t: 'npc', n, label: 'Mit ' + n.d.n + ' reden' };
     if (Math.hypot(P.pos.x - W.PAD.x, P.pos.z - W.PAD.z) < 5.5) return { t: 'mobil', label: 'Ins Wichtelmobil steigen' };
@@ -448,6 +448,8 @@ function interact(n) {
   if (n.t === 'door') { if (INSIDE_JOB[n.d.id]) enterBuilding(n.d); else JOBS[n.d.job] && JOBS[n.d.job](n.d); }
   else if (n.t === 'spot') spotAct(n.s);
   else if (n.t === 'cr' || n.t === 'di' || n.t === 'fish') exploreAct(n);
+  else if (n.t === 'sled') startSled();
+  else if (n.t === 'snowman') snowmanGame();
   else if (n.t === 'station') JOBS[INSIDE_JOB[IN.door.id]](IN.door);
   else if (n.t === 'out') exitBuilding();
   else if (n.t === 'npc' && questTalk(n.n.d.n)) { if (!n.n.talkedToday) { n.n.talkedToday = true; progress('talk'); } }
@@ -1323,7 +1325,7 @@ function frame(now) {
     if (P.mode === 'mission' && P.speed > 4.5) MS.noise += dt * (P.speed > 7 ? 20 : 5);
     if (P.mode === 'build') updateBuild();
   } else if (P.mode === 'fly') updateFly(dt);
-  else if (P.mode === 'tfly') updateTownFly(dt); else if (P.mode === 'bus') updateBus(dt);
+  else if (P.mode === 'tfly') updateTownFly(dt); else if (P.mode === 'sled') updateSled(dt); else if (P.mode === 'bus') updateBus(dt);
   else if (P.mode === 'title') { CAM.yaw += dt * .08; }
   busTick(dt);
   if (P.scene === village) { for (const o of EXPL.objs) if (o.parent && o.userData.kind === 'cr') { o.rotation.y += dt * 1.5; o.position.y += Math.sin(T * 2 + o.userData.i) * .003; } if (P.mode === 'walk' && Math.random() < .2) viewCheck(); }
@@ -1687,3 +1689,83 @@ function collectionHtml() {
 }
 setupExplore();
 window.__ex = { exploreNear, EXPL, fishGame };
+
+// ================= Schlittenrennen den Berg hinunter =================
+const SL = { on: false, A: 2.4, R0: 226, R1: 138, gates: [], gi: 0, t: 0, v: 0, yaw: 0, sled: null, start: null, finish: null, objs: [] };
+function sledPt(f, side) { const r = SL.R0 + (SL.R1 - SL.R0) * f, a = SL.A + Math.sin(f * 9) * .07 * side; return new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r); }
+function setupSled() {
+  const flag = (p, col) => { const g = new THREE.Group(); for (const s of [-1, 1]) { const pole = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, 2.4, 6), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: .6 })); pole.position.set(s * 2.6, 1.2, 0); g.add(pole); } const ban = new THREE.Mesh(new THREE.BoxGeometry(5.4, .35, .05), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: .8 })); ban.position.y = 2.3; g.add(ban); g.position.set(p.x, W.H(p.x, p.z), p.z); return g; };
+  const N = 12; for (let i = 1; i <= N; i++) { const p = sledPt(i / N, i % 2 ? 1 : -1); const nx = sledPt((i + .2) / N, 1); const g = flag(p, i === N ? 0xffd23a : i % 2 ? 0xd8302a : 0x2a6ad8); g.rotation.y = Math.atan2(nx.x - p.x, nx.z - p.z) + Math.PI / 2; village.add(g); SL.gates.push(p); }
+  SL.start = sledPt(0, 1); SL.finish = sledPt(1, 1);
+  const mk = (p, txt) => { const g = new THREE.Group(); const post = new THREE.Mesh(new THREE.CylinderGeometry(.1, .1, 2.2, 6), new THREE.MeshStandardMaterial({ color: 0x6a4a2a })); post.position.y = 1.1; g.add(post); const sg = new THREE.Mesh(new THREE.PlaneGeometry(2.4, .8), new THREE.MeshBasicMaterial({ map: (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 86; const x = c.getContext('2d'); x.fillStyle = '#7a2a1a'; x.fillRect(0, 0, 256, 86); x.strokeStyle = '#f2d8a8'; x.lineWidth = 6; x.strokeRect(4, 4, 248, 78); x.fillStyle = '#fff'; x.font = 'bold 30px system-ui'; x.textAlign = 'center'; x.fillText(txt, 128, 55); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })(), side: THREE.DoubleSide })); sg.position.y = 2.2; g.add(sg); g.position.set(p.x, W.H(p.x, p.z), p.z); village.add(g); };
+  const lift = SL.finish.clone().multiplyScalar(.93); SL.lift = lift; mk(lift, '🛷 Schlittenbahn'); mk(SL.start, 'Start');
+  const sled = new THREE.Group(); const wood = new THREE.MeshStandardMaterial({ color: 0xa8541e, roughness: .6 }), metal = new THREE.MeshStandardMaterial({ color: 0x9aa3b0, metalness: .8, roughness: .3 });
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(.7, .08, 1.4), wood); seat.position.y = .32; sled.add(seat); for (const s of [-1, 1]) { const run = new THREE.Mesh(new THREE.BoxGeometry(.06, .06, 1.6), metal); run.position.set(s * .3, .05, 0); sled.add(run); const tip = new THREE.Mesh(new THREE.TorusGeometry(.18, .03, 6, 10, Math.PI), metal); tip.rotation.y = Math.PI / 2; tip.position.set(s * .3, .2, .8); sled.add(tip); for (const z of [-.45, .45]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(.05, .26, .05), wood); leg.position.set(s * .3, .18, z); sled.add(leg); } }
+  SL.sled = sled;
+}
+function sledNear() { if (Math.hypot(SL.lift.x - P.pos.x, SL.lift.z - P.pos.z) < 2.5) return { t: 'sled', label: 'Schlittenrennen starten (Lift nach oben)' }; return null; }
+function startSled() {
+  SL.on = true; SL.gi = 0; SL.t = -3; SL.v = 0; P.mode = 'sled';
+  const s = SL.start, n = SL.gates[0]; SL.yaw = Math.atan2(n.x - s.x, n.z - s.z);
+  village.add(SL.sled); SL.sled.position.set(s.x, W.H(s.x, s.z), s.z); SL.sled.rotation.y = SL.yaw;
+  if (player.parent) player.parent.remove(player); player.position.set(0, .35, -.1); player.rotation.set(0, 0, 0); SL.sled.add(player);
+  $('#btnD').classList.add('on'); CAM.dist = 7; CAM.pitch = .3; toast('🛷 3 … 2 … 1 … Fahr durch alle 12 Tore! Lenken mit Joystick, ⬇ bremst.', 3000); sfx('bell');
+}
+function updateSled(dt) {
+  const s = SL.sled; SL.t += dt;
+  if (SL.t < 0) { P.pos.copy(s.position); return; }
+  const ix = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0) + joy.x, brake = holdD || K.KeyS || K.ArrowDown || joy.y < -.5;
+  SL.yaw -= ix * dt * 1.7;
+  const dir = new THREE.Vector3(Math.sin(SL.yaw), 0, Math.cos(SL.yaw)), p = s.position;
+  const h0 = W.H(p.x, p.z), h1 = W.H(p.x + dir.x, p.z + dir.z), slope = h1 - h0;
+  SL.v += (-slope * 9.5 - SL.v * .06 - (brake ? SL.v * 1.6 : 0) + 1.2) * dt; SL.v = Math.max(2, Math.min(34, SL.v));
+  p.addScaledVector(dir, SL.v * dt); const before = p.clone(); collide(p, colliders, circles, .5); if (p.distanceToSquared(before) > .0001) { SL.v *= .6; haptic(30); sfx('fail'); }
+  p.y = W.H(p.x, p.z); s.rotation.set(Math.atan2(-slope, 1) * .8, SL.yaw, -ix * .18, 'YXZ');
+  if (Math.random() < dt * 30) FX.emit(p.clone().add(new THREE.Vector3(0, .1, 0)), 2, { speed: 1.2, life: .5, size: .3, grav: 3, up: .4 });
+  const g = SL.gates[SL.gi]; if (g && Math.hypot(g.x - p.x, g.z - p.z) < 3.4) { SL.gi++; sfx('coin'); haptic(15); if (SL.gi < SL.gates.length) toast(`Tor ${SL.gi}/${SL.gates.length} · ${SL.t.toFixed(1)} s`, 900); }
+  if (g && SL.gi < SL.gates.length - 1) { const g2 = SL.gates[SL.gi + 1]; if (Math.hypot(g2.x - p.x, g2.z - p.z) < Math.hypot(g2.x - g.x, g2.z - g.z) - 4) { SL.gi++; SL.missed = (SL.missed || 0) + 1; toast('Tor verpasst! +3 Sekunden', 1200); SL.t += 3; } }
+  P.pos.copy(p); { let dy = SL.yaw + Math.PI - CAM.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; CAM.yaw += dy * Math.min(1, dt * 3); }
+  if (SL.gi >= SL.gates.length || SL.t > 120 || Math.hypot(p.x, p.z) < SL.R1 - 15) endSled(SL.gi >= SL.gates.length);
+}
+function endSled(ok) {
+  SL.on = false; $('#btnD').classList.remove('on'); SL.sled.remove(player); village.remove(SL.sled); village.add(player); P.mode = 'walk'; P.pos.copy(SL.sled.position); P.pos.y = W.H(P.pos.x, P.pos.z); P.vel.set(0, 0, 0); CAM.dist = 7.5;
+  const t = SL.t, best = S.sledBest || 999; SL.missed = 0;
+  if (!ok) { toast('🛷 Rennen abgebrochen. Probier es nochmal!', 2500); return; }
+  const prize = t < 40 ? 30 : t < 55 ? 20 : 10; addCandy(prize); addXP(12); progress('sled');
+  if (t < best) S.sledBest = t; save(); sfx('rank'); FX.emit(P.pos.clone().setY(P.pos.y + 1), 40, { speed: 4, life: 1.2, size: .3, glow: 1 });
+  panel(`<h2>🏁 Ziel!</h2><p class="say">Deine Zeit: <b>${t.toFixed(1)} Sekunden</b>${t < best ? '<br>🏆 Neuer Rekord!' : '<br>Rekord: ' + best.toFixed(1) + ' s'}</p><p>+${prize} 🍬 ${t < 40 ? '(Gold!)' : t < 55 ? '(Silber)' : '(Bronze)'}</p><button class="btn" id="slagain">Nochmal fahren</button><button class="btn ghost" data-close>Fertig</button>`);
+  $('#slagain').onclick = () => { closePanel(); startSled(); };
+}
+
+// ================= Schneemann bauen =================
+const SNOWMAN_SPOT = new THREE.Vector3(14, 0, 16);
+function snowmanNear() { if (Math.hypot(SNOWMAN_SPOT.x - P.pos.x, SNOWMAN_SPOT.z - P.pos.z) < 3) return { t: 'snowman', label: 'Schneemann bauen' }; return null; }
+function buildSnowmanMesh(o) {
+  const g = new THREE.Group(), sn = new THREE.MeshStandardMaterial({ color: 0xf6f9ff, roughness: .95 }); let y = 0;
+  o.sizes.forEach(r => { const b = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14), sn); y += r; b.position.y = y; y += r * .75; g.add(b); });
+  const head = g.children[2], hr = o.sizes[2], hy = head.position.y;
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(.07 * hr / .35, .35 * hr / .35, 8), new THREE.MeshStandardMaterial({ color: 0xf08a20 })); nose.rotation.x = Math.PI / 2; nose.position.set(0, hy, hr + .1); g.add(nose);
+  for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(.04 * hr / .35, 6, 5), new THREE.MeshStandardMaterial({ color: 0x111111 })); e.position.set(s * hr * .35, hy + hr * .3, hr * .88); g.add(e); }
+  const hatC = [0x111111, 0xd8302a, 0x2a6ad8][o.hat]; const hat = new THREE.Mesh(new THREE.CylinderGeometry(hr * .55, hr * .6, hr * .8, 14), new THREE.MeshStandardMaterial({ color: hatC })); hat.position.y = hy + hr * 1.1; g.add(hat); const brim = new THREE.Mesh(new THREE.CylinderGeometry(hr * .85, hr * .85, .05, 16), hat.material); brim.position.y = hy + hr * .72; g.add(brim);
+  const scarf = new THREE.Mesh(new THREE.TorusGeometry(hr * .85, .07, 6, 16), new THREE.MeshStandardMaterial({ color: [0xd8302a, 0x2a7a3a, 0xf0c020][o.scarf] })); scarf.rotation.x = Math.PI / 2; scarf.position.y = hy - hr * .8; g.add(scarf);
+  for (const s of [-1, 1]) { const arm = new THREE.Mesh(new THREE.CylinderGeometry(.03, .04, 1.1, 5), new THREE.MeshStandardMaterial({ color: 0x5a3a22 })); arm.position.set(s * (o.sizes[1] + .35), o.sizes[0] * 2 + o.sizes[1] * .8, 0); arm.rotation.z = s * -1.1; g.add(arm); }
+  g.position.set(o.x, W.H(o.x, o.z), o.z); g.rotation.y = o.ry; g.traverse(m => { if (m.isMesh) m.castShadow = true; }); return g;
+}
+const SNOWMEN = [];
+function placeSnowmen() { SNOWMEN.forEach(m => village.remove(m)); SNOWMEN.length = 0; for (const o of (S.snowmen || [])) { const m = buildSnowmanMesh(o); village.add(m); SNOWMEN.push(m); } }
+function snowmanGame() {
+  const sizes = []; let r = .2, tap = 0;
+  const step = () => { const k = sizes.length; if (k === 3) return choose();
+    panel(`<h2>⛄ Schneemann bauen</h2><p>Kugel ${k + 1} von 3: Tippe ganz schnell, um die Kugel durch den Schnee zu rollen! ${k === 0 ? '(gross für unten)' : k === 1 ? '(mittel)' : '(klein für den Kopf)'}</p><div style="height:110px;display:grid;place-items:center"><div id="smball" style="width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#cfd8e6)"></div></div><button class="btn" id="smroll">❄️ Rollen!</button><button class="btn ghost" id="smok">Fertig mit dieser Kugel</button>`);
+    r = .2; const upd = () => { const px = 30 + r * 120; $('#smball').style.width = $('#smball').style.height = px + 'px'; };
+    $('#smroll').onclick = () => { r = Math.min(k === 0 ? .9 : k === 1 ? .65 : .45, r + .035); upd(); sfx('pop'); };
+    $('#smok').onclick = () => { if (r < .3) { toast('Die Kugel ist noch zu klein!'); return; } sizes.push(r); step(); }; };
+  const choose = () => { if (sizes[1] > sizes[0]) sizes.reverse(); panel(`<h2>⛄ Fast fertig!</h2><p>Hut:</p><div class="sw" id="smh"><button class="opt on" data-v="0">Schwarz</button><button class="opt" data-v="1">Rot</button><button class="opt" data-v="2">Blau</button></div><p>Schal:</p><div class="sw" id="sms"><button class="opt on" data-v="0">Rot</button><button class="opt" data-v="1">Grün</button><button class="opt" data-v="2">Gelb</button></div><button class="btn" id="smdone">Aufstellen!</button>`);
+    let hat = 0, scarf = 0; $('#smh').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; hat = +b.dataset.v; [...$('#smh').children].forEach(x => x.classList.toggle('on', x === b)); };
+    $('#sms').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; scarf = +b.dataset.v; [...$('#sms').children].forEach(x => x.classList.toggle('on', x === b)); };
+    $('#smdone').onclick = () => { S.snowmen = S.snowmen || []; const n = S.snowmen.length; const a = n * 1.25; S.snowmen.push({ x: SNOWMAN_SPOT.x + Math.cos(a) * (3 + n), z: SNOWMAN_SPOT.z + Math.sin(a) * (3 + n), ry: Math.random() * 6.28, sizes, hat, scarf }); if (S.snowmen.length > 6) S.snowmen.shift(); placeSnowmen(); closePanel(); addCandy(5); addXP(6); progress('snowman'); sfx('rank'); toast('⛄ Dein Schneemann steht! Er bleibt im Dorf stehen. +5 🍬', 3000); save(); }; };
+  step();
+}
+setupSled(); placeSnowmen();
+
+window.__sl = { startSled, updateSled, SL, snowmanGame };
