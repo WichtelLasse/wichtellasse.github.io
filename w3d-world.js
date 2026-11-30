@@ -1,6 +1,6 @@
 // Welt: Gelände, Himmel, Dorf, Wald, Kollisionen, Kinderhaus
 import * as THREE from './three.min.js';
-import * as MD from './w3d-models.js?v=42';
+import * as MD from './w3d-models.js?v=43';
 
 // ---------- Rauschen & Gelände ----------
 function hash(x, z) { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); }
@@ -205,11 +205,11 @@ export function buildVillage(scene) {
   }
   // ein paar Tannen im Dorf
   [[-18, -14], [18, -12], [-44, 0], [46, 4], [-22, 46], [28, 46], [-6, -48], [8, -48], [-54, -2], [54, 12]].forEach(([x, z], i) => trees[i % 2].push([x, z, .8 + (i % 3) * .15, i]));
-  const split = [];
-  trees.forEach((list, k) => { split.push([list.filter(t => Math.hypot(t[0], t[1]) < 95), nearGeo[k], true]); split.push([list.filter(t => Math.hypot(t[0], t[1]) >= 95), forestGeo[k], false]); });
-  split.forEach(([list, geo, shadow]) => {
+  const split = [], treeRefs = [];
+  trees.forEach((list, k) => { split.push([list.filter(t => Math.hypot(t[0], t[1]) < 95), nearGeo[k], true, k]); split.push([list.filter(t => Math.hypot(t[0], t[1]) >= 95), forestGeo[k], false, k]); });
+  split.forEach(([list, geo, shadow, k]) => {
     const im = new THREE.InstancedMesh(geo, fmat, list.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
-    list.forEach(([x, z, sc, r], i) => { q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), r); s.setScalar(sc); p.set(x, H(x, z) - .2, z); m.compose(p, q, s); im.setMatrixAt(i, m); if (Math.hypot(x, z) < 120) circles.push({ x, z, r: .7 * sc }); });
+    list.forEach(([x, z, sc, r], i) => { q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), r); s.setScalar(sc); p.set(x, H(x, z) - .2, z); m.compose(p, q, s); im.setMatrixAt(i, m); let circle = null; if (Math.hypot(x, z) < 120) { circle = { x, z, r: .7 * sc }; circles.push(circle); } treeRefs.push({ x, z, sc, ry: r, h: (k ? 11 : 8) * sc, im, i, mat: m.clone(), circle, cr: .7 * sc, geo: nearGeo[k] }); });
     im.castShadow = shadow; im.receiveShadow = true; scene.add(im);
   });
   // Berge im Hintergrund (Fels mit Schnee)
@@ -230,7 +230,7 @@ export function buildVillage(scene) {
   { const tw = MD.makeTower(16, 'roofGreen', false); const tx = PORTAL.x + 14, tz = PORTAL.z + 4; tw.position.set(tx, H(tx, tz) - .3, tz); scene.add(tw); colliders.push({ x: tx, z: tz, hw: 1.5, hd: 1.5, ry: 0, top: tw.position.y + 18 });
     const lan = new THREE.Mesh(new THREE.OctahedronGeometry(.9, 0), new THREE.MeshStandardMaterial({ color: 0xa6ffe0, emissive: 0x3cffb0, emissiveIntensity: 3 })); lan.position.set(tx, tw.position.y + 23.5, tz); scene.add(lan); anim.beacon = lan;
     const bl = new THREE.PointLight(0x5affc0, 40, 40, 1.6); bl.position.copy(lan.position); scene.add(bl); }
-  return { colliders, circles, doors, chimneys, anim };
+  return { colliders, circles, doors, chimneys, anim, trees: treeRefs, treeMat: fmat };
 }
 
 // ---------- Glitzersterne zum Sammeln ----------

@@ -1,11 +1,11 @@
 // Wichtel 3D – Das Leben im Wichteldorf
 import * as THREE from './three.min.js';
-import { makeTextures } from './w3d-tex.js?v=42';
-import * as MD from './w3d-models.js?v=42';
-import * as W from './w3d-world.js?v=42';
-import { Particles, Footprints, candyFly } from './w3d-fx.js?v=42';
-import * as TR from './w3d-travel.js?v=42';
-import * as CH from './w3d-chars.js?v=42';
+import { makeTextures } from './w3d-tex.js?v=43';
+import * as MD from './w3d-models.js?v=43';
+import * as W from './w3d-world.js?v=43';
+import { Particles, Footprints, candyFly } from './w3d-fx.js?v=43';
+import * as TR from './w3d-travel.js?v=43';
+import * as CH from './w3d-chars.js?v=43';
 
 const $ = s => document.querySelector(s);
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -219,6 +219,7 @@ const NPCS = [
   { n: 'Tilda', female: 1, coat: 'coatRed', hat: 0xb04aa0, beard: false, home: 'bib', stay: [72.6, 28.6], say: ['Wolle, Wolle, nichts als Wolle. Willst du einen Schal?', 'Von meinem Stand aus sehe ich alles, was im Dorf passiert.'] },
   { n: 'Frau Krümel', female: 1, coat: 'coatGreen', hat: 0xd86a20, beard: false, home: 'bib', stay: [82, 39.4], say: ['Zimtsterne! Frisch aus dem Ofen!', 'Probier mal. Aber nur einen. Oder zwei.'] },
   { n: 'Herr Kroll', coat: 'coatBlue', hat: 0xbfeaff, beard: true, home: 'bib', stay: [SKULPT.x - 2.4, SKULPT.z - 1.6], say: ['Eis ist wie Musik. Nur kälter.', 'Fass meine Skulptur nicht an! Sie ist noch nicht fertig.'] },
+  { n: 'Holzfäller Sepp', coat: 'coatGreen', hat: 0x8a2a1a, beard: true, home: 'bib', stay: front(new THREE.Vector3(140, 0, -34), 4.6, 2.2), say: ['Ein guter Baum braucht hundert Jahre. Fällen geht schneller. Darum wachsen meine nach.', 'Scheite oder ganze Stämme, ich kaufe alles!', 'Pass auf, wohin der Baum fällt. Immer weg von dir!'] },
   { n: 'Herr Knorz', coat: 'coatBlue', hat: 0x6a6a70, beard: true, home: 'bib', stay: front(KNORZ, 5), say: ['Was willst du? Geh weg.', 'Weihnachten, Weihnachten. Immer dieses Weihnachten.', 'Ich habe zu tun. Nichts, aber das gründlich.'] },
 ];
 { const used = new Set(NPCS.map(d => d.home)); const free = V.doors.filter(x => /^[nh]\d/.test(x.id) && !used.has(x.id)).map(x => x.id); for (const d of NPCS) if (d.gen && !V.doors.some(x => x.id === d.home)) d.home = free.shift() || null; NPCS.splice(0, NPCS.length, ...NPCS.filter(d => !d.gen || d.home)); }
@@ -429,6 +430,8 @@ function findNear() {
     { const qn = questNpc(); let best = null, bd = 2.6; for (const n of npcs) { const dd = n.m.position.distanceTo(P.pos) - (n.d.n === qn ? 1.2 : 0); if (n.m.visible !== false && dd < bd) { bd = dd; best = n; } } if (best) return { t: 'npc', n: best, label: (best.d.n === qn ? '💬 ' : '') + 'Mit ' + best.d.n + ' reden' }; }
     { const e = exploreNear() || sledNear() || snowmanNear() || skateNear() || catNear(); if (e) return e; }
     for (const d of V.doors) if (d.job && P.pos.distanceTo(d.pos) < 3.2) return { t: 'door', d, label: INSIDE_JOB[d.id] ? d.name + ' betreten' : (JOBLABEL[d.job] ? d.name + ': ' + JOBLABEL[d.job] : d.name) };
+    if (S.mobWreck && (Math.hypot(P.pos.x - W.PAD.x, P.pos.z - W.PAD.z) < 5.5 || Math.hypot(P.pos.x - mobil.position.x, P.pos.z - mobil.position.z) < 4.5)) return { t: 'repair', label: '🔧 Wichtelmobil reparieren lassen (20 🍬)' };
+    { const w = woodNear(); if (w && (S.axe || w.t === 'holz' || w.t === 'drop')) return w; }
     for (const n of npcs) if (n.m.position.distanceTo(P.pos) < 2.4) return { t: 'npc', n, label: 'Mit ' + n.d.n + ' reden' };
     if (Math.hypot(P.pos.x - W.PAD.x, P.pos.z - W.PAD.z) < 5.5) return { t: 'mobil', label: 'Ins Wichtelmobil steigen' };
     if (hay.length) for (const h of hay) if (h.position.distanceTo(P.pos) < 2) return { t: 'hay', h, label: 'Futter aufheben' };
@@ -437,7 +440,7 @@ function findNear() {
   } else if (P.mode === 'bus' && BUS.ph === 'stop') { return { t: 'busout', label: 'Hier aussteigen' };
   } else if (P.mode === 'town' && TOWN) {
     if (QP.has('haus') && TOWN.doors) { let best = null, bd = 3.2; for (const d of TOWN.doors) { const dd = Math.hypot(d[0] * 6.3 - P.pos.x, d[1] * 6.3 - P.pos.z); if (dd < bd) { bd = dd; best = d; } } if (best) return { t: 'sethome', d: best, label: '🏠 Hier wohnt Micha (nur auf diesem Handy speichern)' }; }
-    if (TF.m && TF.m.parent === TOWN.scene && TF.m.position.distanceTo(P.pos) < 5) return { t: 'tboard', label: 'Ins Wichtelmobil steigen und frei fliegen' };
+    if (TF.m && TF.m.parent === TOWN.scene && TF.m.position.distanceTo(P.pos) < 5) return TF.wreck ? { t: 'repair', label: '🔧 Wichtelmobil reparieren (20 🍬)' } : { t: 'tboard', label: 'Ins Wichtelmobil steigen und frei fliegen' };
     for (const h of TOWN.houses) if (Math.hypot(P.pos.x - h.pos.x, P.pos.z - h.pos.z) < 2.4) return { t: 'kidhouse', h, label: 'Durch die Wichteltür: ' + h.name };
     if (Math.hypot(P.pos.x - TOWN.pad.x, P.pos.z - TOWN.pad.z) < 4.5) return { t: 'order', label: orderT > 0 ? 'Wichtelmobil kommt …' : 'Wichtelmobil bestellen (5 Zuckerstangen)' };
   } else if (P.mode === 'inside' && IN) {
@@ -468,6 +471,11 @@ function interact(n) {
   else if (n.t === 'npc' && questTalk(n.n.d.n)) { if (!n.n.talkedToday) { n.n.talkedToday = true; progress('talk'); } }
   else if (n.t === 'npc') { const line = n.n.d.say[Math.floor(Math.random() * n.n.d.say.length)]; panel(`<h2>${n.n.d.n}</h2><p class="say">«${line}»</p><button class="btn" data-close>Tschüss!</button>`); if (!n.n.talkedToday) { n.n.talkedToday = true; progress('talk'); addXP(2); } }
   else if (n.t === 'mobil') travelMenu();
+  else if (n.t === 'repair') mobRepair();
+  else if (n.t === 'tree') chopTree(n.tr);
+  else if (n.t === 'log') { if (!(n.l.hits > 0) && S.axe) { const p = panel(`<h2>🌲 Baumstamm</h2><p class="say">Was machst du mit dem Stamm?</p><div class="rlist"><button class="btn" data-lg="chop">🪓 Holz hacken (Scheite)</button><button class="btn" data-lg="carry">💪 Ganzen Stamm tragen (mehr wert)</button></div>`); p.addEventListener('click', e => { const b = e.target.closest('[data-lg]'); if (!b) return; closePanel(); chopLog(n.l, b.dataset.lg === 'carry'); }); } else chopLog(n.l); }
+  else if (n.t === 'holz') holzShop();
+  else if (n.t === 'drop') dropLog();
   else if (n.t === 'sethome') { try { localStorage.setItem('wl_home_' + TOWN.dest.id, JSON.stringify(n.d)); } catch (e) { } delete TOWNS[TOWN.dest.id]; sfx('star'); toast('🏠 Gespeichert – nur auf diesem Handy. Lade das Spiel neu (ohne ?haus=1), dann ist hier Michas Haus.', 6000); }
   else if (n.t === 'tboard') startTownFly(false);
   else if (n.t === 'tland') landTownFly();
@@ -598,6 +606,8 @@ $('#hBuild').onclick = () => { if (P.mode === 'walk') openBuild(); else toast('B
 
 // ================= Fliegen =================
 function startFly() {
+  if (S.mobWreck) { toast('🔧 Das Wichtelmobil ist kaputt. Lass es zuerst reparieren (20 🍬).', 3500); return; }
+  if (WOOD.carry) dropLog();
   P.mode = 'fly'; F.yaw = mobil.rotation.y + Math.PI / 2; F.pitch = 0; F.speed = 16; village.remove(player);
   player.position.set(-.5, .55, 0); player.rotation.set(0, Math.PI / 2, 0); player.scale.setScalar(1.2); mobil.add(player);
   $('#btnJ').textContent = '🚀'; $('#btnD').classList.add('on'); toast('Fliegen: Joystick/WASD lenken & steigen · 🚀 Turbo · Lande auf dem Landeplatz · Flieg über den Dorfrand hinaus = echtes Volketswil!', 5000); tutStep(2); sfx('bell');
@@ -616,8 +626,9 @@ function updateFly(dt) {
   F.pitch += ((iy - (down ? 1 : 0)) * .55 - F.pitch) * Math.min(1, dt * 3);
   const dir = new THREE.Vector3(Math.sin(F.yaw) * Math.cos(F.pitch), Math.sin(F.pitch), Math.cos(F.yaw) * Math.cos(F.pitch));
   mobil.position.addScaledVector(dir, F.speed * dt);
-  const gy = Math.max(0, W.H(mobil.position.x, mobil.position.z)) + 1.6; if (mobil.position.y < gy) { mobil.position.y = gy; F.pitch = Math.max(F.pitch, 0); }
+  const gy = Math.max(0, W.H(mobil.position.x, mobil.position.z)) + 1.6; if (mobil.position.y < gy) { mobil.position.y = gy; if (F.pitch < -.25 && F.speed > 16 && Math.hypot(mobil.position.x - W.PAD.x, mobil.position.z - W.PAD.z) > 14) mobDamage(Math.round(F.speed * .7), mobil, '💥 Bauchlandung! Nicht so steil runter!'); F.pitch = Math.max(F.pitch, 0); }
   mobil.position.y = Math.min(mobil.position.y, 120); const r = Math.hypot(mobil.position.x, mobil.position.z); if (r > 400 && !F.leaving) { F.leaving = true; setTimeout(() => F.leaving = false, 5000); enterRealWorld(); } if (r > 430) { mobil.position.x *= 430 / r; mobil.position.z *= 430 / r; F.yaw += Math.PI * dt; }
+  mobCollide(dt); if (P.mode !== 'fly') return;
   mobil.rotation.set(0, 0, 0); mobil.rotateY(F.yaw - Math.PI / 2); mobil.rotateX(F.roll); mobil.rotateZ(F.pitch);
   // Ringe
   const ring = rings[S.ringIdx % 12]; if (ring.position.distanceTo(mobil.position) < 5) { S.ringIdx++; S.rings++; addCandy(3); addXP(4); progress('rings'); sfx('star'); if (S.ringIdx % 12 === 0) { addCandy(30); toast('🌌 Ganze Ring-Runde geschafft! +30 🍬'); } ringStyle(); }
@@ -837,7 +848,7 @@ function updateGear(dt) {
   else if (P.onG) GEAR.fuel = Math.min(4, GEAR.fuel + dt * 1.5);
   if (GEAR.riding && GEAR.deer) { const d = GEAR.deer; d.position.set(P.pos.x, P.pos.y - .05, P.pos.z); d.rotation.y = player.rotation.y; d.userData.legs && d.userData.legs.forEach((l, i) => l.rotation.x = Math.sin(T * 12 + i * 1.6) * Math.min(1, P.speed / 6) * .6); }
 }
-function speedMul() { return (GEAR.boostT > 0 ? 2.2 : 1) * (GEAR.riding ? 1.9 : 1); }
+function speedMul() { return (GEAR.boostT > 0 ? 2.2 : 1) * (GEAR.riding ? 1.9 : 1) * (WOOD.carry ? .62 : 1); }
 function toggleRide() {
   if (!(P.mode === 'walk' || P.mode === 'town')) { toast('🦌 Dein Rentier wartet draussen.', 1500); return; }
   GEAR.riding = !GEAR.riding;
@@ -876,9 +887,9 @@ function drawWorld(cv, sel) {
 }
 function travelMenu() {
   const nx = nextExpress(), ed = expressDest();
-  const p = panel(`<h2>🛷 Wichtelmobil</h2><div class="shop"><button class="buy" data-t="free">Rund ums Dorf fliegen<small>Ringe, Sterne auf Dächern, Nordlicht-Tor</small></button><button class="buy" data-t="world">Weltreise<small>Alleine zu einem Ort auf der Weltkarte fliegen</small></button><button class="buy" data-t="express">Wichtel-Express<small>Mit allen Wichteln nach ${ed.name} · Abfahrt in <b id="excd">${mmss(nx - Date.now())}</b></small></button></div><button class="btn ghost" data-close>Doch nicht</button>`, 'wide');
+  const p = panel(`<h2>🛷 Wichtelmobil</h2><div class="shop">${mobHP() < 100 ? `<button class="buy" data-t="fix">🔧 Reparieren · ${Math.ceil((100 - mobHP()) / 10)} 🍬<small>Zustand: ${Math.round(mobHP())} %</small></button>` : ''}<button class="buy" data-t="free">Rund ums Dorf fliegen<small>Ringe, Sterne auf Dächern, Nordlicht-Tor</small></button><button class="buy" data-t="world">Weltreise<small>Alleine zu einem Ort auf der Weltkarte fliegen</small></button><button class="buy" data-t="express">Wichtel-Express<small>Mit allen Wichteln nach ${ed.name} · Abfahrt in <b id="excd">${mmss(nx - Date.now())}</b></small></button></div><button class="btn ghost" data-close>Doch nicht</button>`, 'wide');
   const iv = setInterval(() => { const e = $('#excd'); if (!e) { clearInterval(iv); return; } e.textContent = mmss(nextExpress() - Date.now()); }, 500);
-  p.addEventListener('click', e => { const b = e.target.closest('.buy'); if (!b) return; sfx('click'); const t = b.dataset.t; if (t === 'free') { closePanel(); startFly(); } else if (t === 'world') worldMap(); else if (t === 'express') { closePanel(); waitExpress(); } });
+  p.addEventListener('click', e => { const b = e.target.closest('.buy'); if (!b) return; sfx('click'); const t = b.dataset.t; if (t === 'fix') { const c = Math.ceil((100 - mobHP()) / 10); if (S.candy < c) { toast('Zu wenig Zuckerstangen.'); return; } addCandy(-c); S.mobHP = 100; save(); toast('🔧 Wieder wie neu!'); closePanel(); travelMenu(); return; } if (t === 'free') { closePanel(); startFly(); } else if (t === 'world') worldMap(); else if (t === 'express') { closePanel(); waitExpress(); } });
 }
 function worldMap(fromTown) {
   let sel = TR.DEST[0].id;
@@ -967,7 +978,7 @@ function book(tab = 'jetzt') {
   else if (tab === 'fall') body = `<div class="bk-main"><small>Detektiv-Notizbuch</small><b>Der Fall der verschwundenen Geschenke</b></div>` + notesHtml();
   else if (tab === 'heute') body = '<ul class="bk-list">' + S.tasks.map(k => `<li class="${taskDone(k) ? 'ok' : ''}">${taskDone(k) ? '✅' : '⬜'} ${TASKS[k][0]} <b>${Math.min(S.tp[k] || 0, TASKS[k][1])}/${TASKS[k][1]}</b></li>`).join('') + `</ul><p style="font-size:.78rem;opacity:.75">🔥 Serie: ${S.streak} Tage · Neue Aufträge jeden Tag</p>`;
   else if (tab === 'welt') body = '<ul class="bk-list">' + TR.DEST.filter(d => d.id !== 'nordpol').map(d => { const ps = (S.pass || {})[d.id]; const vis = (S.visited || []).includes(d.id); return `<li>${ps && ps.done ? '🏅' : vis ? '📍' : '❔'} <b>${d.name}</b> <span style="opacity:.8">${ps ? `🎁 ${ps.g.length}/5 · ${ps.foto ? '📸✅' : '📸⬜'} · ${ps.streich ? '😈✅' : '😈⬜'}` : vis ? 'noch nichts' : 'noch nicht besucht'}</span></li>`; }).join('') + '</ul>';
-  else body = `<div class="bk-main"><b>${S.name}</b><span>${RANKS[rank()][1]} · ${S.xp} XP</span></div><ul class="bk-list"><li>🍬 Zuckerstangen: <b>${S.candy}</b></li><li>😈 Streiche geschafft: <b>${S.missions || 0}</b></li><li>✨ Glitzersterne: <b>${(S.stars || []).length}/30</b></li><li>🌍 Orte besucht: <b>${(S.visited || []).length}</b></li><li>🎒 Erfindungen: <b>${Object.keys(S.inv || {}).filter(k => S.inv[k]).length}</b></li><li>🍪 Hunger ${Math.round(S.food)} % · ⚡ Energie ${Math.round(S.energy)} %</li></ul><p style="font-size:.8rem;text-align:left;margin:6px 2px">💛 Freunde im Dorf (jeden Tag grüssen):</p><ul class="bk-list">${NPCS.map(d => `<li>${d.n} <b style="float:right;color:#ffd27a">${'♥'.repeat(Math.ceil(((S.fr || {})[d.n] || 0) / 2))}${'♡'.repeat(5 - Math.ceil(((S.fr || {})[d.n] || 0) / 2))}</b></li>`).join('')}</ul>`;
+  else body = `<div class="bk-main"><b>${S.name}</b><span>${RANKS[rank()][1]} · ${S.xp} XP</span></div><ul class="bk-list"><li>🍬 Zuckerstangen: <b>${S.candy}</b></li><li>😈 Streiche geschafft: <b>${S.missions || 0}</b></li><li>✨ Glitzersterne: <b>${(S.stars || []).length}/30</b></li><li>🌍 Orte besucht: <b>${(S.visited || []).length}</b></li><li>🪵 Holz: <b>${S.wood || 0}</b> Scheite · Axt: <b>${S.axe === 2 ? 'gross' : S.axe ? 'ja' : 'nein'}</b> · 🛷 ${Math.round(mobHP())} %</li><li>🎒 Erfindungen: <b>${Object.keys(S.inv || {}).filter(k => S.inv[k]).length}</b></li><li>🍪 Hunger ${Math.round(S.food)} % · ⚡ Energie ${Math.round(S.energy)} %</li></ul><p style="font-size:.8rem;text-align:left;margin:6px 2px">💛 Freunde im Dorf (jeden Tag grüssen):</p><ul class="bk-list">${NPCS.map(d => `<li>${d.n} <b style="float:right;color:#ffd27a">${'♥'.repeat(Math.ceil(((S.fr || {})[d.n] || 0) / 2))}${'♡'.repeat(5 - Math.ceil(((S.fr || {})[d.n] || 0) / 2))}</b></li>`).join('')}</ul>`;
   const p = panel(`<h2>📖 Wichtel-Buch</h2><div class="sw">${Object.entries(tabs).map(([k, v]) => `<button class="opt ${k === tab ? 'on' : ''}" data-bt="${k}">${v}</button>`).join('')}</div>${body}<button class="btn ghost" data-close>Schliessen</button>`);
   p.addEventListener('click', e => { const b = e.target.closest('[data-bt]'); if (b) { sfx('click'); book(b.dataset.bt); } });
 }
@@ -1398,6 +1409,128 @@ function questTarget2(s, q) {
 }
 
 buildStoryProps();
+
+// ================= Holz: Bäume fällen, Holz hacken, beim Holzladen verkaufen =================
+const HOLZ = new THREE.Vector3(140, 0, -34), REGROW = 3 * 3600 * 1000;
+const WOOD = { trees: V.trees || [], falling: [], logs: [], hitT: 0, axe: null, carry: null };
+const HIDE_M = new THREE.Matrix4().makeScale(0, 0, 0);
+function treeHide(t, hide) { t.im.setMatrixAt(t.i, hide ? HIDE_M : t.mat); t.im.instanceMatrix.needsUpdate = true; if (t.circle) t.circle.r = hide ? 0 : t.cr; t.gone = hide; }
+function clearTreesAround(p, r) { WOOD.trees.forEach(t => { if (Math.hypot(t.x - p.x, t.z - p.z) < r) { treeHide(t, true); t.blocked = true; } }); }
+function axeMesh() { const g = new THREE.Group(); const h = new THREE.Mesh(new THREE.CylinderGeometry(.035, .04, .75, 8), new THREE.MeshStandardMaterial({ color: 0x8a5a30, roughness: .8 })); h.position.y = .3; g.add(h); const b = new THREE.Mesh(new THREE.BoxGeometry(.24, .16, .04), new THREE.MeshStandardMaterial({ color: 0xb8c0c8, metalness: .8, roughness: .3 })); b.position.set(.1, .62, 0); g.add(b); g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return g; }
+function logMesh(len) { const g = new THREE.Group(), bark = new THREE.MeshStandardMaterial({ color: 0x6a4a30, roughness: 1 }), wood = new THREE.MeshStandardMaterial({ color: 0xd8b07a, roughness: .9 }); const c = new THREE.Mesh(new THREE.CylinderGeometry(.32, .38, len, 12), [bark, wood, wood]); c.rotation.z = Math.PI / 2; c.position.y = .36; c.castShadow = c.receiveShadow = true; g.add(c); return g; }
+function woodInit() {
+  if (S.carryLog) { (S.logs = S.logs || []).push({ x: W.PAD.x + 6, z: W.PAD.z + 4, ry: 0, len: S.carryLog, hits: 0 }); S.carryLog = 0; }
+  S.cut = S.cut || {}; const now = Date.now();
+  for (const k of Object.keys(S.cut)) { if (now - S.cut[k] > REGROW) delete S.cut[k]; else if (WOOD.trees[k]) treeHide(WOOD.trees[k], true); }
+  (S.logs || []).forEach(l => spawnLog(l));
+  { const m = hutMesh({ w: 6.4, d: 4.6, h: 3.4, col: 0xc89a6a, roof: 0x3a5a2a, sign: 'Holzladen', door: 0x5a3420 }); clearTreesAround(HOLZ, 9); placeProp(m, HOLZ, 6.4, 4.6, 3.4); const ry = m.rotation.y; for (let i = 0; i < 9; i++) { const l = logMesh(2.2); const x = HOLZ.x + Math.cos(ry) * 4.6, z = HOLZ.z - Math.sin(ry) * 4.6; l.position.set(x + Math.sin(ry) * ((i % 4) * .7 - 1), W.H(x, z) + Math.floor(i / 4) * .6, z + Math.cos(ry) * ((i % 4) * .7 - 1)); l.rotation.y = ry; village.add(l); } colliders.push({ x: HOLZ.x + Math.cos(ry) * 4.6, z: HOLZ.z - Math.sin(ry) * 4.6, hw: 1.2, hd: 1.6, ry, top: W.H(HOLZ.x, HOLZ.z) + 1.6 }); }
+  clearTreesAround(KNORZ, 8); clearTreesAround(SPEICHER, 7); clearTreesAround(BURO, 5); clearTreesAround(BRUECKE, 8);
+}
+function spawnLog(l) { const m = logMesh(l.len); m.position.set(l.x, W.H(l.x, l.z), l.z); m.rotation.y = l.ry; village.add(m); const o = { ...l, m }; WOOD.logs.push(o); return o; }
+function saveLogs() { S.logs = WOOD.logs.map(({ x, z, ry, len, hits }) => ({ x, z, ry, len, hits })); }
+function woodNear() {
+  if (WOOD.carry) { if (Math.hypot(P.pos.x - HOLZ.x, P.pos.z - HOLZ.z) < 7) return { t: 'holz', label: '🪵 Stamm verkaufen (Holzladen)' }; return { t: 'drop', label: 'Stamm ablegen' }; }
+  for (const l of WOOD.logs) if (Math.hypot(P.pos.x - l.x, P.pos.z - l.z) < 2.6) return { t: 'log', l, label: S.axe ? '🪓 Holz hacken (' + (l.hits || 0) + '/5)' : 'Baumstamm (Axt gibt es im Holzladen)' };
+  { const fr = front(HOLZ, 4.2); if (Math.hypot(P.pos.x - fr[0], P.pos.z - fr[1]) < 3.4) return { t: 'holz', label: '🪵 Holzladen: kaufen und verkaufen' }; }
+  let best = null, bd = 2.3; for (const t of WOOD.trees) { if (t.gone) continue; const d = Math.hypot(P.pos.x - t.x, P.pos.z - t.z) - t.cr; if (d < bd) { bd = d; best = t; } }
+  if (best) return { t: 'tree', tr: best, label: S.axe ? '🪓 Baum fällen (' + (best.hits || 0) + '/' + treeHits(best) + ')' : '🌲 Baum (eine Axt gibt es im Holzladen)' };
+  return null;
+}
+const treeHits = t => Math.max(2, Math.round((t.h > 9 ? 6 : 4) - (S.axe === 2 ? 2 : 0)));
+function chopFx(p, col = 0xd8b07a) { FX.emit(p, 14, { speed: 3, life: .7, size: .22, color: col, grav: 6, up: 1.5 }); sfx('pop'); try { noiseBurst(.07, 1200, .25); tone(140, .07, 'square', .06); } catch (e) { } haptic(18); P.throwT = .35; }
+function chopTree(t) {
+  if (!S.axe) { toast('🪓 Du brauchst eine Axt. Die gibt es im Holzladen am östlichen Waldrand.', 3500); return; }
+  if (WOOD.hitT > 0) return; WOOD.hitT = .35; t.hits = (t.hits || 0) + 1; chopFx(new THREE.Vector3(t.x, W.H(t.x, t.z) + 1, t.z)); t.shake = .3;
+  if (t.hits >= treeHits(t)) fellTree(t);
+}
+function fellTree(t) {
+  const idx = WOOD.trees.indexOf(t); treeHide(t, true); t.hits = 0; S.cut[idx] = Date.now();
+  const m = new THREE.Mesh(t.geo, V.treeMat); m.castShadow = true; m.scale.setScalar(t.sc); const piv = new THREE.Group(); piv.position.set(t.x, W.H(t.x, t.z) - .2, t.z); piv.add(m); m.rotation.y = t.ry; village.add(piv);
+  const away = Math.atan2(t.x - P.pos.x, t.z - P.pos.z); piv.rotation.y = away; WOOD.falling.push({ piv, t: 0, t0: t, away });
+  try { noiseBurst(.6, 320, .45); } catch (e) { } toast('🌲 Baum fäääällt!', 1800); save();
+}
+function updateWood(dt) {
+  WOOD.hitT -= dt;
+  for (const f of [...WOOD.falling]) { f.t += dt; const u = Math.min(1, f.t * f.t * .9); f.piv.rotation.x = u * Math.PI / 2 * 1.0 + (u >= 1 ? Math.sin(f.t * 14) * .03 * Math.max(0, 1.6 - f.t) : 0);
+    if (u >= 1 && !f.landed) { f.landed = true; haptic(40); try { noiseBurst(.4, 160, .6); } catch (e) { } const tip = new THREE.Vector3(f.t0.x + Math.sin(f.away) * f.t0.h * .5, 0, f.t0.z + Math.cos(f.away) * f.t0.h * .5); tip.y = W.H(tip.x, tip.z) + .3; FX.emit(tip, 40, { speed: 4, life: 1.2, size: .6, grav: 1.5, up: 1 }); }
+    if (f.t > 2.6) { village.remove(f.piv); WOOD.falling.splice(WOOD.falling.indexOf(f), 1); const len = Math.min(5, f.t0.h * .55); const l = spawnLog({ x: f.t0.x + Math.sin(f.away) * len * .55, z: f.t0.z + Math.cos(f.away) * len * .55, ry: f.away + Math.PI / 2, len, hits: 0 }); FX.emit(new THREE.Vector3(l.x, W.H(l.x, l.z) + .5, l.z), 30, { speed: 2.5, life: .9, size: .5, grav: 1, color: 0x3a6a3a }); saveLogs(); save(); } }
+  for (const t of WOOD.trees) if (t.shake > 0) { t.shake -= dt; const m = new THREE.Matrix4(), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.sin(t.shake * 60) * .04 * Math.max(0, t.shake) * 3, t.ry, 0)); m.compose(new THREE.Vector3(t.x, W.H(t.x, t.z) - .2, t.z), q, new THREE.Vector3(t.sc, t.sc, t.sc)); t.im.setMatrixAt(t.i, t.shake > 0 ? m : t.mat); t.im.instanceMatrix.needsUpdate = true; }
+  if (WOOD.carry && P.scene === village) { WOOD.carry.rotation.y = Math.PI / 2; }
+  if (Math.random() < dt * .05) { const now = Date.now(); for (const k of Object.keys(S.cut || {})) if (now - S.cut[k] > REGROW && WOOD.trees[k] && !WOOD.trees[k].blocked && Math.hypot(P.pos.x - WOOD.trees[k].x, P.pos.z - WOOD.trees[k].z) > 30) { treeHide(WOOD.trees[k], false); delete S.cut[k]; } }
+}
+function chopLog(l, hold) {
+  if (!S.axe) { toast('🪓 Ohne Axt geht das nicht. Holzladen: östlicher Waldrand.'); return; }
+  if (hold) { carryLog(l); return; }
+  if (WOOD.hitT > 0) return; WOOD.hitT = .35; l.hits = (l.hits || 0) + 1; chopFx(new THREE.Vector3(l.x, W.H(l.x, l.z) + .5, l.z));
+  if (l.hits >= 5) { const n = Math.max(4, Math.round(l.len * 1.6)); S.wood = (S.wood || 0) + n; village.remove(l.m); WOOD.logs.splice(WOOD.logs.indexOf(l), 1); FX.emit(new THREE.Vector3(l.x, W.H(l.x, l.z) + .5, l.z), 30, { speed: 3, life: 1, size: .35, color: 0xd8b07a, grav: 5, up: 2 }); sfx('coin'); toast('🪵 +' + n + ' Holzscheite (du hast ' + S.wood + '). Verkaufen im Holzladen!', 3000); addXP(6); saveLogs(); save(); }
+  else saveLogs();
+}
+function carryLog(l) { village.remove(l.m); WOOD.logs.splice(WOOD.logs.indexOf(l), 1); WOOD.carry = logMesh(Math.min(3, l.len)); WOOD.carry.userData.len = l.len; WOOD.carry.position.set(0, 1.15, 0); WOOD.carry.scale.setScalar(.7); player.add(WOOD.carry); saveLogs(); S.carryLog = l.len; save(); toast('💪 Schwer! Bring den Stamm zum Holzladen (östlicher Waldrand). Aktion = ablegen.', 3500); }
+function dropLog() { if (!WOOD.carry) return; const len = WOOD.carry.userData.len || 3; player.remove(WOOD.carry); WOOD.carry = null; S.carryLog = 0; spawnLog({ x: P.pos.x + Math.sin(player.rotation.y) * 1.5, z: P.pos.z + Math.cos(player.rotation.y) * 1.5, ry: player.rotation.y + Math.PI / 2, len, hits: 0 }); saveLogs(); save(); }
+function holzShop() {
+  const w = S.wood || 0, logV = WOOD.carry ? Math.round(10 + (WOOD.carry.userData.len || 3) * 5) : 0;
+  const p = panel(`<h2>🪵 Holzladen</h2><p class="say">«Grüezi! Ich bin Sepp. Ich kaufe Holz, so viel du willst. Scheite gibt es 2 🍬 das Stück, ganze Stämme sind mehr wert.»</p><div class="shop">
+  ${S.axe ? '' : '<button class="buy" data-h="axe">🪓 Axt kaufen · 25 🍬<small>Damit kannst du Bäume fällen und Holz hacken</small></button>'}
+  ${S.axe === 1 ? '<button class="buy" data-h="axe2">⚒️ Grosse Axt · 90 🍬<small>Bäume fallen 2 Schläge schneller</small></button>' : ''}
+  ${w ? `<button class="buy" data-h="sell">🪵 ${w} Scheite verkaufen · ${w * 2} 🍬</button>` : ''}
+  ${logV ? `<button class="buy" data-h="log">🌲 Ganzen Stamm verkaufen · ${logV} 🍬<small>Ein ganzer Stamm bringt mehr als gehackt</small></button>` : ''}
+  </div><p style="font-size:.78rem;opacity:.75">Tipp: Gefällte Bäume wachsen nach ein paar Stunden wieder nach.</p><button class="btn ghost" data-close>Tschüss!</button>`, 'wide');
+  p.addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (!b) return; const h = b.dataset.h;
+    if (h === 'axe') { if (S.candy < 25) return toast('Du brauchst 25 Zuckerstangen.'); addCandy(-25); S.axe = 1; sfx('rank'); toast('🪓 Axt gekauft! Geh zu einem Baum und drück Aktion.', 3500); }
+    if (h === 'axe2') { if (S.candy < 90) return toast('Du brauchst 90 Zuckerstangen.'); addCandy(-90); S.axe = 2; sfx('rank'); toast('⚒️ Grosse Axt! Jetzt geht es schneller.'); }
+    if (h === 'sell') { addCandy(w * 2); addXP(Math.ceil(w / 2)); S.wood = 0; sfx('coin'); toast('💰 Verkauft: +' + w * 2 + ' 🍬'); }
+    if (h === 'log') { player.remove(WOOD.carry); WOOD.carry = null; S.carryLog = 0; addCandy(logV); addXP(10); sfx('coin'); toast('💰 Stamm verkauft: +' + logV + ' 🍬'); }
+    save(); hud(); holzShop(); });
+}
+
+// ================= Wichtelmobil: Zusammenstösse, Rauch, Feuer, Explosion =================
+const CRASH = { cd: 0, light: null, wreckAt: null, shake: 0, warn: 0 };
+function mobHP() { return typeof S.mobHP === 'number' ? S.mobHP : 100; }
+function charMobil(m, on) { if (!m) return; const ch = new THREE.MeshStandardMaterial({ color: 0x1a1612, roughness: 1 }); m.traverse(o => { if (!o.isMesh) return; if (on) { if (!o.userData.m0) o.userData.m0 = o.material; o.material = ch; } else if (o.userData.m0) { o.material = o.userData.m0; o.userData.m0 = null; } }); }
+function hpBar() { let e = $('#mobhp'); if (!e) { e = document.createElement('div'); e.id = 'mobhp'; e.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 58px);transform:translateX(-50%);width:150px;height:9px;border-radius:6px;background:#0008;border:1px solid #fff5;z-index:30;overflow:hidden;display:none;pointer-events:none'; e.innerHTML = '<i style="display:block;height:100%;width:100%;background:#5ad06a;transition:width .3s"></i>'; document.body.appendChild(e); } const fly = P.mode === 'fly' || P.mode === 'tfly'; e.style.display = fly && mobHP() < 100 ? 'block' : 'none'; const h = mobHP(); e.firstChild.style.width = h + '%'; e.firstChild.style.background = h > 60 ? '#5ad06a' : h > 30 ? '#ffb030' : '#ff3a2a'; }
+function mobDamage(n, m, why) {
+  if (CRASH.cd > 0 || n <= 0) return; CRASH.cd = .7; const h0 = mobHP(); S.mobHP = Math.max(0, h0 - n); CRASH.shake = Math.min(1, n / 30);
+  haptic(Math.min(120, 30 + n * 2)); try { noiseBurst(.25, 500, .5); tone(80, .2, 'sawtooth', .12); } catch (e) { }
+  FX.emit(m.position.clone(), 26, { speed: 5, life: .7, size: .35, glow: 1, color: 0xffc060, grav: 4, up: 1 });
+  if (S.mobHP <= 0) return mobExplode(m);
+  if (h0 > 60 && S.mobHP <= 60) toast('💨 Autsch! Das Wichtelmobil raucht!', 2500);
+  else if (h0 > 30 && S.mobHP <= 30) toast('🔥 Das Wichtelmobil BRENNT! Schnell landen, sonst explodiert es!', 3500);
+  else toast(why || '💥 Bumm! Pass auf, wohin du fliegst!', 1800);
+  save();
+}
+function mobEffects(dt, m) {
+  CRASH.cd -= dt; const h = mobHP(); hpBar();
+  if (CRASH.shake > 0) { CRASH.shake -= dt * 2; camera.position.x += (Math.random() - .5) * CRASH.shake * .6; camera.position.y += (Math.random() - .5) * CRASH.shake * .6; }
+  if (!m) return;
+  if (h <= 60 && Math.random() < dt * (h <= 30 ? 30 : 12)) FX.emit(m.position.clone().setY(m.position.y + .8), 1, { speed: .6, life: 1.8, size: .9, color: 0x3a3a3a, grav: -1.5 });
+  if (h <= 30) { if (Math.random() < dt * 40) FX.emit(m.position.clone().setY(m.position.y + .6), 1, { speed: 1, life: .5, size: .6, glow: 1, color: Math.random() < .5 ? 0xff6a20 : 0xffd040, grav: -3 });
+    if (!CRASH.light) { CRASH.light = new THREE.PointLight(0xff7a30, 30, 18, 1.5); CRASH.light.position.set(0, 1.5, 0); } if (CRASH.light.parent !== m) m.add(CRASH.light); CRASH.light.intensity = 20 + Math.random() * 25;
+    if (P.mode === 'fly' || P.mode === 'tfly') { S.mobHP = Math.max(0, h - dt * 1.2); if (S.mobHP <= 0) mobExplode(m); else if (T - CRASH.warn > 8) { CRASH.warn = T; toast('🔥 Es brennt! Lande schnell!', 1800); } } }
+  else if (CRASH.light && CRASH.light.parent) CRASH.light.parent.remove(CRASH.light);
+}
+function mobExplode(m) {
+  S.mobHP = 0; CRASH.shake = 1.4; haptic([80, 40, 160]); try { noiseBurst(1.4, 180, .9); tone(55, .8, 'sawtooth', .2); tone(40, 1.2, 'sine', .25, .1); } catch (e) { }
+  const p = m.position.clone(); for (let i = 0; i < 4; i++) setTimeout(() => FX.emit(p.clone().add(new THREE.Vector3((Math.random() - .5) * 2, Math.random() * 2, (Math.random() - .5) * 2)), 50, { speed: 9, life: 1.3, size: 1.1, glow: 1, color: [0xff4a10, 0xffb030, 0xfff0a0, 0x555555][i], grav: i === 3 ? -1 : 2, up: 2 }), i * 90);
+  if (CRASH.light && CRASH.light.parent) CRASH.light.parent.remove(CRASH.light);
+  charMobil(m, true); S.mobWreck = 1; save();
+  if (P.mode === 'fly') { const gy = W.H(p.x, p.z); m.remove(player); player.scale.setScalar(1); village.add(player); P.mode = 'walk'; P.pos.set(p.x, Math.max(p.y, gy), p.z); P.vy = 7; P.onG = false; m.position.set(p.x, gy + .4, p.z); m.rotation.set(.12, m.rotation.y, .22); CRASH.wreckAt = m.position.clone(); $('#btnJ').textContent = '⤒'; $('#btnD').classList.remove('on'); }
+  else if (P.mode === 'tfly') { landTownFly(); TF.wreck = true; }
+  toast('💥💥 BUMM! Das Wichtelmobil ist explodiert! Du bist zum Glück mit der Mütze abgesprungen. Reparieren kostet 20 🍬.', 6000);
+}
+function mobRepair(m) { if (S.candy < 20) { toast('🔧 Die Reparatur kostet 20 Zuckerstangen. Verdien dir welche (z. B. mit Holz)!', 3500); return false; } addCandy(-20); S.mobHP = 100; S.mobWreck = 0; TF.wreck = false; charMobil(mobil, false); if (TF.m) charMobil(TF.m, false); CRASH.wreckAt = null; mobil.position.set(W.PAD.x, W.H(W.PAD.x, W.PAD.z) + .7, W.PAD.z); mobil.rotation.set(0, Math.PI, 0); sfx('rank'); toast('🔧 Ruedi hat das Wichtelmobil repariert! Es steht wieder wie neu da.', 3500); save(); return true; }
+// Zusammenstösse im Wichteldorf (Häuser, Bäume, Weihnachtsbaum, Boden)
+const _prevMob = new THREE.Vector3();
+function mobCollide(dt) {
+  const m = mobil, p = m.position; let hit = null;
+  for (const c of colliders) { if (c.top === undefined || c.top > 500) continue; const dx = p.x - c.x, dz = p.z - c.z; if (Math.abs(dx) > c.hw + c.hd + 2 || Math.abs(dz) > c.hw + c.hd + 2) continue; const cs = Math.cos(c.ry), sn = Math.sin(c.ry), lx = dx * cs - dz * sn, lz = dx * sn + dz * cs; if (Math.abs(lx) < c.hw + .9 && Math.abs(lz) < c.hd + .9 && p.y < topAt(c, dx, dz) + .3) { hit = '🏠 Krach! Mitten in ein Haus!'; break; } }
+  if (!hit && Math.hypot(p.x, p.z) < 5 && p.y < 17) hit = '🎄 Bumm! In den grossen Weihnachtsbaum!';
+  if (!hit) for (const t of WOOD.trees) { if (t.gone) continue; const dx = p.x - t.x, dz = p.z - t.z; if (Math.abs(dx) > 4 || Math.abs(dz) > 4) continue; const gy = W.H(t.x, t.z), rel = (p.y - gy) / t.h; if (rel < 1 && Math.hypot(dx, dz) < (2.4 * t.sc) * (1 - rel) + .6) { hit = '🌲 Zack! In einen Baum!'; t.shake = .5; break; } }
+  if (hit) { const v = F.speed; mobDamage(Math.round(8 + v * 1.1), m, hit); p.copy(_prevMob); F.yaw += Math.PI * .75; F.pitch = .35; F.speed = Math.max(6, v * .35); }
+
+  _prevMob.copy(p);
+}
+
+woodInit(); if (S.mobWreck) charMobil(mobil, true);
 // Ganzjährig: Ein neues Kapitel pro Tag, sobald das vorherige fertig ist (kein Adventskalender)
 function storyDayOk(ch) { if (!ch || ch.day === undefined || ch.day === 0 || QP.has('alle')) return true; const i = Q.indexOf(ch), prev = (S.chDone || {})[i - 1]; return !prev || prev !== today(); }
 function clueMesh() { const g = new THREE.Group(); const c = new THREE.Mesh(new THREE.OctahedronGeometry(.32, 0), new THREE.MeshStandardMaterial({ color: 0xbfeaff, emissive: 0x6fd6ff, emissiveIntensity: 1.6, roughness: .1, metalness: .3, transparent: true, opacity: .9 })); c.scale.y = 1.6; c.position.y = .5; g.add(c); g.userData.spin = true; return g; }
@@ -1635,7 +1768,7 @@ function frame(now) {
   if (P.scene === village) { updateFauna(dt); updateSkate(dt); }
   if (P.scene === village) { for (const o of EXPL.objs) if (o.parent && o.userData.kind === 'cr') { o.rotation.y += dt * 1.5; o.position.y += Math.sin(T * 2 + o.userData.i) * .003; } if (P.mode === 'walk' && Math.random() < .2) viewCheck(); }
   // Sterne
-  updateBalls(dt); FX.update(dt); if (P.mode === 'walk' || P.mode === 'fly') updateQuest(dt); try { updateTeam(dt); } catch (e) { }
+  updateBalls(dt); FX.update(dt); if (P.mode === 'walk' || P.mode === 'fly') updateQuest(dt); try { updateTeam(dt); } catch (e) { } try { if (P.scene === village) { updateWood(dt); if (P.mode !== 'fly') mobEffects(dt, mobil); else mobEffects(dt, mobil); } } catch (e) { console.error(e); }
   for (const s of starMeshes) if (s.visible) { s.rotation.y += dt * 2; s.position.y += Math.sin(T * 2 + s.userData.i) * .004; if (P.mode === 'walk' && s.position.distanceTo(player.position.clone().setY(player.position.y + .8)) < 1.4) collectStar(s); }
   // NPC
   { const ph = day > .3 ? 'tag' : day > .02 ? 'abend' : 'nacht'; if (ph !== PHASE) { PHASE = ph; npcs.forEach(n => { if (!n.d.stay) { n.target = null; n.wait = Math.random() * 3; } }); if (inVillage && P.mode === 'walk') toast(ph === 'tag' ? '☀️ Der Wichtel-Tag beginnt: Alle gehen an die Arbeit.' : ph === 'abend' ? '🌆 Feierabend! Die Wichtel bummeln durchs Dorf.' : '🌙 Nacht im Dorf: Die meisten Wichtel gehen schlafen. Zeit für Streiche bei den Menschen!', 3500); } }
@@ -1720,7 +1853,7 @@ function frame(now) {
 }
 ensureDay(); hud(); needs(); festivals(); renderTool(); $('#mission').addEventListener('click', () => $('#mission').classList.toggle('mini')); title();
 requestAnimationFrame(frame);
-window.__dbg = { K0, placeStory, TEAM, SCN, STP, colliders, circles, W, setDay2: v => { dayT = v; }, getDay: () => dayT, TR, travelTo, getTOWN: () => TOWN, worldMap, waitExpress, enterBuilding, exitBuilding, REG, getIN: () => IN, Q, qState, setupStep, stepDone, questEvent, questTalk, QS, targets, npcs, throwBall, renderer, village, S, P, V, MS, startMission, endMission, useTool, S, setDay: v => { dayT = v; }, get TOWN() { return TOWN; }, getTRV: () => TRV, startFly, land, JOBS, toggleMap, CAM, interact, findNear: () => near };
+window.__dbg = { WOOD, CRASH, mobDamage, mobRepair, woodNear, chopTree, chopLog, holzShop, F, mobil, K0, placeStory, TEAM, SCN, STP, colliders, circles, W, setDay2: v => { dayT = v; }, getDay: () => dayT, TR, travelTo, getTOWN: () => TOWN, worldMap, waitExpress, enterBuilding, exitBuilding, REG, getIN: () => IN, Q, qState, setupStep, stepDone, questEvent, questTalk, QS, targets, npcs, throwBall, renderer, village, S, P, V, MS, startMission, endMission, useTool, S, setDay: v => { dayT = v; }, get TOWN() { return TOWN; }, getTRV: () => TRV, startFly, land, JOBS, toggleMap, CAM, interact, findNear: () => near };
 
 // ================= Freier Flug über echten Städten + Wichtel-Bus =================
 const TF = { m: null, speed: 0, yaw: 0, pitch: 0, roll: 0 }; window.__tf = { start: a => startTownFly(a), land: () => landTownFly(), upd: dt => updateTownFly(dt), TF };
@@ -1762,12 +1895,13 @@ function updateTownFly(dt) {
   const gy = supportY(new THREE.Vector3(m.position.x, m.position.y, m.position.z), TOWN.colliders, TOWN.circles, 0) + 1.6;
   if (m.position.y < gy) { m.position.y = gy; TF.pitch = Math.max(TF.pitch, 0); }
   // nicht durch Hauswände fliegen
-  const pp = new THREE.Vector3(m.position.x, m.position.y - 1, m.position.z); collide(pp, TOWN.colliders, TOWN.circles, 1.2); m.position.x = pp.x; m.position.z = pp.z;
+  const pp = new THREE.Vector3(m.position.x, m.position.y - 1, m.position.z); collide(pp, TOWN.colliders, TOWN.circles, 1.2); const pushed = Math.hypot(pp.x - m.position.x, pp.z - m.position.z); m.position.x = pp.x; m.position.z = pp.z;
+  if (pushed > .05 && TF.speed > 9 && !TF.auto) { mobDamage(Math.round(6 + TF.speed * 1.0), m, '🏠 Krach! In ein Haus geflogen!'); TF.yaw += Math.PI * .75; TF.speed *= .35; TF.pitch = .4; if (P.mode !== 'tfly') return; }
   m.position.y = Math.min(m.position.y, 260);
   const [bx, bz] = townBounds(); if (Math.abs(m.position.x) > bx || Math.abs(m.position.z) > bz) { m.position.x = Math.max(-bx, Math.min(bx, m.position.x)); m.position.z = Math.max(-bz, Math.min(bz, m.position.z)); TF.yaw += Math.PI * dt * 1.5; }
   m.rotation.set(0, 0, 0); m.rotateY(TF.yaw - Math.PI / 2); m.rotateX(TF.roll); m.rotateZ(TF.pitch);
   if (Math.random() < dt * 40) FX.emit(m.position.clone().addScaledVector(dir, -2), 1, { speed: .4, life: 1.2, size: .45, glow: 1, color: [0x9fffd8, 0xffd27a, 0xbfe6ff][Math.floor(Math.random() * 3)], grav: 0 });
-  P.pos.copy(m.position);
+  P.pos.copy(m.position); mobEffects(dt, m);
 }
 // ---------- Wichtel-Bus: viele Wichtel, Halt bei Häusern, du steigst bei Michas Haus aus ----------
 const BUS = { m: null, pax: [], stops: [], i: 0, ph: 'up', t: 0, walkers: [], me: false }; window.__bus = BUS; window.__busUpd = dt => updateBus(dt);
