@@ -2,7 +2,7 @@
 import * as THREE from './three.min.js';
 import { GLTFLoader } from './pp-GLTFLoader.js';
 import * as SU from './pp-SkeletonUtils.js';
-import * as MD from './w3d-models.js?v=52';
+import * as MD from './w3d-models.js?v=53';
 
 const A = { man: null, woman: null, anims: null, fox: null };
 export let ready = false;
@@ -88,6 +88,7 @@ function attach(model, b, obj, wp) {
 const COAT = { coatRed: 0xa8161c, coatGreen: 0x2a6a3e, coatBlue: 0x2c4c8c };
 // ---------- Wichtel ----------
 export function makeWichtel(o = {}) {
+  o = Object.assign({}, o, { female: false }); // alle Wichtel sind Männer
   const src = o.female ? A.woman : A.man, S = .74;
   const r = rig(src, A.clips, S);
   const H = o.female ? 1.767 : 1.81, X = o.female ? .834 : .929;

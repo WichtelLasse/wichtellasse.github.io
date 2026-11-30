@@ -1,11 +1,11 @@
 // Wichtel 3D – Das Leben im Wichteldorf
 import * as THREE from './three.min.js';
-import { makeTextures } from './w3d-tex.js?v=52';
-import * as MD from './w3d-models.js?v=52';
-import * as W from './w3d-world.js?v=52';
-import { Particles, Footprints, candyFly } from './w3d-fx.js?v=52';
-import * as TR from './w3d-travel.js?v=52';
-import * as CH from './w3d-chars.js?v=52';
+import { makeTextures } from './w3d-tex.js?v=53';
+import * as MD from './w3d-models.js?v=53';
+import * as W from './w3d-world.js?v=53';
+import { Particles, Footprints, candyFly } from './w3d-fx.js?v=53';
+import * as TR from './w3d-travel.js?v=53';
+import * as CH from './w3d-chars.js?v=53';
 
 const $ = s => document.querySelector(s);
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
