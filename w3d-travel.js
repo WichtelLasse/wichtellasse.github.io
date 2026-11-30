@@ -1,8 +1,8 @@
 // Weltreise: Städte, Wahrzeichen, Menschen, Flug-Szene
 import * as THREE from './three.min.js';
-import * as MD from './w3d-models.js?v=48';
-import * as CH from './w3d-chars.js?v=48';
-import { makeSky, makeSnowfall, mergeStatic } from './w3d-world.js?v=48';
+import * as MD from './w3d-models.js?v=50';
+import * as CH from './w3d-chars.js?v=50';
+import { makeSky, makeSnowfall, mergeStatic } from './w3d-world.js?v=50';
 
 export const DEST = [
   { id: 'volketswil', name: 'Volketswil', land: 'Schweiz', x: .515, y: .30, style: 'swiss', snow: true },
@@ -263,6 +263,8 @@ export function buildTown(dest) {
   const c2 = T0.colliders.map(c => ({ ...c, x: c.x * SC, z: c.z * SC, hw: c.hw * SC, hd: c.hd * SC, top: c.top >= 999 ? 999 : c.top * SC, roof: c.roof ? { rh: c.roof.rh * SC, half: c.roof.half * SC } : undefined }));
   const ci2 = T0.circles.map(c => ({ ...c, x: c.x * SC, z: c.z * SC, r: c.r * SC }));
   const houses = T0.houses.map(h => ({ ...h, pos: h.pos.clone().multiplyScalar(SC) }));
+  const HG = OSM[dest.id] && OSM[dest.id].hgt, th = HG ? makeTH(HG) : null;
+  if (th) { applyTerrain(world, th); for (const o of scene.children) if (o !== world && !o.isLight && !(o.material && o.material.uniforms) && o.type !== 'Points') o.position.y += th(o.position.x, o.position.z); for (const c of c2) if (c.top < 999) c.top += th(c.x, c.z); for (const c of ci2) if (c.top !== undefined) c.top += th(c.x, c.z); for (const h of houses) h.pos.y = th(h.pos.x, h.pos.z); }
   // Mondlicht folgt dem Wichtel (scharfe Schatten trotz grosser Stadt)
   const moon = scene.children.find(o => o.isDirectionalLight), hemi = scene.children.find(o => o.isHemisphereLight);
   if (moon) { moon.target = new THREE.Object3D(); scene.add(moon.target); }
@@ -301,7 +303,7 @@ export function buildTown(dest) {
         if (p.along) h.position.set(p.off, 0, p.t); else h.position.set(p.t, 0, p.off);
         h.rotation.y = p.along ? (p.dir > 0 ? 0 : Math.PI) : (p.dir > 0 ? Math.PI / 2 : -Math.PI / 2); }
         animateHuman(h, dt, p.sp);
-        if (!hid && d < (LIFE.sneak ? 28 : 50) && ahead > .3 && F.y < 20) { p.st = 'stare'; p.stT = 0; h.userData.bub.visible = true; }
+        if (!hid && d < (LIFE.sneak ? 28 : 50) && ahead > .3 && (LIFE.rel ?? F.y) < 20) { p.st = 'stare'; p.stT = 0; h.userData.bub.visible = true; }
       } else {
         p.stT += dt; h.rotation.y = Math.atan2(dx, dz); animateHuman(h, dt, 0);
         if (p.stT > 1.2 && !p.photo) { p.photo = true; LIFE.flash = h; h.userData.bub.material.map.dispose && 0; }
@@ -314,18 +316,20 @@ export function buildTown(dest) {
       c.visible = dayOn || c.userData.p.night; if (!c.visible) continue; const p = c.userData.p;
       // Bremsen, wenn der Wichtel vor dem Auto auf der Fahrbahn steht
       let fx = p.along ? 0 : p.dir, fz = p.along ? p.dir : 0; if (p.pa) { fx = Math.sin(c.rotation.y); fz = Math.cos(c.rotation.y); } const rx = F.x - c.position.x, rz = F.z - c.position.z, front = rx * fx + rz * fz, lat = Math.abs(rx * fz - rz * fx);
-      const block = front > 0 && front < 70 && lat < 9 && F.y < 6;
+      const block = front > 0 && front < 70 && lat < 9 && (LIFE.rel ?? F.y) < 6;
       p.cur += ((block ? 0 : p.sp) - p.cur) * Math.min(1, dt * (block ? 4 : 1));
       if (block && front < 45 && !p.honked) { p.honked = true; LIFE.honk = c; } if (!block) p.honked = false;
       if (p.pa) { p.t += p.cur * dt * p.dir; if (p.t > p.pa.len) p.t = 0; if (p.t < 0) p.t = p.pa.len; const q = at(p.pa, p.t), ry = q[2] + (p.dir > 0 ? 0 : Math.PI); c.position.set(q[0] + Math.cos(ry) * p.lat * 0 - Math.cos(q[2]) * p.lat, 0, q[1] + Math.sin(q[2]) * p.lat); c.rotation.y = ry; }
       else { p.t += p.cur * dt * p.dir; if (p.t > G.E + 60) p.t = -G.E - 60; if (p.t < -G.E - 60) p.t = G.E + 60; }
       if (p.pa) {} else if (p.along) { c.position.set(p.lane, 0, p.t); c.rotation.y = p.dir > 0 ? 0 : Math.PI; } else { c.position.set(p.t, 0, p.lane); c.rotation.y = p.dir > 0 ? Math.PI / 2 : -Math.PI / 2; }
-      if (Math.hypot(rx, rz) < 10 && F.y < 6) LIFE.bump = c;
+      if (Math.hypot(rx, rz) < 10 && (LIFE.rel ?? F.y) < 6) LIFE.bump = c;
     }
     for (const b of birds) { const d = Math.hypot(F.x - b.position.x, F.z - b.position.z); if (d < 20 || b.userData.fly > 0) { b.userData.fly = (b.userData.fly || 4) - dt; b.position.y += dt * 14; b.position.x += Math.sin(b.rotation.y) * dt * 20; b.position.z += Math.cos(b.rotation.y) * dt * 20; b.rotation.x = Math.sin(t * 30) * .4; if (b.userData.fly <= 0) { b.userData.fly = 0; b.position.copy(b.userData.home); b.rotation.x = 0; } } else { b.rotation.x = Math.sin(t * 9 + b.id) > .7 ? .5 : 0; if (Math.random() < dt * .4) b.rotation.y += (Math.random() - .5) * 2; } b.visible = dayOn || b.userData.fly > 0; }
   });
   if (T0.city) scene.add(life);
-  return { ...T0, colliders: c2, circles: ci2, houses, anim, spawn: T0.spawn.clone().multiplyScalar(SC), pad: T0.pad.clone().multiplyScalar(SC), W: 999 * SC, D: 999 * SC };
+  if (th) { for (const b of birds) { b.userData.home.y = th(b.userData.home.x, b.userData.home.z); b.position.y = b.userData.home.y; } anim.push(() => { for (const o of life.children) if (!birds.includes(o)) o.position.y = th(o.position.x, o.position.z); }); }
+  const sp0 = T0.spawn.clone().multiplyScalar(SC), pd0 = T0.pad.clone().multiplyScalar(SC); if (th) { sp0.y = th(sp0.x, sp0.z); pd0.y = th(pd0.x, pd0.z); }
+  return { ...T0, colliders: c2, circles: ci2, houses, anim, spawn: sp0, pad: pd0, W: 999 * SC, D: 999 * SC, th };
 }
 
 // ================= Neue Städte: echtes Strassennetz in Metern =================
@@ -549,7 +553,21 @@ export function buildCity(dest) {
 
 // ================= Echte Orte aus OpenStreetMap (© OpenStreetMap-Mitwirkende, ODbL) =================
 export const OSM = {};
-export function loadOSM(id) { if (!(id in OSM)) OSM[id] = fetch('osm-' + id + '.json?v=3').then(r => r.ok ? r.json() : null).then(d => (OSM[id] = d)).catch(() => (OSM[id] = null)); return OSM[id]; }
+export function loadOSM(id) { if (!(id in OSM)) OSM[id] = fetch('osm-' + id + '.json?v=4').then(r => r.ok ? r.json() : null).then(d => id === 'volketswil' && d ? fetch('hgt-volketswil.json?v=1').then(r => r.ok ? r.json() : null).then(h => { d.hgt = h; return d; }).catch(() => d) : d).then(d => (OSM[id] = d)).catch(() => (OSM[id] = null)); return OSM[id]; }
+// Echte Höhen (swissALTI3D) als Funktion in Szenen-Einheiten
+function makeTH(G) { const { step, x0, z0, nx, nz, h } = G; return (X, Z) => { let fx = (X / SC - x0) / step, fz = (Z / SC - z0) / step; fx = Math.max(0, Math.min(nx - 1.001, fx)); fz = Math.max(0, Math.min(nz - 1.001, fz)); const i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, r0 = h[j], r1 = h[j + 1]; return ((r0[i] * (1 - u) + r0[i + 1] * u) * (1 - v) + (r1[i] * (1 - u) + r1[i + 1] * u) * v) * SC / 1.05; }; }
+function applyTerrain(root, th) {
+  root.updateMatrixWorld(true); const v = new THREE.Vector3(), inv = new THREE.Matrix4(), mm = new THREE.Matrix4(), done = new Set();
+  root.traverse(o => {
+    if (o.isInstancedMesh) { inv.copy(o.matrixWorld).invert(); for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, mm); const w = mm.clone().premultiply(o.matrixWorld); v.setFromMatrixPosition(w); const dy = th(v.x, v.z); w.elements[13] += dy; o.setMatrixAt(i, w.premultiply(inv)); } o.instanceMatrix.needsUpdate = true; o.frustumCulled = false; return; }
+    if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
+    let g = o.geometry; if (g.type === 'PlaneGeometry' && g.parameters && g.parameters.widthSegments === 1 && g.parameters.width > 500) { const p = g.parameters; g = o.geometry = new THREE.PlaneGeometry(p.width, p.height, Math.ceil(p.width / 25), Math.ceil(p.height / 25)); }
+    if (done.has(g)) { g = o.geometry = g.clone(); } done.add(g);
+    const pos = g.attributes.position; inv.copy(o.matrixWorld).invert();
+    for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld); v.y += th(v.x, v.z); v.applyMatrix4(inv); pos.setXYZ(i, v.x, v.y, v.z); }
+    pos.needsUpdate = true; g.computeBoundingSphere(); g.computeBoundingBox(); if (g.attributes.normal && g.type !== 'PlaneGeometry') { } else g.computeVertexNormals();
+  });
+}
 const LMLL = { eiffel: [48.8584, 2.2945], bigben: [51.5007, -0.1246], grossmuenster: [47.3700, 8.5441] };
 const CEN = { volketswil: [47.3905, 8.6905], zuerich: [47.3702, 8.5437], paris: [48.8570, 2.2970], london: [51.5005, -0.1255], newyork: [40.7580, -73.9855], tokio: [35.6595, 139.7005], berge: [46.0215, 7.7485] };
 function ribbon(pts, w, y, vScale = 4) { // Polylinie -> Band (Strasse, Weg)
@@ -702,6 +720,16 @@ export function buildCityOSM(dest, D) {
   const carCols = [0xc4161c, 0x2a4a8a, 0xe8e8e8, 0x1a1a1a, 0x4a6a3a, 0x8a8e94, 0xd8a62a, 0x6a2a5a];
   parked.slice(0, 40).forEach(([x, z, ry], i) => { const c = carGeo(C.taxi && i % 3 === 0 ? 0xf4c20d : carCols[i % 8], C.taxi && i % 3 === 0 ? 'taxi' : null); c.position.set(x, 0, z); c.rotation.y = ry; scene.add(c); colliders.push({ x, z, hw: 1, hd: 2.3, ry: -ry, top: 1.7 }); });
   if (D.t || D.f || D.n) realDetails(D, scene, colliders, circles, snow, scene.userData.cells);
+  // Zebrastreifen (in der Schweiz gelb) an den echten Fussgängerstreifen
+  { const cr = (D.n || []).filter(n => n[0] === 'cross'), segs = []; for (const [w, kind, , f] of D.r || []) if (kind === 0 || kind === 2) for (let i = 0; i + 3 < f.length; i += 2) segs.push([f[i], f[i + 1], f[i + 2], f[i + 3], w]);
+    const list = []; for (const [, x, z] of cr) { let best = null, bd = 49; for (const s of segs) { const dx = s[2] - s[0], dz = s[3] - s[1], L2 = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / L2)), px = s[0] + dx * u, pz = s[1] + dz * u, d = (px - x) ** 2 + (pz - z) ** 2; if (d < bd) { bd = d; best = [px, pz, dx, dz, s[4]]; } } if (!best) continue; const [px, pz, dx, dz, w] = best, L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, ry = Math.atan2(ux, uz); for (let o = -w / 2 + .5; o <= w / 2 - .4; o += 1) list.push([px - uz * o, pz + ux * o, ry]); }
+    if (list.length) { const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(.5, 3).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: snow ? 0xd8c040 : 0xf2d21a, roughness: .7, polygonOffset: true, polygonOffsetFactor: -4 }), list.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0); list.forEach(([x, z, ry], i) => { q.setFromAxisAngle(up, ry); m.compose(new THREE.Vector3(x, .08, z), q, new THREE.Vector3(1, 1, 1)); im.setMatrixAt(i, m); }); im.receiveShadow = true; scene.add(im); } }
+  // Parkplätze: Belag, weisse Markierungen, ein paar parkierte Autos
+  for (const f of D.pk || []) { const pts = []; for (let i = 0; i + 1 < f.length; i += 2) pts.push([f[i], f[i + 1]]); if (pts.length < 3) continue; const bb = obb(pts); if (!bb || bb.L < 6 || bb.W < 4.5) continue;
+    grp.add(new THREE.Mesh(polyShapeGeo(f, .045), M3('parkasph', snow ? 0x8a8c94 : 0x5a5c62, { map: MD.photo('asph', 'd', [.2, .2]), polygonOffset: true, polygonOffsetFactor: -1 })));
+    const c = Math.cos(bb.a), s = Math.sin(bb.a), lm = M3('parkline', 0xf0f0e8, { polygonOffset: true, polygonOffsetFactor: -3 }), rows = bb.W > 11 ? [-1, 1] : [-1], dep = Math.min(5, bb.W / (rows.length) - .3);
+    for (const r of rows) for (let u = -bb.L / 2 + .3; u <= bb.L / 2 - .2; u += 2.6) { const v = r * (bb.W / 2 - dep / 2), x = bb.x + u * c - v * s, z = bb.z + u * s + v * c; const g = new THREE.PlaneGeometry(.12, dep).rotateX(-Math.PI / 2).rotateY(-bb.a); g.translate(x, .065, z); grp.add(new THREE.Mesh(g, lm));
+      const k = Math.sin(x * 12.9 + z * 78.2) * 43758.5; if (k - Math.floor(k) < .45 && u + 2.6 <= bb.L / 2) { const uu = u + 1.3, cx = bb.x + uu * c - v * s, cz = bb.z + uu * s + v * c, cars = [0xc4161c, 0x2a4a8a, 0xe8e8e8, 0x1a1a1a, 0x4a6a3a, 0x8a8e94]; const car = carGeo(cars[Math.floor((k - Math.floor(k)) * 13) % 6]); car.position.set(cx, 0, cz); car.rotation.y = -bb.a + (r > 0 ? 0 : Math.PI); scene.add(car); colliders.push({ x: cx, z: cz, hw: 1, hd: 2.3, ry: -bb.a, top: 1.7 }); } } }
   // Wahrzeichen am echten Ort
   if (dest.landmark) { const lm = landmark(dest.landmark); const box = new THREE.Box3().setFromObject(lm), hh = box.max.y - box.min.y; const want = { eiffel: 300, bigben: 96, liberty: 93, grossmuenster: 64, pagoda: 48, matterhorn: 900, station: 14 }[dest.landmark] || 40; const k = want / Math.max(1, hh); lm.scale.setScalar(k); const p = myLm || (dest.landmark === 'matterhorn' ? [300, -1400] : [EXT * .8, -EXT * .8]); lm.position.set(p[0], 0, p[1]); scene.add(lm); const sz = (lm.userData.size || 8) * k; colliders.push({ x: p[0], z: p[1], hw: Math.min(sz, 40), hd: Math.min(sz, 40), ry: 0, top: 999 }); if (lm.userData.anim) anim.push(lm.userData.anim); houses.landmark = new THREE.Vector3(p[0], 0, p[1]); }
   if (snow) { const sn = makeSnowfall(900); scene.add(sn); anim.push((t, dt) => sn.userData.update(dt, LIFE.focus.x, LIFE.focus.z, t)); }

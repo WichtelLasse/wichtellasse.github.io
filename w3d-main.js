@@ -1,11 +1,11 @@
 // Wichtel 3D – Das Leben im Wichteldorf
 import * as THREE from './three.min.js';
-import { makeTextures } from './w3d-tex.js?v=48';
-import * as MD from './w3d-models.js?v=48';
-import * as W from './w3d-world.js?v=48';
-import { Particles, Footprints, candyFly } from './w3d-fx.js?v=48';
-import * as TR from './w3d-travel.js?v=48';
-import * as CH from './w3d-chars.js?v=48';
+import { makeTextures } from './w3d-tex.js?v=50';
+import * as MD from './w3d-models.js?v=50';
+import * as W from './w3d-world.js?v=50';
+import { Particles, Footprints, candyFly } from './w3d-fx.js?v=50';
+import * as TR from './w3d-travel.js?v=50';
+import * as CH from './w3d-chars.js?v=50';
 
 const $ = s => document.querySelector(s);
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -106,12 +106,12 @@ function music() { let t = AC.currentTime + 1; const loop = () => { if (!AC) ret
 // ================= Grafik =================
 const renderer = new THREE.WebGLRenderer({ antialias: GFX !== 'fast', powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, GFX === 'fast' ? 1.25 : 2));
-const PRMIN = GFX === 'fast' ? .75 : Math.min(devicePixelRatio || 1, isTouch ? 1.3 : 1);
+const PRMIN = GFX === 'fast' ? .85 : Math.min(devicePixelRatio || 1, isTouch ? 1.5 : 1);
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = !QP.has('ns') && GFX !== 'fast'; renderer.shadowMap.type = LOW ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 // Umgebungslicht für echte Spiegelungen (Autos, Fenster, Eis)
 const ENV = (() => { const es = new THREE.Scene(); const sg = new THREE.SphereGeometry(10, 32, 16); const c = new Float32Array(sg.attributes.position.count * 3); for (let i = 0; i < sg.attributes.position.count; i++) { const y = sg.attributes.position.getY(i) / 10; const top = [.16, .24, .42], hor = [.55, .5, .55], gnd = [.12, .13, .16]; const k = y > 0 ? y : -y, a = y > 0 ? top : gnd; for (let j = 0; j < 3; j++) c[i * 3 + j] = hor[j] + (a[j] - hor[j]) * Math.pow(k, .6); } sg.setAttribute('color', new THREE.BufferAttribute(c, 3)); es.add(new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide }))); const pm = new THREE.PMREMGenerator(renderer); const rt = pm.fromScene(es, .04); pm.dispose(); return rt.texture; })();
-const PRMAX = renderer.getPixelRatio(); let PR = PRMAX, fpsAcc = 0, fpsN = 0, PREVF = 0;
+const QUAL = { fps: 60, slow: 0 }; const PRMAX = renderer.getPixelRatio(); let PR = PRMAX, fpsAcc = 0, fpsN = 0, PREVF = 0;
 if (QP.has('ns')) renderer.setPixelRatio(.5);
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1; renderer.outputColorSpace = THREE.SRGBColorSpace;
 $('#game').appendChild(renderer.domElement);
@@ -121,7 +121,7 @@ addEventListener('resize', fit); addEventListener('orientationchange', () => set
 ['gesturestart', 'gesturechange', 'dblclick'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
 document.addEventListener('touchmove', e => { if (!e.target.closest('.panel,.tbox,#taskbox')) e.preventDefault(); }, { passive: false });
 
-MD.setTextures(makeTextures()); MD.setRig(CH);
+MD.setAniso(Math.min(renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 4, LOW ? 4 : 12)); MD.setTextures(makeTextures()); MD.setRig(CH);
 if (!QP.has('proc')) {
   const ld = document.createElement('div'); ld.id = 'loading'; ld.style.cssText = 'position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#05070d;color:#ffd27a;font:700 20px system-ui;gap:14px'; ld.innerHTML = '<div>🎄 Die Wichtel ziehen sich an …</div><div style="width:220px;height:8px;border-radius:6px;background:#1c2540;overflow:hidden"><i id="ldbar" style="display:block;height:100%;width:5%;background:#ffd27a;transition:width .3s"></i></div>'; document.body.appendChild(ld);
   try { await CH.load('', f => { const b = document.getElementById('ldbar'); if (b) b.style.width = (5 + f * 95) + '%'; }); } catch (e) { console.warn('Figuren konnten nicht geladen werden', e); }
@@ -152,7 +152,7 @@ const STEPS = new Footprints(village, LOW ? 120 : 220);
 let composer = null, renderPass = null;
 if (!LOW && !QP.has('nobloom')) {
   Promise.all([import('./pp-EffectComposer.js'), import('./pp-RenderPass.js'), import('./pp-UnrealBloomPass.js'), import('./pp-OutputPass.js')]).then(([E, R, U, O]) => {
-    composer = new E.EffectComposer(renderer); renderPass = new R.RenderPass(village, camera); composer.addPass(renderPass);
+    const rt = new THREE.WebGLRenderTarget(innerWidth * renderer.getPixelRatio(), innerHeight * renderer.getPixelRatio(), { type: THREE.HalfFloatType, samples: renderer.capabilities.isWebGL2 ? 4 : 0 }); composer = new E.EffectComposer(renderer, rt); renderPass = new R.RenderPass(village, camera); composer.addPass(renderPass);
     composer.addPass(new U.UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), .55, .5, .82)); composer.addPass(new O.OutputPass());
     composer.setSize(innerWidth, innerHeight);
   }).catch(() => { composer = null; });
@@ -367,6 +367,7 @@ function topAt(c, dx, dz) {
   return c.top + .3 + c.roof.rh * Math.max(0, 1 - Math.abs(lx) / c.roof.half);
 }
 // Worauf steht der Wichtel? Boden, Kiste, Bank, Dach …
+function tgy(x, z) { return TOWN && TOWN.th && P.scene === TOWN.scene ? TOWN.th(x, z) : 0; }
 function supportY(p, cols, circs, base) {
   let g = base;
   for (const c of cols) {
@@ -448,7 +449,7 @@ function findNear() {
     if (Math.hypot(P.pos.x - W.PAD.x, P.pos.z - W.PAD.z) < 5.5) return { t: 'mobil', label: 'Ins Wichtelmobil steigen' };
     if (hay.length) for (const h of hay) if (h.position.distanceTo(P.pos) < 2) return { t: 'hay', h, label: 'Futter aufheben' };
   } else if (P.mode === 'tfly' && TOWN) {
-    const gy = supportY(new THREE.Vector3(TF.m.position.x, 999, TF.m.position.z), TOWN.colliders, TOWN.circles, 0); if (TF.m.position.y - gy < 16) return { t: 'tland', label: 'Hier landen' };
+    const gy = supportY(new THREE.Vector3(TF.m.position.x, 999, TF.m.position.z), TOWN.colliders, TOWN.circles, tgy(TF.m.position.x, TF.m.position.z)); if (TF.m.position.y - gy < 16) return { t: 'tland', label: 'Hier landen' };
   } else if (P.mode === 'bus' && BUS.ph === 'stop') { return { t: 'busout', label: 'Hier aussteigen' };
   } else if (P.mode === 'town' && TOWN) {
     if (QP.has('haus') && TOWN.doors) { let best = null, bd = 3.2; for (const d of TOWN.doors) { const dd = Math.hypot(d[0] * 6.3 - P.pos.x, d[1] * 6.3 - P.pos.z); if (dd < bd) { bd = dd; best = d; } } if (best) return { t: 'sethome', d: best, label: '🏠 Hier wohnt Micha (nur auf diesem Handy speichern)' }; }
@@ -1911,7 +1912,8 @@ function frame(now) {
   updateNeeds(dt); updateWeather(dt); updateFest(dt); updateGear(dt); updatePass(dt); updateAmb(dt);
   { const ws = (P.mode === 'town' || P.mode === 'mission') ? .72 : 1; if (P.mode !== 'express' && P.mode !== 'travel' && player.scale.x !== ws) player.scale.setScalar(ws); }
   // Tag/Nacht (Polarnacht mit kurzer Dämmerung)
-  fpsAcc += now - (PREVF || now); PREVF = now; fpsN++; if (fpsAcc > 2500 && !TEST) { const fps = fpsN * 1000 / fpsAcc; fpsAcc = 0; fpsN = 0; const np = fps < 45 ? Math.max(PRMIN, PR - .2) : fps > 56 ? Math.min(PRMAX, PR + .05) : PR; if (Math.abs(np - PR) > .01) { PR = np; renderer.setPixelRatio(PR); fit(); } }
+  fpsAcc += now - (PREVF || now); PREVF = now; fpsN++; if (fpsAcc > 2000 && !TEST) { const fps = fpsN * 1000 / fpsAcc; fpsAcc = 0; fpsN = 0; QUAL.fps = fps; const np = fps < 48 ? Math.max(PRMIN, PR - .15) : fps > 57 ? Math.min(PRMAX, PR + .1) : PR; if (Math.abs(np - PR) > .01) { PR = np; renderer.setPixelRatio(PR); fit(); if (composer) { composer.setPixelRatio(PR); composer.setSize(innerWidth, innerHeight); } } QUAL.slow = PR <= PRMIN + .01 && fps < 40 ? Math.min(3, QUAL.slow + 1) : fps > 52 ? Math.max(0, QUAL.slow - 1) : QUAL.slow; renderer.shadowMap.autoUpdate = QUAL.slow < 2; }
+  if (!renderer.shadowMap.autoUpdate) { QUAL.f = (QUAL.f || 0) + 1; if (QUAL.f % 3 === 0) renderer.shadowMap.needsUpdate = true; }
   dayT = (dayT + dt / 1440) % 1; S.dayT = dayT; const day = Math.pow(Math.max(0, Math.sin(dayT * Math.PI * 2)), 1.2) * .8; DAYV = day;
   sky.material.uniforms.uTime.value = T; sky.material.uniforms.uNight.value = 1 - day; { const u = sky.material.uniforms.uAur; if (u) { const tg = WX.kind === 'nordlicht' ? 2.6 : WX.kind === 'klar' ? 1.1 : WX.kind === 'sturm' || WX.kind === 'nebel' ? 0 : .5; u.value += (tg - u.value) * Math.min(1, dt * .3); } }
   const SEL = Math.sin(dayT * Math.PI * 2) * .55, SAZ = dayT * Math.PI * 2 + 1.1; SUNDIR.set(Math.cos(SAZ) * Math.cos(SEL), Math.sin(SEL), Math.sin(SAZ) * Math.cos(SEL));
@@ -1944,7 +1946,7 @@ function frame(now) {
     if (inVillage) { collide(P.pos, colliders, circles); const r = Math.hypot(P.pos.x, P.pos.z); if (r > 235) { P.pos.x *= 235 / r; P.pos.z *= 235 / r; } }
     else collide(P.pos, RM.colliders, RM.circles);
     const pushed0 = Math.hypot(P.pos.x - bx0, P.pos.z - bz0);
-    const base = inVillage ? (ice ? .02 : W.H(P.pos.x, P.pos.z)) : 0;
+    const base = inVillage ? (ice ? .02 : W.H(P.pos.x, P.pos.z)) : P.mode === 'town' ? tgy(P.pos.x, P.pos.z) : 0;
     const gy = inVillage ? supportY(P.pos, colliders, circles, base) : supportY(P.pos, RM.colliders, RM.circles, base);
     const jumpHeld = K.Space || holdJ;
     P.coy = P.onG ? .12 : Math.max(0, (P.coy || 0) - dt); if (jumpPressed) P.jbuf = .14; else P.jbuf = Math.max(0, (P.jbuf || 0) - dt);
@@ -2012,7 +2014,7 @@ function frame(now) {
   }
   if (P.mode === 'mission') updateMission(dt);
   if (IN && P.scene === IN.scene) IN.anim.forEach(f => f(T, dt));
-  if (TOWN && P.scene === TOWN.scene) { TR.LIFE.focus.copy(P.pos); TR.LIFE.day = day; TR.LIFE.push = null; TR.LIFE.honk = null; TR.LIFE.bump = null; TR.LIFE.flash = null;
+  if (TOWN && P.scene === TOWN.scene) { TR.LIFE.focus.copy(P.pos); TR.LIFE.rel = P.pos.y - tgy(P.pos.x, P.pos.z); TR.LIFE.day = day; TR.LIFE.push = null; TR.LIFE.honk = null; TR.LIFE.bump = null; TR.LIFE.flash = null;
     TR.LIFE.sneak = P.speed < 4.6; TR.LIFE.hidden = GEAR.invisT > 0 || P.mode !== 'town' || (TOWN.colliders.some(c => c.top < 16 && Math.abs(P.pos.x - c.x) < c.hw + 1.2 && Math.abs(P.pos.z - c.z) < c.hd + 1.2));
     TOWN.anim.forEach(f => f(T, dt));
     if (P.mode === 'town') {
@@ -2040,6 +2042,7 @@ function frame(now) {
   if (P.mode === 'travel') { if (TRV && TRV.self) { dist = 12; pitch = .3; yaw = FL.V.yaw + Math.PI; CAM.yaw += (yaw - CAM.yaw) * .08; } else { dist = 9; pitch = .25; yaw = -Math.PI / 2 + Math.sin(T * .3) * .6; } }
   const cp = new THREE.Vector3(CAM.tgt.x + Math.sin(yaw) * Math.cos(pitch) * dist, CAM.tgt.y + Math.sin(pitch) * dist, CAM.tgt.z + Math.cos(yaw) * Math.cos(pitch) * dist);
   if (inVillage) { const gh = W.H(cp.x, cp.z) + .6; if (cp.y < gh) cp.y = gh; if (P.mode === 'walk' || P.mode === 'build') cp.copy(camBlock(CAM.tgt, cp)); } else { const RMc = P.mode === 'inside' ? IN : P.mode === 'mission' ? MS.kh : null; if (RMc) { cp.x = Math.max(-RMc.W + .6, Math.min(RMc.W - .6, cp.x)); cp.z = Math.max(-RMc.D + .6, Math.min(RMc.D - .6, cp.z)); cp.y = Math.min(cp.y, P.mode === 'inside' ? 3.7 : 10); } }
+  if (TOWN && TOWN.th && P.scene === TOWN.scene) { const gh = TOWN.th(cp.x, cp.z) + 1.5; if (cp.y < gh) cp.y = gh; }
   if (!inVillage && (P.mode === 'town' || P.mode === 'mission' || P.mode === 'inside')) { const RMb = P.mode === 'town' ? TOWN : P.mode === 'mission' ? MS.kh : IN; if (RMb && RMb.colliders) cp.copy(camBlock(CAM.tgt, cp, RMb.colliders)); }
   { const want = cp.distanceTo(CAM.tgt); CAM.cd = CAM.cd === undefined ? want : (want < CAM.cd ? want : CAM.cd + (want - CAM.cd) * Math.min(1, dt * 2.5)); if (CAM.cd < want - .01) cp.sub(CAM.tgt).setLength(CAM.cd).add(CAM.tgt); }
   camera.position.lerp(cp, P.mode === 'title' ? 1 : Math.min(1, dt * 8));
@@ -2059,6 +2062,7 @@ function frame(now) {
   if (P.mode === 'town' && TOWN && TOWN.houses && TOWN.houses.length) { let best = null, bd = 1e9, any = null, ad = 1e9; for (const h of TOWN.houses) { const d = Math.hypot(h.pos.x - P.pos.x, h.pos.z - P.pos.z); if (d < ad) { ad = d; any = h; } if (!h.done && d < bd) { bd = d; best = h; } } const h = best || any; if (h) tt = { txt: '🏠 Kinderhaus' + (h.name ? ': ' + h.name : ''), pos: h.pos }; }
   if (tt && tt.pos) { const dx = tt.pos.x - P.pos.x, dz = tt.pos.z - P.pos.z, a = Math.atan2(dx, dz) - (CAM.yaw + Math.PI); cmp.classList.add('on'); $('#carrow').style.transform = `rotate(${-a}rad)`; $('#ctext').textContent = tt.txt; $('#cdist').textContent = Math.round(Math.hypot(dx, dz)) + ' m'; } else cmp.classList.remove('on');
   CH.tick(Math.min(dt, .1));
+  if (QP.has('qa') && window.__cam) { const c = window.__cam; camera.position.set(c[0], c[1], c[2]); camera.lookAt(c[3], c[4], c[5]); }
   if (QP.has('qa') && window.__look) { const v = window.__look; camera.position.set(P.pos.x, 2.5, P.pos.z); camera.lookAt(P.pos.x + v[0] * 50, 2.5 + v[1] * 50, P.pos.z + v[2] * 50); }
   if (composer && P.scene === village) { renderPass.scene = P.scene; composer.render(); } else renderer.render(P.scene, camera);
   if (!window.__ready) { window.__ready = 1; $('#loading').classList.remove('on'); }
@@ -2072,7 +2076,7 @@ const TF = { m: null, speed: 0, yaw: 0, pitch: 0, roll: 0 }; window.__tf = { sta
 function townBounds() { const o = TOWN && TOWN.dest && TR.OSM[TOWN.dest.id]; const sc = 6.3; return o && o.hx ? [o.hx * sc, o.hz * sc] : [440 * sc, 440 * sc]; }
 function parkTownMobil() {
   if (!TOWN) return; if (!TF.m) TF.m = MD.makeWichtelmobil();
-  TOWN.scene.add(TF.m); TF.m.position.set(TOWN.spawn.x - 3.2, .7, TOWN.spawn.z + 1.5); TF.m.rotation.set(0, 0, 0); TF.m.scale.setScalar(1);
+  TOWN.scene.add(TF.m); TF.m.position.set(TOWN.spawn.x - 3.2, .7 + (TOWN.th ? TOWN.th(TOWN.spawn.x - 3.2, TOWN.spawn.z + 1.5) : 0), TOWN.spawn.z + 1.5); TF.m.rotation.set(0, 0, 0); TF.m.scale.setScalar(1);
 }
 function startTownFly(air) {
   if (!TOWN) return; if (!TF.m || TF.m.parent !== TOWN.scene) parkTownMobil();
@@ -2084,7 +2088,7 @@ function startTownFly(air) {
 }
 function landTownFly() {
   if (!TF.m) return; TF.m.remove(player); player.scale.setScalar(1); TOWN.scene.add(player);
-  const gy = supportY(new THREE.Vector3(TF.m.position.x, 999, TF.m.position.z), TOWN.colliders, TOWN.circles, 0);
+  const gy = supportY(new THREE.Vector3(TF.m.position.x, 999, TF.m.position.z), TOWN.colliders, TOWN.circles, tgy(TF.m.position.x, TF.m.position.z));
   TF.m.position.y = gy + .7; TF.m.rotation.set(0, TF.yaw - Math.PI / 2, 0);
   P.mode = 'town'; P.pos.set(TF.m.position.x + Math.cos(TF.yaw) * 3, gy, TF.m.position.z - Math.sin(TF.yaw) * 3); P.vel.set(0, 0, 0); P.vy = 0; P.onG = false;
   CAM.dist = 8; CAM.pitch = .35; $('#btnJ').textContent = '⤒'; $('#btnD').classList.remove('on'); toast('Gelandet!'); sfx('ok'); haptic(30);
@@ -2096,7 +2100,7 @@ function updateTownFly(dt) {
   TF.takeoff = Math.max(0, (TF.takeoff || 0) - dt);
   let pitchIn = up - down + (TF.takeoff > 0 ? 1 : 0), speedIn = .55 + Math.max(0, iy) * .45 + (iy > .92 ? .6 : 0) - Math.max(0, -iy) * .35;
   if (TF.auto) { const dx = TF.auto.x - TF.m.position.x, dz = TF.auto.z - TF.m.position.z, L = Math.hypot(dx, dz); let dy = Math.atan2(dx, dz) - TF.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; ix = Math.max(-1, Math.min(1, -dy * 2));
-    const gy0 = supportY(new THREE.Vector3(TF.m.position.x, 999, TF.m.position.z), TOWN.colliders, TOWN.circles, 0);
+    const gy0 = supportY(new THREE.Vector3(TF.m.position.x, 999, TF.m.position.z), TOWN.colliders, TOWN.circles, tgy(TF.m.position.x, TF.m.position.z));
     if (L > 60) { pitchIn = TF.m.position.y < 70 ? 1 : TF.m.position.y > 90 ? -1 : 0; speedIn = 1.4; } else { pitchIn = -1; speedIn = Math.max(.25, L / 60); if (TF.m.position.y - gy0 < 2.2) { TF.auto = null; landTownFly(); return; } } }
   const target = 24 * speedIn * ((MOBILS[S.mob] || MOBILS.classic).sp);
   TF.speed += (target - TF.speed) * Math.min(1, dt * 2);
@@ -2104,12 +2108,12 @@ function updateTownFly(dt) {
   TF.pitch += (pitchIn * .6 - TF.pitch) * Math.min(1, dt * 3);
   const dir = new THREE.Vector3(Math.sin(TF.yaw) * Math.cos(TF.pitch), Math.sin(TF.pitch), Math.cos(TF.yaw) * Math.cos(TF.pitch));
   const m = TF.m; m.position.addScaledVector(dir, TF.speed * dt);
-  const gy = supportY(new THREE.Vector3(m.position.x, m.position.y, m.position.z), TOWN.colliders, TOWN.circles, 0) + 1.6;
+  const tg0 = tgy(m.position.x, m.position.z), gy = supportY(new THREE.Vector3(m.position.x, m.position.y, m.position.z), TOWN.colliders, TOWN.circles, tg0) + 1.6;
   if (m.position.y < gy) { m.position.y = gy; TF.pitch = Math.max(TF.pitch, 0); }
   // nicht durch Hauswände fliegen
   const pp = new THREE.Vector3(m.position.x, m.position.y - 1, m.position.z); collide(pp, TOWN.colliders, TOWN.circles, 1.2); const pushed = Math.hypot(pp.x - m.position.x, pp.z - m.position.z); m.position.x = pp.x; m.position.z = pp.z;
   if (pushed > .05 && TF.speed > 9 && !TF.auto) { mobDamage(Math.round(6 + TF.speed * 1.0), m, '🏠 Krach! In ein Haus geflogen!'); TF.yaw += Math.PI * .75; TF.speed *= .35; TF.pitch = .4; if (P.mode !== 'tfly') return; }
-  m.position.y = Math.min(m.position.y, 260);
+  m.position.y = Math.min(m.position.y, tg0 + 260);
   const [bx, bz] = townBounds(); if (Math.abs(m.position.x) > bx || Math.abs(m.position.z) > bz) { m.position.x = Math.max(-bx, Math.min(bx, m.position.x)); m.position.z = Math.max(-bz, Math.min(bz, m.position.z)); TF.yaw += Math.PI * dt * 1.5; }
   m.rotation.set(0, 0, 0); m.rotateY(TF.yaw - Math.PI / 2); m.rotateX(TF.roll); m.rotateZ(TF.pitch);
   if (Math.random() < dt * 40) FX.emit(m.position.clone().addScaledVector(dir, -2), 1, { speed: .4, life: 1.2, size: .45, glow: 1, color: [0x9fffd8, 0xffd27a, 0xbfe6ff][Math.floor(Math.random() * 3)], grav: 0 });
@@ -2129,7 +2133,7 @@ function startBus() {
   while (route.length < Math.min(5, pool.length)) { pool.sort((a, b) => a.pos.distanceTo(cur) - b.pos.distanceTo(cur)); const h = pool.shift(); route.push(h); cur = h.pos; }
   if (micha) route.push(micha);
   BUS.stops = route; BUS.i = 0; BUS.ph = 'up'; BUS.t = 0; BUS.me = false;
-  TOWN.scene.add(BUS.m); BUS.m.position.set(TOWN.spawn.x, 2, TOWN.spawn.z);
+  TOWN.scene.add(BUS.m); BUS.m.position.set(TOWN.spawn.x, TOWN.spawn.y + 2, TOWN.spawn.z);
   if (player.parent) player.parent.remove(player); player.position.set(seats[0][0], seats[0][1], seats[0][2]); player.rotation.set(0, Math.PI / 2, 0); player.scale.setScalar(.56); BUS.m.add(player);
   P.mode = 'bus'; CAM.dist = 16; sfx('bell');
   toast('🚌 Wichtel-Bus! ' + BUS.pax.length + ' Wichtel fahren mit. Nächster Halt: ' + route[0].name, 4200);
@@ -2142,15 +2146,15 @@ function updateBus(dt) {
   if (!st) { // Bus fliegt weg
     m.position.y += dt * 14; m.position.x += Math.sin(m.rotation.y + Math.PI / 2) * dt * 30; m.position.z += Math.cos(m.rotation.y + Math.PI / 2) * dt * 30; if (BUS.t > 6) { TOWN.scene.remove(m); BUS.ph = 'gone'; } return;
   }
-  const sp = busStopPos(st);
-  if (BUS.ph === 'up') { m.position.y += (60 - m.position.y) * Math.min(1, dt * 1.2); if (m.position.y > 50) BUS.ph = 'go'; }
-  else if (BUS.ph === 'go') { const L = fly(sp, 60, 38); if (L < 60) BUS.ph = 'down'; }
-  else if (BUS.ph === 'down') { const L = fly(sp, 1.2, 14); if (L < 1 && m.position.y < 2) { BUS.ph = 'stop'; BUS.t = 0; sfx('ok'); toast('🔔 Halt: ' + st.name + (st.micha ? ' – hier steigst du aus!' : ''), 2600);
-      if (!st.micha) { const n = Math.min(BUS.pax.length, 1 + (BUS.i % 2)); for (let k = 0; k < n; k++) { const w = BUS.pax.pop(); const wp = new THREE.Vector3(); w.getWorldPosition(wp); BUS.m.remove(w); w.scale.setScalar(1); w.position.copy(wp).setY(0); TOWN.scene.add(w); BUS.walkers.push({ w, to: st.pos.clone(), t: 0 }); } }
+  const sp = busStopPos(st), bg = tgy(sp.x, sp.z), bh = Math.max(bg, tgy(m.position.x, m.position.z)) + 60;
+  if (BUS.ph === 'up') { m.position.y += (bh - m.position.y) * Math.min(1, dt * 1.2); if (m.position.y > bh - 10) BUS.ph = 'go'; }
+  else if (BUS.ph === 'go') { const L = fly(sp, bh, 38); if (L < 60) BUS.ph = 'down'; }
+  else if (BUS.ph === 'down') { const L = fly(sp, bg + 1.2, 14); if (L < 1 && m.position.y < bg + 2) { BUS.ph = 'stop'; BUS.t = 0; sfx('ok'); toast('🔔 Halt: ' + st.name + (st.micha ? ' – hier steigst du aus!' : ''), 2600);
+      if (!st.micha) { const n = Math.min(BUS.pax.length, 1 + (BUS.i % 2)); for (let k = 0; k < n; k++) { const w = BUS.pax.pop(); const wp = new THREE.Vector3(); w.getWorldPosition(wp); BUS.m.remove(w); w.scale.setScalar(1); w.position.copy(wp).setY(tgy(wp.x, wp.z)); TOWN.scene.add(w); BUS.walkers.push({ w, to: st.pos.clone(), t: 0 }); } }
       else busExit(); } }
   else if (BUS.ph === 'stop') { if (BUS.t > 4.5 && !BUS.me) { BUS.i++; BUS.ph = 'up'; BUS.t = 0; const nx = BUS.stops[BUS.i]; if (nx) toast('Nächster Halt: ' + nx.name, 2200); } }
   // Wichtel, die ausgestiegen sind, laufen zur Haustür und verschwinden
-  for (const wk of BUS.walkers) { if (!wk.w.parent) continue; const d = wk.to.clone().sub(wk.w.position); d.y = 0; const L = d.length(); wk.t += dt; if (L > .4) { d.normalize(); wk.w.position.addScaledVector(d, dt * 4.2); wk.w.rotation.y = Math.atan2(d.x, d.z); MD.animateWichtel(wk.w, dt, 4.2, {}); } else { wk.w.scale.multiplyScalar(Math.max(0, 1 - dt * 3)); if (wk.w.scale.x < .05) { TOWN.scene.remove(wk.w); } } }
+  for (const wk of BUS.walkers) { if (!wk.w.parent) continue; const d = wk.to.clone().sub(wk.w.position); d.y = 0; const L = d.length(); wk.t += dt; if (L > .4) { d.normalize(); wk.w.position.addScaledVector(d, dt * 4.2); wk.w.position.y = tgy(wk.w.position.x, wk.w.position.z); wk.w.rotation.y = Math.atan2(d.x, d.z); MD.animateWichtel(wk.w, dt, 4.2, {}); } else { wk.w.scale.multiplyScalar(Math.max(0, 1 - dt * 3)); if (wk.w.scale.x < .05) { TOWN.scene.remove(wk.w); } } }
   BUS.pax.forEach((w, i) => MD.animateWichtel(w, dt, 0, { ride: true }));
   if (BUS.me && P.mode === 'bus') P.pos.copy(m.position);
   if (P.mode === 'bus') P.pos.copy(m.position);
@@ -2158,10 +2162,10 @@ function updateBus(dt) {
 function busExit() {
   if (P.mode !== 'bus') return; const st = BUS.stops[BUS.i] || BUS.stops[BUS.stops.length - 1];
   BUS.m.remove(player); player.scale.setScalar(1); TOWN.scene.add(player);
-  const sp = busStopPos(st); P.mode = 'town'; P.pos.set(sp.x, 0, sp.z); P.vel.set(0, 0, 0); P.vy = 0; CAM.dist = 8; CAM.pitch = .35; CAM.yaw = st.ry;
+  const sp = busStopPos(st); P.mode = 'town'; P.pos.set(sp.x, tgy(sp.x, sp.z), sp.z); P.vel.set(0, 0, 0); P.vy = 0; CAM.dist = 8; CAM.pitch = .35; CAM.yaw = st.ry;
   BUS.me = true; BUS.ph = 'stop'; BUS.t = 3; setTimeout(() => { BUS.i = BUS.stops.length; BUS.t = 0; }, 2500);
   toast(st.micha ? '🏠 Du bist bei Michas Haus! Durch die Wichteltür (grüner Ring) kommst du hinein.' : '👋 Ausgestiegen bei ' + st.name + '.', 4200); sfx('bell');
-  if (!TF.m || TF.m.parent !== TOWN.scene) { parkTownMobil(); TF.m.position.set(sp.x + 5, .7, sp.z + 4); }
+  if (!TF.m || TF.m.parent !== TOWN.scene) { parkTownMobil(); TF.m.position.set(sp.x + 5, .7 + tgy(sp.x + 5, sp.z + 4), sp.z + 4); }
 }
 function busTick(dt) { if (BUS.m && BUS.m.parent && P.mode !== 'bus' && BUS.ph !== 'gone') updateBus(dt); }
 
