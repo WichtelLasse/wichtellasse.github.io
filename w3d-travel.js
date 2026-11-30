@@ -740,7 +740,11 @@ function realDetails(D, scene0, colliders, circles, snow, CELLS) {
   const SNOWM = M3('treesnow', 0xf2f6fb);
   // Bäume: Nadelbäume als Tannen, Laubbäume im Winter kahl
   const con = [], dec = [], decG = [];
-  for (const [x, z, h, needle] of D.t || []) { const n = needle || hsh(x, z) < .22; const s = (h ? h / (n ? 10 : 8) : .8 + hsh(x, z, 1) * .7); (n ? con : (snow ? dec : decG)).push([x, z, hsh(x, z, 2) * 6.28, Math.max(.45, Math.min(2.2, s))]); circles.push({ x, z, r: .35 }); }
+  const treesAll = (D.t || []).slice();
+  if (D.ortho) for (const [forest, f] of D.g || []) { if (forest !== 1) continue; const pts = []; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < f.length; i += 2) { pts.push([f[i], f[i + 1]]); x0 = Math.min(x0, f[i]); x1 = Math.max(x1, f[i]); z0 = Math.min(z0, f[i + 1]); z1 = Math.max(z1, f[i + 1]); }
+    const inPoly = (x, z) => { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [xi, zi] = pts[i], [xj, zj] = pts[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi + 1e-9) + xi) c = !c; } return c; };
+    const SP = LOWD ? 11 : 8.5; for (let x = x0; x < x1; x += SP) for (let z = z0; z < z1; z += SP) { const jx = x + (hsh(x, z, 5) - .5) * SP * .8, jz = z + (hsh(x, z, 6) - .5) * SP * .8; if (inPoly(jx, jz)) treesAll.push([jx, jz, 14 + hsh(x, z, 7) * 14, hsh(x, z, 8) < .6 ? 1 : 0]); } }
+  for (const [x, z, h, needle] of treesAll) { const n = needle || hsh(x, z) < .22; const s = (h ? h / (n ? 10 : 8) : .8 + hsh(x, z, 1) * .7); (n ? con : (snow ? dec : decG)).push([x, z, hsh(x, z, 2) * 6.28, Math.max(.45, Math.min(2.2, s))]); circles.push({ x, z, r: .35 }); }
   if (con.length) {
     scene.add(instS(mergedGeo([[new THREE.CylinderGeometry(.18, .28, 2.2, 7), 0, 1.1, 0]]), M3('trunk', 0x4a3424), con, true));
     scene.add(instS(mergedGeo([[new THREE.ConeGeometry(2.6, 4, 10), 0, 3.4, 0], [new THREE.ConeGeometry(2.0, 3.4, 10), 0, 5.4, 0], [new THREE.ConeGeometry(1.3, 3, 10), 0, 7.4, 0]]), M3('needle', 0x23402c, { roughness: .9 }), con, true));

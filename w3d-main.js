@@ -4,7 +4,7 @@ import { makeTextures } from './w3d-tex.js?v=14';
 import * as MD from './w3d-models.js?v=14';
 import * as W from './w3d-world.js?v=14';
 import { Particles, Footprints, candyFly } from './w3d-fx.js?v=14';
-import * as TR from './w3d-travel.js?v=19';
+import * as TR from './w3d-travel.js?v=20';
 import * as CH from './w3d-chars.js?v=14';
 
 const $ = s => document.querySelector(s);
@@ -538,7 +538,7 @@ $('#hBuild').onclick = () => { if (P.mode === 'walk') openBuild(); else toast('B
 function startFly() {
   P.mode = 'fly'; F.yaw = mobil.rotation.y + Math.PI / 2; F.pitch = 0; F.speed = 16; village.remove(player);
   player.position.set(-.5, .55, 0); player.rotation.set(0, Math.PI / 2, 0); player.scale.setScalar(1.2); mobil.add(player);
-  $('#btnJ').textContent = '🚀'; $('#btnD').classList.add('on'); toast('Fliegen: Joystick/WASD lenken & steigen · 🚀 Turbo · Lande auf dem Landeplatz', 4000); tutStep(2); sfx('bell');
+  $('#btnJ').textContent = '🚀'; $('#btnD').classList.add('on'); toast('Fliegen: Joystick/WASD lenken & steigen · 🚀 Turbo · Lande auf dem Landeplatz · Flieg über den Dorfrand hinaus = echtes Volketswil!', 5000); tutStep(2); sfx('bell');
 }
 function land() {
   P.mode = 'walk'; mobil.remove(player); player.scale.setScalar(1); village.add(player);
@@ -555,7 +555,7 @@ function updateFly(dt) {
   const dir = new THREE.Vector3(Math.sin(F.yaw) * Math.cos(F.pitch), Math.sin(F.pitch), Math.cos(F.yaw) * Math.cos(F.pitch));
   mobil.position.addScaledVector(dir, F.speed * dt);
   const gy = Math.max(0, W.H(mobil.position.x, mobil.position.z)) + 1.6; if (mobil.position.y < gy) { mobil.position.y = gy; F.pitch = Math.max(F.pitch, 0); }
-  mobil.position.y = Math.min(mobil.position.y, 120); const r = Math.hypot(mobil.position.x, mobil.position.z); if (r > 360) { mobil.position.x *= 360 / r; mobil.position.z *= 360 / r; F.yaw += Math.PI * dt; }
+  mobil.position.y = Math.min(mobil.position.y, 120); const r = Math.hypot(mobil.position.x, mobil.position.z); if (r > 330 && !F.leaving) { F.leaving = true; setTimeout(() => F.leaving = false, 5000); enterRealWorld(); } if (r > 360) { mobil.position.x *= 360 / r; mobil.position.z *= 360 / r; F.yaw += Math.PI * dt; }
   mobil.rotation.set(0, 0, 0); mobil.rotateY(F.yaw - Math.PI / 2); mobil.rotateX(F.roll); mobil.rotateZ(F.pitch);
   // Ringe
   const ring = rings[S.ringIdx % 12]; if (ring.position.distanceTo(mobil.position) < 5) { S.ringIdx++; S.rings++; addCandy(3); addXP(4); progress('rings'); sfx('star'); if (S.ringIdx % 12 === 0) { addCandy(30); toast('🌌 Ganze Ring-Runde geschafft! +30 🍬'); } ringStyle(); }
@@ -882,7 +882,7 @@ function collectStar(s) { FX.emit(s.position, 40, { speed: 4, life: 1.1, size: .
 
 // ================= Übergänge & Karte =================
 function fade(fn) { const f = $('#fade'); f.classList.add('on'); setTimeout(() => { fn(); setTimeout(() => f.classList.remove('on'), 120); }, 450); }
-function toggleMap() { const m = $('#map'); m.classList.toggle('on'); if (m.classList.contains('on')) drawMap(); }
+function toggleMap() { const m = $('#map'); m.classList.toggle('on'); if (m.classList.contains('on')) { if (realMapInfo() && (P.mode === 'town' || P.mode === 'tfly')) drawRealMap(); else { const c = $('#mapc'); c.classList.remove('real'); c.width = c.height = 800; drawMap(); } } }
 function drawMap() {
   const c = $('#mapc'), x = c.getContext('2d'), s = c.width / 230; x.fillStyle = '#e9f1fb'; x.fillRect(0, 0, c.width, c.height);
   const tx = v => (v + 115) * s; x.fillStyle = '#9ac0dc'; x.beginPath(); x.arc(tx(W.LAKE.x), tx(W.LAKE.z), W.LAKE.r * s, 0, 7); x.fill();
@@ -894,7 +894,7 @@ function drawMap() {
   for (const b of S.built) { x.fillStyle = '#d8a62a'; x.fillRect(tx(b.x) - 2, tx(b.z) - 2, 4, 4); }
   x.save(); x.translate(tx(P.pos.x), tx(P.pos.z)); x.rotate(-player.rotation.y + Math.PI); x.fillStyle = '#ff2a2a'; x.beginPath(); x.moveTo(0, -9); x.lineTo(6, 7); x.lineTo(-6, 7); x.closePath(); x.fill(); x.restore();
 }
-$('#hMap').onclick = toggleMap; $('#map').onclick = toggleMap;
+$('#hMap').onclick = toggleMap; $('#map').onclick = e => { if (e.target.id === 'mapc' && $('#mapc').classList.contains('real')) return; toggleMap(); };
 $('#hTasks').onclick = () => book();
 function book(tab = 'jetzt') {
   ensureDay(); const q = qState(), ch = Q[q.ch], step = ch && ch.steps[q.st];
@@ -1260,10 +1260,10 @@ function parkTownMobil() {
 function startTownFly(air) {
   if (!TOWN) return; if (!TF.m || TF.m.parent !== TOWN.scene) parkTownMobil();
   if (air) TF.m.position.set(P.pos.x, 40, P.pos.z);
-  P.mode = 'tfly'; TF.yaw = (TF.m.rotation.y || 0) + Math.PI / 2; TF.pitch = air ? -.1 : .35; TF.speed = air ? 22 : 10; TF.roll = 0;
+  P.mode = 'tfly'; TF.yaw = (TF.m.rotation.y || 0) + Math.PI / 2; TF.pitch = air ? -.1 : .5; TF.speed = air ? 22 : 10; TF.roll = 0; TF.takeoff = air ? 0 : 1.8; TF.auto = null;
   if (player.parent) player.parent.remove(player); player.position.set(-.5, .55, 0); player.rotation.set(0, Math.PI / 2, 0); player.scale.setScalar(1.2); TF.m.add(player);
-  $('#btnJ').textContent = '🚀'; $('#btnD').classList.add('on'); sfx('bell'); haptic(20);
-  toast(air ? '🛷 Flieg, wohin du willst! Tief über dem Boden erscheint «Hier landen».' : '🛷 Abflug! Joystick/WASD lenken & steigen · 🚀 Turbo · ⬇ sinken', 4200);
+  $('#btnJ').textContent = '⬆'; $('#btnD').classList.add('on'); sfx('bell'); haptic(20);
+  toast('🛷 ⬆ steigen · ⬇ sinken · Joystick lenken (ganz nach vorn = Turbo) · 🗺️ Karte: Ziel antippen = Autopilot · tief über dem Boden: «Hier landen»', 6000);
 }
 function landTownFly() {
   if (!TF.m) return; TF.m.remove(player); player.scale.setScalar(1); TOWN.scene.add(player);
@@ -1273,12 +1273,18 @@ function landTownFly() {
   CAM.dist = 8; CAM.pitch = .35; $('#btnJ').textContent = '⤒'; $('#btnD').classList.remove('on'); toast('Gelandet!'); sfx('ok'); haptic(30);
 }
 function updateTownFly(dt) {
-  const ix = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0) + joy.x, iy = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0) + joy.y;
-  const down = holdD || K.ShiftLeft || K.KeyQ, boost = (K.Space || holdJ) ? 1 : 0;
-  const target = (20 + boost * 26) * ((MOBILS[S.mob] || MOBILS.classic).sp);
+  let ix = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0) + joy.x, iy = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0) + joy.y;
+  const up = (K.Space || holdJ) ? 1 : 0, down = (holdD || K.ShiftLeft || K.KeyQ) ? 1 : 0;
+  if (TF.auto && (Math.abs(joy.x) > .25 || Math.abs(joy.y) > .25 || K.KeyA || K.KeyD || K.KeyW || K.KeyS)) { TF.auto = null; toast('Selber steuern'); }
+  TF.takeoff = Math.max(0, (TF.takeoff || 0) - dt);
+  let pitchIn = up - down + (TF.takeoff > 0 ? 1 : 0), speedIn = .55 + Math.max(0, iy) * .45 + (iy > .92 ? .6 : 0) - Math.max(0, -iy) * .35;
+  if (TF.auto) { const dx = TF.auto.x - TF.m.position.x, dz = TF.auto.z - TF.m.position.z, L = Math.hypot(dx, dz); let dy = Math.atan2(dx, dz) - TF.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; ix = Math.max(-1, Math.min(1, -dy * 2));
+    const gy0 = supportY(new THREE.Vector3(TF.m.position.x, 999, TF.m.position.z), TOWN.colliders, TOWN.circles, 0);
+    if (L > 60) { pitchIn = TF.m.position.y < 70 ? 1 : TF.m.position.y > 90 ? -1 : 0; speedIn = 1.4; } else { pitchIn = -1; speedIn = Math.max(.25, L / 60); if (TF.m.position.y - gy0 < 2.2) { TF.auto = null; landTownFly(); return; } } }
+  const target = 24 * speedIn * ((MOBILS[S.mob] || MOBILS.classic).sp);
   TF.speed += (target - TF.speed) * Math.min(1, dt * 2);
   TF.yaw -= ix * dt * 1.4; TF.roll += (-ix * .5 - TF.roll) * Math.min(1, dt * 4);
-  TF.pitch += ((iy - (down ? 1 : 0)) * .55 - TF.pitch) * Math.min(1, dt * 3);
+  TF.pitch += (pitchIn * .6 - TF.pitch) * Math.min(1, dt * 3);
   const dir = new THREE.Vector3(Math.sin(TF.yaw) * Math.cos(TF.pitch), Math.sin(TF.pitch), Math.cos(TF.yaw) * Math.cos(TF.pitch));
   const m = TF.m; m.position.addScaledVector(dir, TF.speed * dt);
   const gy = supportY(new THREE.Vector3(m.position.x, m.position.y, m.position.z), TOWN.colliders, TOWN.circles, 0) + 1.6;
@@ -1340,3 +1346,50 @@ function busExit() {
   if (!TF.m || TF.m.parent !== TOWN.scene) { parkTownMobil(); TF.m.position.set(sp.x + 5, .7, sp.z + 4); }
 }
 function busTick(dt) { if (BUS.m && BUS.m.parent && P.mode !== 'bus' && BUS.ph !== 'gone') updateBus(dt); }
+
+// ================= Echte Luftbild-Karte mit Ziel antippen =================
+const RMAP = { img: null, id: null, v: null, drag: null }; window.__rmap = RMAP;
+function realMapInfo() { const o = TOWN && TOWN.dest && TR.OSM[TOWN.dest.id]; return o && o.hx && o.ortho ? o : null; }
+function drawRealMap(keepView) {
+  const o = realMapInfo(), c = $('#mapc'), x = c.getContext('2d'), land = innerWidth >= innerHeight; c.width = land ? 960 : 600; c.height = land ? 600 : 900; c.classList.add('real');
+  if (RMAP.id !== TOWN.dest.id) { RMAP.id = TOWN.dest.id; RMAP.img = new Image(); RMAP.img.onload = () => { if ($('#map').classList.contains('on')) drawRealMap(true); }; RMAP.img.src = 'map-' + TOWN.dest.id + '.jpg?v=1'; }
+  const pos = P.mode === 'tfly' ? TF.m.position : P.pos;
+  if (!keepView || !RMAP.v) RMAP.v = { cx: pos.x / 6.3, cz: pos.z / 6.3, s: 1.1 };
+  const V = RMAP.v; V.s = Math.max(.25, Math.min(3.2, V.s)); { const hw = c.width / 2 * V.s, hh = c.height / 2 * V.s; V.cx = hw < o.hx ? Math.max(-o.hx + hw, Math.min(o.hx - hw, V.cx)) : 0; V.cz = hh < o.hz ? Math.max(-o.hz + hh, Math.min(o.hz - hh, V.cz)) : 0; }
+  const tx = v => (v / 6.3 - V.cx) / V.s + c.width / 2, tz = v => (v / 6.3 - V.cz) / V.s + c.height / 2;
+  x.fillStyle = '#1d2a1d'; x.fillRect(0, 0, c.width, c.height);
+  if (RMAP.img.complete && RMAP.img.naturalWidth) { const I = RMAP.img, ppm = I.naturalWidth / (2 * o.hx), mx0 = V.cx - c.width / 2 * V.s, mz0 = V.cz - c.height / 2 * V.s; x.imageSmoothingQuality = 'high'; x.drawImage(I, (mx0 + o.hx) * ppm, (mz0 + o.hz) * ppm, c.width * V.s * ppm, c.height * V.s * ppm, 0, 0, c.width, c.height); }
+  x.font = 'bold 17px system-ui'; x.textAlign = 'center'; x.lineWidth = 4; x.strokeStyle = 'rgba(0,0,0,.75)';
+  for (const h of TOWN.houses) { x.fillStyle = h.micha ? '#ffd27a' : '#9fffd8'; x.beginPath(); x.arc(tx(h.pos.x), tz(h.pos.z), h.micha ? 9 : 6, 0, 7); x.fill(); if (h.micha) { x.strokeText('🏠 Michas Haus', tx(h.pos.x), tz(h.pos.z) - 14); x.fillText('🏠 Michas Haus', tx(h.pos.x), tz(h.pos.z) - 14); } }
+  const ry = P.mode === 'tfly' ? -TF.yaw : -player.rotation.y + Math.PI;
+  if (TF.auto) { x.strokeStyle = '#ffd27a'; x.setLineDash([8, 6]); x.lineWidth = 3; x.beginPath(); x.moveTo(tx(pos.x), tz(pos.z)); x.lineTo(tx(TF.auto.x), tz(TF.auto.z)); x.stroke(); x.setLineDash([]); x.fillStyle = '#ffd27a'; x.beginPath(); x.arc(tx(TF.auto.x), tz(TF.auto.z), 10, 0, 7); x.fill(); }
+  x.save(); x.translate(tx(pos.x), tz(pos.z)); x.rotate(ry + Math.PI); x.fillStyle = '#ff2a2a'; x.strokeStyle = '#fff'; x.lineWidth = 2.5; x.beginPath(); x.moveTo(0, -15); x.lineTo(10, 11); x.lineTo(-10, 11); x.closePath(); x.fill(); x.stroke(); x.restore();
+  // Knöpfe: Zoom und Schliessen
+  RMAP.btn = [{ k: '+', x: 14, y: c.height - 120 }, { k: '−', x: 14, y: c.height - 64 }, { k: '◎', x: 14, y: c.height - 176 }, { k: '✕', x: c.width - 64, y: 14 }];
+  for (const b of RMAP.btn) { x.fillStyle = 'rgba(10,16,30,.8)'; x.beginPath(); x.roundRect(b.x, b.y, 50, 50, 12); x.fill(); x.fillStyle = '#fff'; x.font = 'bold 28px system-ui'; x.fillText(b.k, b.x + 25, b.y + 35); }
+  x.fillStyle = 'rgba(10,16,30,.75)'; x.fillRect(80, c.height - 40, c.width - 160, 30); x.fillStyle = '#fff'; x.font = '600 15px system-ui'; x.fillText('Ziel antippen = hinfliegen und landen · ziehen = verschieben', c.width / 2, c.height - 19);
+  x.font = '11px system-ui'; x.textAlign = 'right'; x.fillStyle = 'rgba(255,255,255,.85)'; x.fillText('Luftbild © swisstopo', c.width - 8, c.height - 46); x.textAlign = 'center';
+}
+function rmPt(e) { const c = $('#mapc'), r = c.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * c.width, (e.clientY - r.top) / r.height * c.height]; }
+$('#mapc').addEventListener('pointerdown', e => { if (!$('#mapc').classList.contains('real')) return; e.stopPropagation(); const [px, pz] = rmPt(e); RMAP.drag = { px, pz, cx: RMAP.v.cx, cz: RMAP.v.cz, moved: false }; try { $('#mapc').setPointerCapture(e.pointerId); } catch (er) { } });
+$('#mapc').addEventListener('pointermove', e => { const D = RMAP.drag; if (!D) return; const [px, pz] = rmPt(e); if (Math.hypot(px - D.px, pz - D.pz) > 10) D.moved = true; if (D.moved) { RMAP.v.cx = D.cx - (px - D.px) * RMAP.v.s; RMAP.v.cz = D.cz - (pz - D.pz) * RMAP.v.s; drawRealMap(true); } });
+$('#mapc').addEventListener('pointerup', e => { const D = RMAP.drag; RMAP.drag = null; if (!D || D.moved) return; const [px, pz] = rmPt(e);
+  const b = (RMAP.btn || []).find(b => px >= b.x && px <= b.x + 50 && pz >= b.y && pz <= b.y + 50);
+  if (b) { if (b.k === '+') RMAP.v.s /= 1.6; else if (b.k === '−') RMAP.v.s *= 1.6; else if (b.k === '◎') RMAP.v = null; else { $('#map').classList.remove('on'); return; } sfx('click'); drawRealMap(!!RMAP.v); return; }
+  realMapTap(px, pz); });
+$('#mapc').addEventListener('wheel', e => { if (!$('#mapc').classList.contains('real')) return; e.preventDefault(); RMAP.v.s *= e.deltaY > 0 ? 1.15 : 1 / 1.15; drawRealMap(true); }, { passive: false });
+function realMapTap(px, pz) {
+  const o = realMapInfo(), c = $('#mapc'); if (!o) return false; const V = RMAP.v;
+  const gx = ((px - c.width / 2) * V.s + V.cx) * 6.3, gz = ((pz - c.height / 2) * V.s + V.cz) * 6.3;
+  if (Math.abs(gx) > o.hx * 6.3 || Math.abs(gz) > o.hz * 6.3) { toast('Dort ist die Karte zu Ende.'); return false; }
+  if (P.mode === 'town') startTownFly(false); if (P.mode !== 'tfly') return false;
+  TF.auto = { x: gx, z: gz }; $('#map').classList.remove('on'); toast('🛷 Autopilot: Das Wichtelmobil fliegt hin und landet. Joystick bewegen = selber steuern.', 3800); sfx('bell'); return true;
+}
+// Aus dem Wichteldorf direkt in die echte Welt fliegen
+function enterRealWorld() {
+  const dest = TR.DEST.find(d => d.id === 'volketswil'); if (!dest) return;
+  const o = TR.loadOSM(dest.id); if (o && typeof o.then === 'function') { toast('🗺️ Die echte Karte von Volketswil lädt …', 2500); o.then(() => enterRealWorld()); return; }
+  mobil.remove(player); mobil.position.set(W.PAD.x, W.H(W.PAD.x, W.PAD.z) + .7, W.PAD.z); mobil.rotation.set(0, Math.PI, 0);
+  FL = FL || TR.buildFlight(); FL.mobil.add(player); TRV = { dest, t: 0, dur: 0, express: false, self: true, done: true };
+  toast('✨ Du fliegst aus dem Wichteldorf hinaus … nach Volketswil!', 3000); arrive();
+}
