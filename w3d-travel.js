@@ -612,7 +612,7 @@ export function buildCityOSM(dest, D) {
   // ---- Gebäude: echte Grundrisse ----
   const lmPos = {}; for (const k in LMLL) { const c = CEN[dest.id]; if (!c) continue; const x = (LMLL[k][1] - c[1]) * 111320 * Math.cos(c[0] * Math.PI / 180), z = -(LMLL[k][0] - c[0]) * 110540; if (Math.abs(x) < EXT && Math.abs(z) < EXT) lmPos[k] = [x, z]; }
   const myLm = dest.landmark && lmPos[dest.landmark];
-  const town = new THREE.Group(); let idx = 0;
+  const town = new THREE.Group(); let idx = 0; const doors = []; let HOME = null; try { HOME = JSON.parse(localStorage.getItem('wl_home_' + dest.id) || 'null'); } catch (e) { }
   const roofSnow = M3('osmroofsnow', 0xf0f4fa, { map: MD.photo('snow', 'd', [.3, .3]) }), flatRoof = M3('osmflat', 0x7a7e84, { map: MD.photo('pave', 'd', [.25, .25]) });
   const roofTile = M3('osmrooft' + C.mode, (C.mode === 'old' || C.mode === 'suburb' || C.mode === 'chalet') ? 0xffffff : 0x9aa0a8, { map: MD.photo((C.mode === 'old' || C.mode === 'suburb') ? 'roofc' : 'roofg', 'd', [.3, .3]), normalMap: MD.photo((C.mode === 'old' || C.mode === 'suburb') ? 'roofc' : 'roofg', 'n', [.3, .3]) });
   const defLv = { suburb: [2, 4], old: [4, 5], chalet: [3, 3], haussmann: [6, 7], terrace: [3, 4], towers: [8, 30], tokyo: [3, 8] }[C.mode] || [3, 4];
@@ -656,9 +656,43 @@ export function buildCityOSM(dest, D) {
         const dg = new THREE.Group(); dg.position.set(best.mx + nx * .05, 0, best.mz + nz * .05); dg.rotation.y = ry;
         if (shop) { const sw = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(best.L * .75, 9), 2.4), SMAT.get('shopwin') || M3('shopwin2', 0x9ac0d8, { emissive: 0xffd08a, emissiveIntensity: .4 })); sw.position.y = 1.5; dg.add(sw); const nm = C.shops[Math.floor(rnd(16) * C.shops.length)]; const t = signTex(nm, '#2a2a34', '#ffe6a0'); const sg = new THREE.Mesh(new THREE.BoxGeometry(Math.min(best.L * .6, 7), .9, .15), sharedMat('sg' + nm, () => new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .9 }))); sg.position.set(0, 3.2, .1); dg.add(sg); }
         else { const dr = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.3, .2), M3('door' + (idx % 4), [0x4a2e1a, 0x1a3a5a, 0x5a1a1a, 0x1a4a2a][idx % 4])); dr.position.y = 1.15; dg.add(dr); const st = new THREE.Mesh(new THREE.BoxGeometry(1.8, .2, .8), M3('stone', 0xb8b0a4)); st.position.set(0, .1, .45); dg.add(st); if (rnd(17) < .5) { const wr = new THREE.Mesh(new THREE.TorusGeometry(.32, .1, 8, 16), M3('wreath', 0x1e5a2a, { roughness: 1 })); wr.position.set(0, 1.75, .15); dg.add(wr); }
+          if (kind === 0 || kind === 1) doors.push([best.mx + nx * 1.4, best.mz + nz * 1.4, ry]);
           if ((kind === 0 || kind === 1) && houses.length < 16 && rnd(18) < .6) houses.push({ pos: new THREE.Vector3(best.mx + nx * 1.4, 0, best.mz + nz * 1.4), ry, name: ['Familie Meier', 'Familie Keller', 'Familie Huber', 'Familie Brunner', 'Familie Frei', 'Familie Gerber', 'Familie Moser', 'Familie Baumann', 'Familie Weber', 'Familie Schmid', 'Familie Steiner', 'Familie Fischer'][houses.length % 12], variant: idx }); }
         town.add(dg); } } }
     idx++;
+  }
+  // Michas Haus: erfundenes Haus auf einem freien Platz bei Kindhausen (nicht am echten Wohnort)
+  if (HOME && HOME.length === 3) houses.push({ pos: new THREE.Vector3(HOME[0], 0, HOME[1]), ry: HOME[2], name: 'Michas Haus', variant: 2, micha: true });
+  else if (D.hx && dest.id === 'volketswil') {
+    const K0 = [-300, -820]; let spot = null;
+    for (let r = 0; r < 420 && !spot; r += 12) for (let a = 0; a < 6.28 && !spot; a += .35) {
+      const x = K0[0] + Math.cos(a) * r, z = K0[1] + Math.sin(a) * r;
+      if (colliders.some(c => Math.abs(c.x - x) < c.hw + c.hd + 16 && Math.abs(c.z - z) < c.hw + c.hd + 16)) continue;
+      const rp = nearRoad(x, z); if (!rp || Math.hypot(rp[0] - x, rp[1] - z) > 26 || Math.hypot(rp[0] - x, rp[1] - z) < 13) continue;
+      if ((D.t || []).some(t => Math.abs(t[0] - x) < 9 && Math.abs(t[1] - z) < 9)) continue;
+      spot = [x, z, rp];
+    }
+    if (spot) {
+      const [x, z, rp] = spot, ry = Math.atan2(rp[0] - x, rp[1] - z), g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry;
+      const W2 = 11, Dd = 9, H = 6.2, wc = new THREE.Color('#f0e6d2');
+      const fm = facadeMat('', 'sq', '#3a6a4a', 7); const wallsG = new THREE.BoxGeometry(W2, H, Dd); wallsG.translate(0, H / 2, 0); tint(wallsG, wc);
+      { const uv = wallsG.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * W2 / 12.8, uv.getY(i) * H / 12); }
+      g.add(new THREE.Mesh(wallsG, fm));
+      const rm = snow ? M3('osmroofsnow', 0xf0f4fa, { map: MD.photo('snow', 'd', [.3, .3]) }) : M3('michroof', 0x8a3a2a);
+      for (const sd of [-1, 1]) { const r = new THREE.Mesh(new THREE.BoxGeometry(W2 + 1, .25, Dd / 2 / Math.cos(.62) + .8), rm); r.position.set(0, H + Math.tan(.62) * Dd / 4, sd * Dd / 4); r.rotation.x = sd * .62; g.add(r); }
+      const gab = new THREE.Shape(); gab.moveTo(-Dd / 2, 0); gab.lineTo(Dd / 2, 0); gab.lineTo(0, Math.tan(.62) * Dd / 2); gab.lineTo(-Dd / 2, 0);
+      for (const sx of [-1, 1]) { const gm = new THREE.Mesh(new THREE.ShapeGeometry(gab), M3('michgab', 0xf0e6d2, { side: THREE.DoubleSide })); gm.rotation.y = Math.PI / 2; gm.position.set(sx * W2 / 2, H, 0); g.add(gm); }
+      const door = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.4, .2), M3('michdoor', 0x2a4a7a)); door.position.set(0, 1.2, Dd / 2 + .05); g.add(door);
+      const wr = new THREE.Mesh(new THREE.TorusGeometry(.34, .1, 8, 18), M3('wreath', 0x1e5a2a)); wr.position.set(0, 1.85, Dd / 2 + .2); g.add(wr);
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.6, .5), new THREE.MeshBasicMaterial({ map: signTex('Michas Haus', '#2a4a7a', '#ffffff') })); sign.position.set(1.6, 2.2, Dd / 2 + .12); g.add(sign);
+      const st = new THREE.Mesh(new THREE.BoxGeometry(2, .25, 1), M3('stone', 0xb8b0a4)); st.position.set(0, .12, Dd / 2 + .6); g.add(st);
+      for (const sx of [-4, 4]) { const t = new THREE.Mesh(new THREE.ConeGeometry(.9, 2.4, 9), M3('needle', 0x23402c)); t.position.set(sx, 1.4, Dd / 2 + 2.2); g.add(t); }
+      const chim = new THREE.Mesh(new THREE.BoxGeometry(.8, 2, .8), M3('chimp', 0xd8d0c4)); chim.position.set(3, H + 2.2, -1.5); g.add(chim);
+      town.add(g);
+      const c = Math.cos(ry), s = Math.sin(ry), fx = x + s * (Dd / 2 + 1.6), fz = z + c * (Dd / 2 + 1.6);
+      colliders.push({ x, z, hw: W2 / 2, hd: Dd / 2, ry: -ry, top: H });
+      houses.push({ pos: new THREE.Vector3(fx, 0, fz), ry, name: 'Michas Haus', variant: 2, micha: true });
+    }
   }
   if (D.hx) { const CELLS = chunkMerge(town, scene, 120); chunkMerge(grp, scene, 160, CELLS); anim.push(() => cullCells(CELLS)); scene.userData.cells = CELLS; } else { scene.add(mergeStatic(town)); scene.add(mergeStatic(grp)); }
   // Strassenmöbel instanziert
@@ -677,7 +711,7 @@ export function buildCityOSM(dest, D) {
   const pring = new THREE.Mesh(new THREE.TorusGeometry(3.7, .08, 8, 48), new THREE.MeshStandardMaterial({ color: 0x9fe6ff, emissive: 0x6fd6ff, emissiveIntensity: 2 })); pring.rotation.x = Math.PI / 2; pring.position.set(padP.x * 6.3, .55, padP.z * 6.3); scene.add(pring);
   const marks = houses.map(hh => { const m = new THREE.Mesh(new THREE.RingGeometry(1, 1.25, 32), new THREE.MeshBasicMaterial({ color: 0x9fffd8, transparent: true, opacity: .8, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(hh.pos.x * 6.3, .45, hh.pos.z * 6.3); scene.add(m); return m; });
   anim.push(t => marks.forEach(m => m.material.opacity = .45 + Math.sin(t * 3) * .3));
-  return { scene, colliders, circles, houses, anim, spawn: padP.clone().add(new THREE.Vector3(.6, 0, .6)), pad: padP.clone(), dest, W: 999, D: 999, osm: true, paths, city: { P: 0, ST: 0, N: 0, EXT, C }, keepSmall: [pad, pring, ...marks] };
+  return { scene, colliders, circles, houses, anim, spawn: padP.clone().add(new THREE.Vector3(.6, 0, .6)), pad: padP.clone(), dest, W: 999, D: 999, osm: true, doors, paths, city: { P: 0, ST: 0, N: 0, EXT, C }, keepSmall: [pad, pring, ...marks] };
 }
 
 // ---------- Echte Details (Luftbild, Bäume, Hecken, Möbel) ----------

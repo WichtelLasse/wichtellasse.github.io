@@ -4,7 +4,7 @@ import { makeTextures } from './w3d-tex.js?v=14';
 import * as MD from './w3d-models.js?v=14';
 import * as W from './w3d-world.js?v=14';
 import { Particles, Footprints, candyFly } from './w3d-fx.js?v=14';
-import * as TR from './w3d-travel.js?v=18';
+import * as TR from './w3d-travel.js?v=19';
 import * as CH from './w3d-chars.js?v=14';
 
 const $ = s => document.querySelector(s);
@@ -380,7 +380,12 @@ function findNear() {
     for (const n of npcs) if (n.m.position.distanceTo(P.pos) < 2.4) return { t: 'npc', n, label: 'Mit ' + n.d.n + ' reden' };
     if (Math.hypot(P.pos.x - W.PAD.x, P.pos.z - W.PAD.z) < 5.5) return { t: 'mobil', label: 'Ins Wichtelmobil steigen' };
     if (hay.length) for (const h of hay) if (h.position.distanceTo(P.pos) < 2) return { t: 'hay', h, label: 'Futter aufheben' };
+  } else if (P.mode === 'tfly' && TOWN) {
+    const gy = supportY(new THREE.Vector3(TF.m.position.x, 999, TF.m.position.z), TOWN.colliders, TOWN.circles, 0); if (TF.m.position.y - gy < 16) return { t: 'tland', label: 'Hier landen' };
+  } else if (P.mode === 'bus' && BUS.ph === 'stop') { return { t: 'busout', label: 'Hier aussteigen' };
   } else if (P.mode === 'town' && TOWN) {
+    if (QP.has('haus') && TOWN.doors) { let best = null, bd = 3.2; for (const d of TOWN.doors) { const dd = Math.hypot(d[0] * 6.3 - P.pos.x, d[1] * 6.3 - P.pos.z); if (dd < bd) { bd = dd; best = d; } } if (best) return { t: 'sethome', d: best, label: '🏠 Hier wohnt Micha (nur auf diesem Handy speichern)' }; }
+    if (TF.m && TF.m.parent === TOWN.scene && TF.m.position.distanceTo(P.pos) < 5) return { t: 'tboard', label: 'Ins Wichtelmobil steigen und frei fliegen' };
     for (const h of TOWN.houses) if (Math.hypot(P.pos.x - h.pos.x, P.pos.z - h.pos.z) < 2.4) return { t: 'kidhouse', h, label: 'Durch die Wichteltür: ' + h.name };
     if (Math.hypot(P.pos.x - TOWN.pad.x, P.pos.z - TOWN.pad.z) < 4.5) return { t: 'order', label: orderT > 0 ? 'Wichtelmobil kommt …' : 'Wichtelmobil bestellen (5 Zuckerstangen)' };
   } else if (P.mode === 'inside' && IN) {
@@ -404,6 +409,10 @@ function interact(n) {
   else if (n.t === 'npc' && questTalk(n.n.d.n)) { if (!n.n.talkedToday) { n.n.talkedToday = true; progress('talk'); } }
   else if (n.t === 'npc') { const line = n.n.d.say[Math.floor(Math.random() * n.n.d.say.length)]; panel(`<h2>${n.n.d.n}</h2><p class="say">«${line}»</p><button class="btn" data-close>Tschüss!</button>`); if (!n.n.talkedToday) { n.n.talkedToday = true; progress('talk'); addXP(2); } }
   else if (n.t === 'mobil') travelMenu();
+  else if (n.t === 'sethome') { try { localStorage.setItem('wl_home_' + TOWN.dest.id, JSON.stringify(n.d)); } catch (e) { } delete TOWNS[TOWN.dest.id]; sfx('star'); toast('🏠 Gespeichert – nur auf diesem Handy. Lade das Spiel neu (ohne ?haus=1), dann ist hier Michas Haus.', 6000); }
+  else if (n.t === 'tboard') startTownFly(false);
+  else if (n.t === 'tland') landTownFly();
+  else if (n.t === 'busout') busExit();
   else if (n.t === 'kidhouse') { n.h.done = true; startMission({ town: TOWN, pos: P.pos.clone(), variant: n.h.variant }); }
   else if (n.t === 'order') { if (orderT > 0) return; if (S.candy < 5) { toast('Du brauchst 5 Zuckerstangen für die Bestellung.'); return; } addCandy(-5); orderT = 8; toast('📞 Wichtelmobil bestellt! Es landet in 8 Sekunden.'); }
   else if (n.t === 'land') land();
@@ -843,6 +852,7 @@ function arrive() {
     TOWN = TOWNS[dest.id] || (TOWNS[dest.id] = TR.buildTown(dest)); TOWN.scene.environment = ENV;
     TOWN.scene.add(player); P.scene = TOWN.scene; FX.move(TOWN.scene); P.mode = 'town'; P.pos.copy(TOWN.spawn); P.vel.set(0, 0, 0); CAM.yaw = 0; CAM.dist = 8; CAM.pitch = .35;
     setupPass(dest);
+    { const ex = TRV && TRV.express, self = TRV && TRV.self; parkTownMobil(); if (ex && TOWN.osm && startBus()) { } else if (self && TOWN.osm) setTimeout(() => { if (P.mode === 'town') startTownFly(true); }, 600); }
     if (!S.visited) S.visited = []; if (!S.visited.includes(dest.id)) { S.visited.push(dest.id); addXP(25); addCandy(15); save(); toast('🌍 Neuer Ort entdeckt: ' + dest.name + '! Leuchtende Ringe an den Türen = Kinderhäuser für Streiche.', 5000); } else toast('Willkommen in ' + dest.name + '!');
   });
 }
@@ -1152,7 +1162,9 @@ function frame(now) {
     if (P.mode === 'mission' && P.speed > 4.5) MS.noise += dt * (P.speed > 7 ? 20 : 5);
     if (P.mode === 'build') updateBuild();
   } else if (P.mode === 'fly') updateFly(dt);
+  else if (P.mode === 'tfly') updateTownFly(dt); else if (P.mode === 'bus') updateBus(dt);
   else if (P.mode === 'title') { CAM.yaw += dt * .08; }
+  busTick(dt);
   // Sterne
   updateBalls(dt); FX.update(dt); if (P.mode === 'walk' || P.mode === 'fly') updateQuest(dt);
   for (const s of starMeshes) if (s.visible) { s.rotation.y += dt * 2; s.position.y += Math.sin(T * 2 + s.userData.i) * .004; if (P.mode === 'walk' && s.position.distanceTo(player.position.clone().setY(player.position.y + .8)) < 1.4) collectStar(s); }
@@ -1203,9 +1215,11 @@ function frame(now) {
   if (P.mode === 'express') updateExpress();
   if (inVillage) REG.anim.forEach(f => f(T, dt));
   // Kamera
-  const tgt = P.mode === 'fly' || P.mode === 'express' ? mobil.position : P.mode === 'travel' ? FL.mobil.position : (P.mode === 'title' ? new THREE.Vector3(0, 6, 0) : P.pos);
+  const tgt = P.mode === 'tfly' ? TF.m.position : P.mode === 'bus' ? BUS.m.position : P.mode === 'fly' || P.mode === 'express' ? mobil.position : P.mode === 'travel' ? FL.mobil.position : (P.mode === 'title' ? new THREE.Vector3(0, 6, 0) : P.pos);
   CAM.tgt.lerp(new THREE.Vector3(tgt.x, tgt.y + (P.mode === 'fly' ? 2 : 1.5), tgt.z), P.mode === 'title' ? 1 : Math.min(1, dt * 10));
   let dist = CAM.dist, yaw = CAM.yaw, pitch = CAM.pitch;
+  if (P.mode === 'tfly') { dist = 14; yaw = TF.yaw + Math.PI; pitch = .3 - TF.pitch * .4; CAM.yaw += (yaw - CAM.yaw) * .05; }
+  if (P.mode === 'bus') { dist = 20; pitch = .42; yaw = BUS.m.rotation.y + Math.PI / 2 + Math.PI + .5; CAM.yaw += (yaw - CAM.yaw) * .03; yaw = CAM.yaw; }
   if (P.mode === 'fly') { dist = 13; yaw = F.yaw + Math.PI; pitch = .28 - F.pitch * .4; CAM.yaw += (yaw - CAM.yaw) * .05; }
   if (P.mode === 'title') { dist = 48; pitch = .3; }
   if (P.mode === 'travel') { if (TRV && TRV.self) { dist = 12; pitch = .3; yaw = FL.V.yaw + Math.PI; CAM.yaw += (yaw - CAM.yaw) * .08; } else { dist = 9; pitch = .25; yaw = -Math.PI / 2 + Math.sin(T * .3) * .6; } }
@@ -1235,3 +1249,94 @@ function frame(now) {
 ensureDay(); hud(); needs(); festivals(); renderTool(); $('#mission').addEventListener('click', () => $('#mission').classList.toggle('mini')); title();
 requestAnimationFrame(frame);
 window.__dbg = { TR, travelTo, getTOWN: () => TOWN, worldMap, waitExpress, enterBuilding, exitBuilding, REG, getIN: () => IN, Q, qState, setupStep, stepDone, questEvent, questTalk, QS, targets, npcs, throwBall, renderer, village, S, P, V, MS, startMission, endMission, useTool, S, setDay: v => { dayT = v; }, get TOWN() { return TOWN; }, getTRV: () => TRV, startFly, land, JOBS, toggleMap, CAM, interact, findNear: () => near };
+
+// ================= Freier Flug über echten Städten + Wichtel-Bus =================
+const TF = { m: null, speed: 0, yaw: 0, pitch: 0, roll: 0 }; window.__tf = { start: a => startTownFly(a), land: () => landTownFly(), upd: dt => updateTownFly(dt), TF };
+function townBounds() { const o = TOWN && TOWN.dest && TR.OSM[TOWN.dest.id]; const sc = 6.3; return o && o.hx ? [o.hx * sc, o.hz * sc] : [440 * sc, 440 * sc]; }
+function parkTownMobil() {
+  if (!TOWN) return; if (!TF.m) TF.m = MD.makeWichtelmobil();
+  TOWN.scene.add(TF.m); TF.m.position.set(TOWN.spawn.x - 3.2, .7, TOWN.spawn.z + 1.5); TF.m.rotation.set(0, 0, 0); TF.m.scale.setScalar(1);
+}
+function startTownFly(air) {
+  if (!TOWN) return; if (!TF.m || TF.m.parent !== TOWN.scene) parkTownMobil();
+  if (air) TF.m.position.set(P.pos.x, 40, P.pos.z);
+  P.mode = 'tfly'; TF.yaw = (TF.m.rotation.y || 0) + Math.PI / 2; TF.pitch = air ? -.1 : .35; TF.speed = air ? 22 : 10; TF.roll = 0;
+  if (player.parent) player.parent.remove(player); player.position.set(-.5, .55, 0); player.rotation.set(0, Math.PI / 2, 0); player.scale.setScalar(1.2); TF.m.add(player);
+  $('#btnJ').textContent = '🚀'; $('#btnD').classList.add('on'); sfx('bell'); haptic(20);
+  toast(air ? '🛷 Flieg, wohin du willst! Tief über dem Boden erscheint «Hier landen».' : '🛷 Abflug! Joystick/WASD lenken & steigen · 🚀 Turbo · ⬇ sinken', 4200);
+}
+function landTownFly() {
+  if (!TF.m) return; TF.m.remove(player); player.scale.setScalar(1); TOWN.scene.add(player);
+  const gy = supportY(new THREE.Vector3(TF.m.position.x, 999, TF.m.position.z), TOWN.colliders, TOWN.circles, 0);
+  TF.m.position.y = gy + .7; TF.m.rotation.set(0, TF.yaw - Math.PI / 2, 0);
+  P.mode = 'town'; P.pos.set(TF.m.position.x + Math.cos(TF.yaw) * 3, gy, TF.m.position.z - Math.sin(TF.yaw) * 3); P.vel.set(0, 0, 0); P.vy = 0; P.onG = false;
+  CAM.dist = 8; CAM.pitch = .35; $('#btnJ').textContent = '⤒'; $('#btnD').classList.remove('on'); toast('Gelandet!'); sfx('ok'); haptic(30);
+}
+function updateTownFly(dt) {
+  const ix = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0) + joy.x, iy = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0) + joy.y;
+  const down = holdD || K.ShiftLeft || K.KeyQ, boost = (K.Space || holdJ) ? 1 : 0;
+  const target = (20 + boost * 26) * ((MOBILS[S.mob] || MOBILS.classic).sp);
+  TF.speed += (target - TF.speed) * Math.min(1, dt * 2);
+  TF.yaw -= ix * dt * 1.4; TF.roll += (-ix * .5 - TF.roll) * Math.min(1, dt * 4);
+  TF.pitch += ((iy - (down ? 1 : 0)) * .55 - TF.pitch) * Math.min(1, dt * 3);
+  const dir = new THREE.Vector3(Math.sin(TF.yaw) * Math.cos(TF.pitch), Math.sin(TF.pitch), Math.cos(TF.yaw) * Math.cos(TF.pitch));
+  const m = TF.m; m.position.addScaledVector(dir, TF.speed * dt);
+  const gy = supportY(new THREE.Vector3(m.position.x, m.position.y, m.position.z), TOWN.colliders, TOWN.circles, 0) + 1.6;
+  if (m.position.y < gy) { m.position.y = gy; TF.pitch = Math.max(TF.pitch, 0); }
+  // nicht durch Hauswände fliegen
+  const pp = new THREE.Vector3(m.position.x, m.position.y - 1, m.position.z); collide(pp, TOWN.colliders, TOWN.circles, 1.2); m.position.x = pp.x; m.position.z = pp.z;
+  m.position.y = Math.min(m.position.y, 260);
+  const [bx, bz] = townBounds(); if (Math.abs(m.position.x) > bx || Math.abs(m.position.z) > bz) { m.position.x = Math.max(-bx, Math.min(bx, m.position.x)); m.position.z = Math.max(-bz, Math.min(bz, m.position.z)); TF.yaw += Math.PI * dt * 1.5; }
+  m.rotation.set(0, 0, 0); m.rotateY(TF.yaw - Math.PI / 2); m.rotateX(TF.roll); m.rotateZ(TF.pitch);
+  if (Math.random() < dt * 40) FX.emit(m.position.clone().addScaledVector(dir, -2), 1, { speed: .4, life: 1.2, size: .45, glow: 1, color: [0x9fffd8, 0xffd27a, 0xbfe6ff][Math.floor(Math.random() * 3)], grav: 0 });
+  P.pos.copy(m.position);
+}
+// ---------- Wichtel-Bus: viele Wichtel, Halt bei Häusern, du steigst bei Michas Haus aus ----------
+const BUS = { m: null, pax: [], stops: [], i: 0, ph: 'up', t: 0, walkers: [], me: false }; window.__bus = BUS; window.__busUpd = dt => updateBus(dt);
+const PAXCOATS = ['coatRed', 'coatGreen', 'coatBlue'], PAXHATS = [0xc4161c, 0x2a7a3a, 0x2a4aa8, 0xd8a62a, 0x7a2a8a, 0xe8e8e8];
+function startBus() {
+  if (!TOWN || !TOWN.houses.length) return false;
+  if (!BUS.m) { BUS.m = MD.makeWichtelmobil(); BUS.m.scale.setScalar(2.1); }
+  BUS.pax.forEach(p => { p.parent && p.parent.remove(p); CH.forget && CH.forget(p); }); BUS.pax = []; BUS.walkers = [];
+  const seats = []; for (let r = 0; r < 4; r++) for (const sd of [-.36, .36]) seats.push([-1.15 + r * .62, .55, sd]);
+  seats.slice(1).forEach(([x, y, z], i) => { const w = MD.makeWichtel({ coat: PAXCOATS[i % 3], hat: PAXHATS[(i * 5) % 6], beard: i % 3 === 0 }); w.scale.setScalar(.46); w.position.set(x, y, z); w.rotation.y = Math.PI / 2; w.userData.seat = i; BUS.m.add(w); BUS.pax.push(w); });
+  // Route: Häuser nach Nähe, Michas Haus zuletzt
+  const micha = TOWN.houses.find(h => h.micha); let pool = TOWN.houses.filter(h => !h.micha), cur = TOWN.spawn.clone(); const route = [];
+  while (route.length < Math.min(5, pool.length)) { pool.sort((a, b) => a.pos.distanceTo(cur) - b.pos.distanceTo(cur)); const h = pool.shift(); route.push(h); cur = h.pos; }
+  if (micha) route.push(micha);
+  BUS.stops = route; BUS.i = 0; BUS.ph = 'up'; BUS.t = 0; BUS.me = false;
+  TOWN.scene.add(BUS.m); BUS.m.position.set(TOWN.spawn.x, 2, TOWN.spawn.z);
+  if (player.parent) player.parent.remove(player); player.position.set(seats[0][0], seats[0][1], seats[0][2]); player.rotation.set(0, Math.PI / 2, 0); player.scale.setScalar(.56); BUS.m.add(player);
+  P.mode = 'bus'; CAM.dist = 16; sfx('bell');
+  toast('🚌 Wichtel-Bus! ' + BUS.pax.length + ' Wichtel fahren mit. Nächster Halt: ' + route[0].name, 4200);
+  return true;
+}
+function busStopPos(h) { return new THREE.Vector3(h.pos.x + Math.sin(h.ry) * 7, 0, h.pos.z + Math.cos(h.ry) * 7); }
+function updateBus(dt) {
+  const m = BUS.m, st = BUS.stops[BUS.i]; BUS.t += dt;
+  const fly = (to, hgt, sp) => { const d = new THREE.Vector3(to.x - m.position.x, 0, to.z - m.position.z), L = d.length(); if (L > .5) { d.normalize(); const step = Math.min(L, sp * dt); m.position.addScaledVector(d, step); const ry = Math.atan2(d.x, d.z) - Math.PI / 2; let dr = ry - m.rotation.y; while (dr > Math.PI) dr -= Math.PI * 2; while (dr < -Math.PI) dr += Math.PI * 2; m.rotation.y += dr * Math.min(1, dt * 2.5); } m.position.y += (hgt - m.position.y) * Math.min(1, dt * 1.6); return L; };
+  if (!st) { // Bus fliegt weg
+    m.position.y += dt * 14; m.position.x += Math.sin(m.rotation.y + Math.PI / 2) * dt * 30; m.position.z += Math.cos(m.rotation.y + Math.PI / 2) * dt * 30; if (BUS.t > 6) { TOWN.scene.remove(m); BUS.ph = 'gone'; } return;
+  }
+  const sp = busStopPos(st);
+  if (BUS.ph === 'up') { m.position.y += (60 - m.position.y) * Math.min(1, dt * 1.2); if (m.position.y > 50) BUS.ph = 'go'; }
+  else if (BUS.ph === 'go') { const L = fly(sp, 60, 38); if (L < 60) BUS.ph = 'down'; }
+  else if (BUS.ph === 'down') { const L = fly(sp, 1.2, 14); if (L < 1 && m.position.y < 2) { BUS.ph = 'stop'; BUS.t = 0; sfx('ok'); toast('🔔 Halt: ' + st.name + (st.micha ? ' – hier steigst du aus!' : ''), 2600);
+      if (!st.micha) { const n = Math.min(BUS.pax.length, 1 + (BUS.i % 2)); for (let k = 0; k < n; k++) { const w = BUS.pax.pop(); const wp = new THREE.Vector3(); w.getWorldPosition(wp); BUS.m.remove(w); w.scale.setScalar(1); w.position.copy(wp).setY(0); TOWN.scene.add(w); BUS.walkers.push({ w, to: st.pos.clone(), t: 0 }); } }
+      else busExit(); } }
+  else if (BUS.ph === 'stop') { if (BUS.t > 4.5 && !BUS.me) { BUS.i++; BUS.ph = 'up'; BUS.t = 0; const nx = BUS.stops[BUS.i]; if (nx) toast('Nächster Halt: ' + nx.name, 2200); } }
+  // Wichtel, die ausgestiegen sind, laufen zur Haustür und verschwinden
+  for (const wk of BUS.walkers) { if (!wk.w.parent) continue; const d = wk.to.clone().sub(wk.w.position); d.y = 0; const L = d.length(); wk.t += dt; if (L > .4) { d.normalize(); wk.w.position.addScaledVector(d, dt * 4.2); wk.w.rotation.y = Math.atan2(d.x, d.z); MD.animateWichtel(wk.w, dt, 4.2, {}); } else { wk.w.scale.multiplyScalar(Math.max(0, 1 - dt * 3)); if (wk.w.scale.x < .05) { TOWN.scene.remove(wk.w); } } }
+  BUS.pax.forEach((w, i) => MD.animateWichtel(w, dt, 0, { ride: true }));
+  if (BUS.me && P.mode === 'bus') P.pos.copy(m.position);
+  if (P.mode === 'bus') P.pos.copy(m.position);
+}
+function busExit() {
+  if (P.mode !== 'bus') return; const st = BUS.stops[BUS.i] || BUS.stops[BUS.stops.length - 1];
+  BUS.m.remove(player); player.scale.setScalar(1); TOWN.scene.add(player);
+  const sp = busStopPos(st); P.mode = 'town'; P.pos.set(sp.x, 0, sp.z); P.vel.set(0, 0, 0); P.vy = 0; CAM.dist = 8; CAM.pitch = .35; CAM.yaw = st.ry;
+  BUS.me = true; BUS.ph = 'stop'; BUS.t = 3; setTimeout(() => { BUS.i = BUS.stops.length; BUS.t = 0; }, 2500);
+  toast(st.micha ? '🏠 Du bist bei Michas Haus! Durch die Wichteltür (grüner Ring) kommst du hinein.' : '👋 Ausgestiegen bei ' + st.name + '.', 4200); sfx('bell');
+  if (!TF.m || TF.m.parent !== TOWN.scene) { parkTownMobil(); TF.m.position.set(sp.x + 5, .7, sp.z + 4); }
+}
+function busTick(dt) { if (BUS.m && BUS.m.parent && P.mode !== 'bus' && BUS.ph !== 'gone') updateBus(dt); }
