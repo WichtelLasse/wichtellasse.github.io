@@ -91,8 +91,9 @@ const MEL = [[67, 1.5], [69, .5], [67, 1], [64, 3], [67, 1.5], [69, .5], [67, 1]
 function music() { let t = AC.currentTime + 1; const beat = .42; const loop = () => { if (!AC) return; let tt = t; for (const [n, d] of MEL) { const f = 440 * Math.pow(2, (n - 69) / 12); tone(f, d * beat * 1.6, 'triangle', .5, tt - AC.currentTime, musicGain); tone(f * 2, d * beat, 'sine', .12, tt - AC.currentTime, musicGain); tt += d * beat; } t = tt + 6; setTimeout(loop, (t - AC.currentTime - 2) * 1000); }; loop(); }
 
 // ================= Grafik =================
-const renderer = new THREE.WebGLRenderer({ antialias: !LOW, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, LOW ? 1.25 : 2));
+const renderer = new THREE.WebGLRenderer({ antialias: GFX !== 'fast', powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, GFX === 'fast' ? 1.25 : 2));
+const PRMIN = GFX === 'fast' ? .75 : Math.min(devicePixelRatio || 1, isTouch ? 1.5 : 1);
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = !QP.has('ns') && GFX !== 'fast'; renderer.shadowMap.type = LOW ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 // Umgebungslicht für echte Spiegelungen (Autos, Fenster, Eis)
@@ -1093,7 +1094,7 @@ function frame(now) {
   updateNeeds(dt); updateWeather(dt); updateFest(dt); updateGear(dt); updatePass(dt); updateAmb(dt);
   { const ws = (P.mode === 'town' || P.mode === 'mission') ? .72 : 1; if (P.mode !== 'express' && P.mode !== 'travel' && player.scale.x !== ws) player.scale.setScalar(ws); }
   // Tag/Nacht (Polarnacht mit kurzer Dämmerung)
-  fpsAcc += now - (PREVF || now); PREVF = now; fpsN++; if (fpsAcc > 2500 && !TEST) { const fps = fpsN * 1000 / fpsAcc; fpsAcc = 0; fpsN = 0; const np = fps < 28 ? Math.max(.6, PR - .15) : fps > 55 ? Math.min(PRMAX, PR + .1) : PR; if (Math.abs(np - PR) > .01) { PR = np; renderer.setPixelRatio(PR); fit(); } }
+  fpsAcc += now - (PREVF || now); PREVF = now; fpsN++; if (fpsAcc > 2500 && !TEST) { const fps = fpsN * 1000 / fpsAcc; fpsAcc = 0; fpsN = 0; const np = fps < 24 ? Math.max(PRMIN, PR - .1) : fps > 50 ? Math.min(PRMAX, PR + .1) : PR; if (Math.abs(np - PR) > .01) { PR = np; renderer.setPixelRatio(PR); fit(); } }
   dayT = (dayT + dt / 600) % 1; const day = Math.pow(Math.max(0, Math.sin(dayT * Math.PI * 2)), 1.2) * .8; DAYV = day;
   sky.material.uniforms.uTime.value = T; sky.material.uniforms.uNight.value = 1 - day;
   hemi.intensity = .75 + day * .9; sun.intensity = 1.2 + day * 1.4; sun.color.setRGB(.75 + day * .25, .82 + day * .1, 1 - day * .15);
