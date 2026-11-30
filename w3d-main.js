@@ -26,7 +26,7 @@ function addXP(n) { const r0 = rank(); S.xp += n; if (n >= 10) P.cheer = 1; if (
 function addCandy(n) { S.candy += n; if (n > 0) { try { candyFly(camera, player.getWorldPosition(new THREE.Vector3()).setY(player.getWorldPosition(new THREE.Vector3()).y + 1), Math.ceil(n / 3), $('#candy').parentNode); } catch (e) { } floatText('+' + n); } hud(); save(); }
 
 // ================= Tagesaufgaben =================
-const TASKS = { shop: ['Kauf im Wichtel-Markt ein', 1], cook: ['Koch dir zuhause etwas Feines', 1], sleep: ['Schlaf dich in deinem Bett aus', 1], bake: ['Backe Plätzchen in der Bäckerei', 1], toy: ['Baue Spielzeug in der Werkstatt', 1], school: ['Mach den Unterricht in der Akademie', 1], post: ['Sortiere Wunschzettel in der Post', 1], stall: ['Füttere die Rentiere', 1], build: ['Bau etwas Neues ins Dorf', 1], mission: ['Mach einen Streich bei einem Kind', 1], rings: ['Flieg durch 5 Nordlicht-Ringe', 5], stars: ['Finde 2 Glitzersterne', 2], talk: ['Rede mit 3 Wichteln', 3] };
+const TASKS = { fish: ['Fang einen Fisch im Eisloch am See', 1], shop: ['Kauf im Wichtel-Markt ein', 1], cook: ['Koch dir zuhause etwas Feines', 1], sleep: ['Schlaf dich in deinem Bett aus', 1], bake: ['Backe Plätzchen in der Bäckerei', 1], toy: ['Baue Spielzeug in der Werkstatt', 1], school: ['Mach den Unterricht in der Akademie', 1], post: ['Sortiere Wunschzettel in der Post', 1], stall: ['Füttere die Rentiere', 1], build: ['Bau etwas Neues ins Dorf', 1], mission: ['Mach einen Streich bei einem Kind', 1], rings: ['Flieg durch 5 Nordlicht-Ringe', 5], stars: ['Finde 2 Glitzersterne', 2], talk: ['Rede mit 3 Wichteln', 3] };
 function today() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
 function ensureDay() {
   const t = today(); if (S.day === t) return;
@@ -376,7 +376,7 @@ const balls = [];
 const ballGeo = new THREE.SphereGeometry(.16, 12, 10), ballMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .8 });
 function throwBall(kind = 'snow', spread = 0) {
   if (P.mode !== 'walk' && P.mode !== 'mission' && P.mode !== 'town') return;
-  const yaw = player.rotation.y + spread, m = new THREE.Mesh(ballGeo, kind === 'schlaf' ? GEARMAT.schlaf : kind === 'feder' ? GEARMAT.feder : ballMat); m.castShadow = true; m.userData.kind = kind;
+  const yaw = player.rotation.y + spread + (spread === 0 && P.mode === 'walk' ? aimAssist() : 0), m = new THREE.Mesh(ballGeo, kind === 'schlaf' ? GEARMAT.schlaf : kind === 'feder' ? GEARMAT.feder : ballMat); m.castShadow = true; m.userData.kind = kind;
   m.position.set(P.pos.x + Math.sin(yaw) * .4, P.pos.y + 1.1, P.pos.z + Math.cos(yaw) * .4);
   m.userData.v = new THREE.Vector3(Math.sin(yaw) * 16 + P.vel.x * .5, 5, Math.cos(yaw) * 16 + P.vel.z * .5); m.userData.t = 3;
   // Zielhilfe: nächstes Ziel vor dem Wichtel automatisch anvisieren
@@ -416,6 +416,7 @@ let near = null;
 function findNear() {
   if (P.mode === 'walk') {
     { const qn = questNpc(); let best = null, bd = 2.6; for (const n of npcs) { const dd = n.m.position.distanceTo(P.pos) - (n.d.n === qn ? 1.2 : 0); if (n.m.visible !== false && dd < bd) { bd = dd; best = n; } } if (best) return { t: 'npc', n: best, label: (best.d.n === qn ? '💬 ' : '') + 'Mit ' + best.d.n + ' reden' }; }
+    { const e = exploreNear(); if (e) return e; }
     for (const d of V.doors) if (d.job && P.pos.distanceTo(d.pos) < 3.2) return { t: 'door', d, label: INSIDE_JOB[d.id] ? d.name + ' betreten' : (JOBLABEL[d.job] ? d.name + ': ' + JOBLABEL[d.job] : d.name) };
     for (const n of npcs) if (n.m.position.distanceTo(P.pos) < 2.4) return { t: 'npc', n, label: 'Mit ' + n.d.n + ' reden' };
     if (Math.hypot(P.pos.x - W.PAD.x, P.pos.z - W.PAD.z) < 5.5) return { t: 'mobil', label: 'Ins Wichtelmobil steigen' };
@@ -446,6 +447,7 @@ function interact(n) {
   sfx('click');
   if (n.t === 'door') { if (INSIDE_JOB[n.d.id]) enterBuilding(n.d); else JOBS[n.d.job] && JOBS[n.d.job](n.d); }
   else if (n.t === 'spot') spotAct(n.s);
+  else if (n.t === 'cr' || n.t === 'di' || n.t === 'fish') exploreAct(n);
   else if (n.t === 'station') JOBS[INSIDE_JOB[IN.door.id]](IN.door);
   else if (n.t === 'out') exitBuilding();
   else if (n.t === 'npc' && questTalk(n.n.d.n)) { if (!n.n.talkedToday) { n.n.talkedToday = true; progress('talk'); } }
@@ -942,9 +944,10 @@ $('#hMap').onclick = toggleMap; $('#map').onclick = e => { if (e.target.id === '
 $('#hTasks').onclick = () => book();
 function book(tab = 'jetzt') {
   ensureDay(); const q = qState(), ch = Q[q.ch], step = ch && ch.steps[q.st];
-  const tabs = { jetzt: '⭐ Jetzt', heute: '📅 Heute', welt: '🌍 Welt', ich: '🧝 Ich' };
+  const tabs = { jetzt: '⭐ Jetzt', heute: '📅 Heute', samml: '📚 Sammelbuch', welt: '🌍 Welt', ich: '🧝 Ich' };
   let body = '';
   if (tab === 'jetzt') body = ch ? `<div class="bk-main"><small>${ch.t}</small><b>${step ? step.txt : 'Kapitel geschafft!'}</b><span>Schritt ${Math.min(q.st + 1, ch.steps.length)} von ${ch.steps.length}</span><i style="display:block;height:6px;border-radius:4px;background:#ffffff22;margin-top:6px"><i style="display:block;height:100%;width:${Math.round(q.st / ch.steps.length * 100)}%;background:#ffd27a;border-radius:4px"></i></i></div><p style="font-size:.78rem;opacity:.75">Folge dem Pfeil oben. Kapitel ${q.ch + 1} von ${Q.length}.</p>` : '<p>🎉 Du hast die ganze Geschichte geschafft! Mach Streiche in der ganzen Welt.</p>';
+  else if (tab === 'samml') body = collectionHtml();
   else if (tab === 'heute') body = '<ul class="bk-list">' + S.tasks.map(k => `<li class="${taskDone(k) ? 'ok' : ''}">${taskDone(k) ? '✅' : '⬜'} ${TASKS[k][0]} <b>${Math.min(S.tp[k] || 0, TASKS[k][1])}/${TASKS[k][1]}</b></li>`).join('') + `</ul><p style="font-size:.78rem;opacity:.75">🔥 Serie: ${S.streak} Tage · Neue Aufträge jeden Tag</p>`;
   else if (tab === 'welt') body = '<ul class="bk-list">' + TR.DEST.filter(d => d.id !== 'nordpol').map(d => { const ps = (S.pass || {})[d.id]; const vis = (S.visited || []).includes(d.id); return `<li>${ps && ps.done ? '🏅' : vis ? '📍' : '❔'} <b>${d.name}</b> <span style="opacity:.8">${ps ? `🎁 ${ps.g.length}/5 · ${ps.foto ? '📸✅' : '📸⬜'} · ${ps.streich ? '😈✅' : '😈⬜'}` : vis ? 'noch nichts' : 'noch nicht besucht'}</span></li>`; }).join('') + '</ul>';
   else body = `<div class="bk-main"><b>${S.name}</b><span>${RANKS[rank()][1]} · ${S.xp} XP</span></div><ul class="bk-list"><li>🍬 Zuckerstangen: <b>${S.candy}</b></li><li>😈 Streiche geschafft: <b>${S.missions || 0}</b></li><li>✨ Glitzersterne: <b>${(S.stars || []).length}/30</b></li><li>🌍 Orte besucht: <b>${(S.visited || []).length}</b></li><li>🎒 Erfindungen: <b>${Object.keys(S.inv || {}).filter(k => S.inv[k]).length}</b></li><li>🍪 Hunger ${Math.round(S.food)} % · ⚡ Energie ${Math.round(S.energy)} %</li></ul><p style="font-size:.8rem;text-align:left;margin:6px 2px">💛 Freunde im Dorf (jeden Tag grüssen):</p><ul class="bk-list">${NPCS.map(d => `<li>${d.n} <b style="float:right;color:#ffd27a">${'♥'.repeat(Math.ceil(((S.fr || {})[d.n] || 0) / 2))}${'♡'.repeat(5 - Math.ceil(((S.fr || {})[d.n] || 0) / 2))}</b></li>`).join('')}</ul>`;
@@ -1323,6 +1326,7 @@ function frame(now) {
   else if (P.mode === 'tfly') updateTownFly(dt); else if (P.mode === 'bus') updateBus(dt);
   else if (P.mode === 'title') { CAM.yaw += dt * .08; }
   busTick(dt);
+  if (P.scene === village) { for (const o of EXPL.objs) if (o.parent && o.userData.kind === 'cr') { o.rotation.y += dt * 1.5; o.position.y += Math.sin(T * 2 + o.userData.i) * .003; } if (P.mode === 'walk' && Math.random() < .2) viewCheck(); }
   // Sterne
   updateBalls(dt); FX.update(dt); if (P.mode === 'walk' || P.mode === 'fly') updateQuest(dt);
   for (const s of starMeshes) if (s.visible) { s.rotation.y += dt * 2; s.position.y += Math.sin(T * 2 + s.userData.i) * .004; if (P.mode === 'walk' && s.position.distanceTo(player.position.clone().setY(player.position.y + .8)) < 1.4) collectStar(s); }
@@ -1615,3 +1619,71 @@ function gameHour() { return (dayT * 24 + 6) % 24; }
 function clockTxt(h) { const hh = Math.floor(h), mm = Math.floor((h - hh) * 60 / 10) * 10; return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0'); }
 setInterval(() => { const el = $('#clock'); if (!el) return; el.innerHTML = `<b>${clockTxt(gameHour())}</b><small>${WXI[WX.kind] || ''} ${WXN[WX.kind] || ''}</small>`; }, 1000);
 function forecastHtml() { let t = WX.t, out = [`<li><b>Jetzt</b> ${WXI[WX.kind]} ${WXN[WX.kind]}</li>`]; for (const [k, d] of (WX.queue || []).slice(0, 3)) { const h = (gameHour() + t / 60) % 24; out.push(`<li><b>ab ${clockTxt(h)}</b> ${WXI[k]} ${WXN[k]}</li>`); t += d; } return '<ul class="fc">' + out.join('') + '</ul>'; }
+
+// ================= Zoomen mit zwei Fingern =================
+{ const T2 = new Map(); let d0 = 0, z0 = 0;
+  cvs.addEventListener('touchstart', e => { for (const t of e.changedTouches) T2.set(t.identifier, t); if (e.touches.length === 2) { const [a, b] = e.touches; d0 = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); z0 = CAM.dist; } }, { passive: true });
+  cvs.addEventListener('touchmove', e => { if (e.touches.length === 2 && d0) { const [a, b] = e.touches, d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); CAM.dist = Math.max(3.5, Math.min(P.mode === 'town' ? 40 : 22, z0 * d0 / d)); } }, { passive: true });
+  cvs.addEventListener('touchend', e => { if (e.touches.length < 2) d0 = 0; }, { passive: true }); }
+
+// ================= Zielhilfe: Schneeball dreht zum nächsten Ziel =================
+function aimAssist() {
+  const fwd = player.rotation.y; let best = null, bs = .45;
+  const cands = []; if (typeof targets !== 'undefined' && targets) for (const t of targets) if (t.visible !== false && t.position) cands.push(t.position);
+  for (const n of npcs) if (n.m.visible) cands.push(n.m.position);
+  for (const c of cands) { const dx = c.x - P.pos.x, dz = c.z - P.pos.z, L = Math.hypot(dx, dz); if (L < 2 || L > 26) continue; let da = Math.atan2(dx, dz) - fwd; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2; const sc = Math.abs(da) + L * .004; if (Math.abs(da) < .45 && sc < bs) { bs = sc; best = da; } }
+  return best || 0;
+}
+
+// ================= Sammelbuch: Eiskristalle, Tagebücher, Aussichtspunkte, Fische =================
+const CRYSTALS = [[22, -30, 0], [-35, -20, 0], [60, 18, 0], [-70, 62, 0], [14, 78, 0], [-88, -12, 0], [95, -40, 0], [0, -120, 0], [-120, 40, 0], [118, 70, 0], [40, 130, 0], [-60, -110, 0], [130, -110, 0], [-150, -80, 0], [78, -150, 0], [-25, 150, 0], [150, 20, 0], [-140, 120, 0], [105, -146, 0], [-46, 58, 0]];
+const DIARIES = [
+  { at: [30, -60], t: 'Tagebuch von Opa Fichte, Seite 1', x: 'Heute habe ich Frostbart gesehen. Er sass allein am Eissee und hat den Kindern beim Schlittschuhlaufen zugeschaut. Niemand hat ihn eingeladen.' },
+  { at: [-110, -40], t: 'Ein zerknitterter Brief', x: 'An den Weihnachtsmann: Ich wünsche mir nur einen Freund. Unterschrift: F.' },
+  { at: [70, 110], t: 'Notiz von Professor Knopf', x: 'Der Nordstern ist kein gewöhnlicher Stern. Er leuchtet heller, je mehr Wichtel zusammen feiern.' },
+  { at: [-90, 150], t: 'Tagebuch eines Rentiers (?)', x: 'Heu. Heu. Schnee. Heu. Ein Wichtel hat mich gekrault. Bester Tag.' },
+  { at: [140, -60], t: 'Altes Schild', x: 'Hier stand früher Frostbarts Haus, mitten im Dorf. Bis er nach dem grossen Streit in die Berge zog.' },
+];
+const VIEWS = [{ at: [118, -150], n: 'Eisturm-Blick', r: 9 }, { at: [0, 0], n: 'Dorfbaum', r: 3, high: 6 }, { at: [-46, 44], n: 'Mitte des Eissees', r: 3 }];
+const FISH = [['Silberforelle', 3, .45], ['Eisbarsch', 4, .3], ['Polarlachs', 7, .15], ['Goldfisch des Nordens', 20, .05], ['Alter Stiefel', 0, .05]];
+const EXPL = { objs: [], hole: null };
+function setupExplore() {
+  S.col = S.col || { cr: [], di: [], vw: [], fi: {} };
+  const crG = new THREE.OctahedronGeometry(.28, 0), crM = new THREE.MeshStandardMaterial({ color: 0xcff4ff, emissive: 0x7fdcff, emissiveIntensity: 2, roughness: .05, metalness: .2 });
+  CRYSTALS.forEach(([x0, z0], i) => { if (S.col.cr.includes(i)) return; let x = x0, z = z0; for (let k = 0; k < 8 && colliders.some(c => Math.abs(c.x - x) < c.hw + 1.5 && Math.abs(c.z - z) < (c.hd || c.hw) + 1.5); k++) { x += 5; z += 3; } const m = new THREE.Mesh(crG, crM); m.scale.y = 1.7; const y = W.H(x, z); m.position.set(x, y + .9, z); m.userData = { kind: 'cr', i }; village.add(m); EXPL.objs.push(m); });
+  const paper = new THREE.MeshStandardMaterial({ color: 0xf2e6c8, roughness: .9 });
+  DIARIES.forEach((d, i) => { if (S.col.di.includes(i)) return; const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(.5, .08, .38), new THREE.MeshStandardMaterial({ color: 0x6a3a22 })); g.add(b); const p = new THREE.Mesh(new THREE.BoxGeometry(.46, .03, .34), paper); p.position.y = .05; g.add(p); const [x, z] = d.at; g.position.set(x, W.H(x, z) + .25, z); g.rotation.y = i; g.userData = { kind: 'di', i }; village.add(g); EXPL.objs.push(g); });
+  // Eisloch zum Angeln am See
+  const hole = new THREE.Mesh(new THREE.CircleGeometry(.9, 24), new THREE.MeshStandardMaterial({ color: 0x0a2a44, roughness: .05, metalness: .6 })); hole.rotation.x = -Math.PI / 2; hole.position.set(W.LAKE.x + 5, W.H(W.LAKE.x + 5, W.LAKE.z - 3) + .06, W.LAKE.z - 3); village.add(hole); EXPL.hole = hole;
+  const stool = new THREE.Mesh(new THREE.CylinderGeometry(.25, .25, .35, 10), new THREE.MeshStandardMaterial({ color: 0x8a5a34 })); stool.position.set(hole.position.x + 1.3, hole.position.y + .17, hole.position.z); village.add(stool);
+}
+function exploreNear() {
+  for (const o of EXPL.objs) if (o.parent && Math.hypot(o.position.x - P.pos.x, o.position.z - P.pos.z) < (o.userData.kind === 'cr' ? 1.3 : 1.6) && Math.abs(o.position.y - P.pos.y) < 2.5) return o.userData.kind === 'cr' ? { t: 'cr', o, label: 'Eiskristall einsammeln' } : { t: 'di', o, label: 'Tagebuchseite lesen' };
+  if (EXPL.hole && Math.hypot(EXPL.hole.position.x - P.pos.x, EXPL.hole.position.z - P.pos.z) < 2) return { t: 'fish', label: 'Angeln im Eisloch' };
+  return null;
+}
+function exploreAct(n) {
+  const C = S.col;
+  if (n.t === 'cr') { village.remove(n.o); C.cr.push(n.o.userData.i); sfx('star'); FX.emit(n.o.position, 24, { speed: 2, life: 1, size: .3, glow: 1, color: 0x9fe6ff }); addCandy(2); toast(`❄️ Eiskristall ${C.cr.length}/${CRYSTALS.length}!` + (C.cr.length === 10 ? ' Belohnung: 25 🍬!' : C.cr.length === CRYSTALS.length ? ' ALLE! Belohnung: Kristall-Mütze und 60 🍬!' : ''), 3200); if (C.cr.length === 10) addCandy(25); if (C.cr.length === CRYSTALS.length) { addCandy(60); S.items = S.items || {}; S.items.kristallmuetze = 1; } addXP(5); save(); return; }
+  if (n.t === 'di') { const d = DIARIES[n.o.userData.i]; village.remove(n.o); C.di.push(n.o.userData.i); sfx('bell'); addXP(8); panel(`<h2>📜 ${d.t}</h2><p class="say">${d.x}</p><p style="opacity:.7;font-size:.85rem">Seite ${C.di.length}/${DIARIES.length} im Sammelbuch</p><button class="btn" data-close>Weiter</button>`); save(); return; }
+  if (n.t === 'fish') fishGame();
+}
+function viewCheck() {
+  const C = S.col; if (!C) return;
+  VIEWS.forEach((v, i) => { if (C.vw.includes(i)) return; const [x, z] = v.at; if (Math.hypot(x - P.pos.x, z - P.pos.z) < v.r && P.pos.y > W.H(x, z) + (v.high || 0) - 1) { C.vw.push(i); sfx('rank'); addXP(15); addCandy(10); toast(`🔭 Aussichtspunkt entdeckt: ${v.n}! (+10 🍬)`, 3500); const y0 = CAM.yaw; let t = 0; const iv = setInterval(() => { t += .05; CAM.yaw = y0 + t * 2.4; CAM.dist = Math.min(22, CAM.dist + .3); if (t >= 2.6) clearInterval(iv); }, 50); save(); } });
+}
+// Angeln: warten, bis der Schwimmer zuckt, dann im richtigen Moment tippen
+function fishGame() {
+  const p = panel(`<h2>🎣 Eisloch-Angeln</h2><div id="fishbox" style="height:120px;border-radius:14px;background:radial-gradient(circle,#0a3a5a,#041a2a);position:relative;overflow:hidden"><div id="bob" style="position:absolute;left:50%;top:45%;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:#e8402a;box-shadow:0 0 0 3px #fff inset"></div></div><p id="fishtxt" style="text-align:center">Warte, bis der Schwimmer untertaucht … dann schnell tippen!</p><button class="btn" id="fishbtn">🎣 Ziehen!</button><button class="btn ghost" data-close>Aufhören</button>`);
+  let bite = false, t0 = performance.now(), wait = 2000 + Math.random() * 4000, done = false;
+  const bob = $('#bob'); const iv = setInterval(() => { if (done || !$('#bob')) { clearInterval(iv); return; } const t = performance.now() - t0; if (!bite && t > wait) { bite = true; t0 = performance.now(); sfx('pop'); haptic(40); } const bt = performance.now() - t0; bob.style.top = bite ? (bt < 900 ? '62%' : '45%') : (45 + Math.sin(t / 300) * 2) + '%'; if (bite && bt > 900) { bite = false; t0 = performance.now(); wait = 2000 + Math.random() * 3500; $('#fishtxt').textContent = 'Zu langsam! Der Fisch ist weg. Nochmal warten …'; } }, 40);
+  $('#fishbtn').onclick = () => { if (done) return; if (!bite) { $('#fishtxt').textContent = 'Zu früh! Der Fisch erschrickt.'; t0 = performance.now(); wait = 2500 + Math.random() * 3000; sfx('fail'); return; }
+    done = true; let r = Math.random(), f = FISH[0]; for (const F of FISH) { if (r < F[2]) { f = F; break; } r -= F[2]; } S.col.fi[f[0]] = (S.col.fi[f[0]] || 0) + 1; if (f[1]) addCandy(f[1]); sfx(f[1] ? 'star' : 'fail'); addXP(4); progress('fish'); save();
+    $('#fishtxt').innerHTML = f[1] ? `🐟 <b>${f[0]}</b>! +${f[1]} 🍬` : `👢 Ein alter Stiefel … Pech gehabt!`; $('#fishbtn').textContent = '🎣 Nochmal'; $('#fishbtn').onclick = () => { closePanel(); fishGame(); }; };
+}
+function collectionHtml() {
+  const C = S.col || { cr: [], di: [], vw: [], fi: {} };
+  return `<ul class="bk-list"><li>❄️ Eiskristalle <b>${C.cr.length}/${CRYSTALS.length}</b></li><li>📜 Tagebuchseiten <b>${C.di.length}/${DIARIES.length}</b></li><li>🔭 Aussichtspunkte <b>${C.vw.length}/${VIEWS.length}</b></li><li>🎣 Fische: ${Object.entries(C.fi).map(([k, v]) => k + ' ×' + v).join(', ') || 'noch keine'}</li></ul>` + (C.di.length ? '<h3>Gelesene Seiten</h3>' + C.di.map(i => `<p style="font-size:.85rem"><b>${DIARIES[i].t}:</b> ${DIARIES[i].x}</p>`).join('') : '');
+}
+setupExplore();
+window.__ex = { exploreNear, EXPL, fishGame };
