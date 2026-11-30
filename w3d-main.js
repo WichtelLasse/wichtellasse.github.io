@@ -1,11 +1,11 @@
 // Wichtel 3D – Das Leben im Wichteldorf
 import * as THREE from './three.min.js';
-import { makeTextures } from './w3d-tex.js?v=30';
-import * as MD from './w3d-models.js?v=30';
-import * as W from './w3d-world.js?v=30';
-import { Particles, Footprints, candyFly } from './w3d-fx.js?v=30';
-import * as TR from './w3d-travel.js?v=30';
-import * as CH from './w3d-chars.js?v=30';
+import { makeTextures } from './w3d-tex.js?v=33';
+import * as MD from './w3d-models.js?v=33';
+import * as W from './w3d-world.js?v=33';
+import { Particles, Footprints, candyFly } from './w3d-fx.js?v=33';
+import * as TR from './w3d-travel.js?v=33';
+import * as CH from './w3d-chars.js?v=33';
 
 const $ = s => document.querySelector(s);
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -187,7 +187,30 @@ const NPCS = [
   { n: 'Opa Fichte', coat: 'coatGreen', hat: 0x2f6a3a, beard: true, home: 'n18', say: ['Früher hatten wir kein Wichtelmobil. Wir sind gelaufen!', 'Setz dich, ich erzähl dir eine Geschichte vom Nordpol.'] },
   { n: 'Lumi', female: 1, coat: 'coatRed', hat: 0x9a6aff, beard: false, home: 'n21', say: ['Ich arbeite in der Post. So viele Briefe!', 'Morgen ist mein freier Tag. Dann gehe ich Schlittschuh laufen.'] },
   { n: 'Knut', coat: 'coatBlue', hat: 0xd86a20, beard: false, home: 'n24', say: ['Ich habe meinen Schlitten verloren. Hast du ihn gesehen?', 'Im Markt gibt es heute Schoggi im Angebot!'] },
+  { n: 'Mila', female: 1, coat: 'coatRed', hat: 0xd8302a, beard: false, home: 'n1', gen: 1, say: ['Ich arbeite in der Bäckerei. Um vier Uhr früh geht es los!', 'Hoi! Schöner Tag heute, oder?', 'Hast du schon vom gestohlenen Nordstern gehört?'] },
+  { n: 'Theo', coat: 'coatGreen', hat: 0x2a7a3a, beard: false, home: 'n2', gen: 1, say: ['Ich bin Briefträger. Heute 300 Briefe!', 'Hoi! Schöner Tag heute, oder?', 'Hast du schon vom gestohlenen Nordstern gehört?'] },
+  { n: 'Lina', female: 1, coat: 'coatBlue', hat: 0x2a4aa8, beard: false, home: 'n4', gen: 1, say: ['In der Schule lernen wir, wie man leise schleicht.', 'Hoi! Schöner Tag heute, oder?', 'Hast du schon vom gestohlenen Nordstern gehört?'] },
+  { n: 'Ruedi', coat: 'coatRed', hat: 0xd8a62a, beard: true, home: 'n5', gen: 1, say: ['Ich repariere die Schlitten im Dorf.', 'Hoi! Schöner Tag heute, oder?', 'Hast du schon vom gestohlenen Nordstern gehört?'] },
+  { n: 'Anouk', female: 1, coat: 'coatGreen', hat: 0x7a2a8a, beard: false, home: 'n7', gen: 1, say: ['Ich male Weihnachtskarten. Willst du eine?', 'Hoi! Schöner Tag heute, oder?', 'Hast du schon vom gestohlenen Nordstern gehört?'] },
+  { n: 'Fritz', coat: 'coatBlue', hat: 0xe8e8e8, beard: false, home: 'n8', gen: 1, say: ['Ich füttere jeden Morgen die Rentiere.', 'Hoi! Schöner Tag heute, oder?', 'Hast du schon vom gestohlenen Nordstern gehört?'] },
+  { n: 'Zoe', female: 1, coat: 'coatRed', hat: 0x30c0a0, beard: false, home: 'n10', gen: 1, say: ['Heute Abend gehe ich Schlittschuh laufen!', 'Hoi! Schöner Tag heute, oder?', 'Hast du schon vom gestohlenen Nordstern gehört?'] },
+  { n: 'Hugo', coat: 'coatGreen', hat: 0xc04080, beard: false, home: 'n11', gen: 1, say: ['Ich koche im Kakao-Café. Mein Geheimrezept? Extra Zimt!', 'Hoi! Schöner Tag heute, oder?', 'Hast du schon vom gestohlenen Nordstern gehört?'] },
+  { n: 'Nele', female: 1, coat: 'coatBlue', hat: 0xd8302a, beard: false, home: 'n13', gen: 1, say: ['Ich arbeite in der Bibliothek. Psst!', 'Hoi! Schöner Tag heute, oder?', 'Hast du schon vom gestohlenen Nordstern gehört?'] },
+  { n: 'Jonas', coat: 'coatRed', hat: 0x2a7a3a, beard: true, home: 'n14', gen: 1, say: ['Ich baue Spielzeug in der Werkstatt.', 'Hoi! Schöner Tag heute, oder?', 'Hast du schon vom gestohlenen Nordstern gehört?'] },
+  { n: 'Elsa', female: 1, coat: 'coatGreen', hat: 0x2a4aa8, beard: false, home: 'n16', gen: 1, say: ['Bei Schneesturm bleibe ich lieber zuhause.', 'Hoi! Schöner Tag heute, oder?', 'Hast du schon vom gestohlenen Nordstern gehört?'] },
+  { n: 'Max', coat: 'coatBlue', hat: 0xd8a62a, beard: false, home: 'n17', gen: 1, say: ['Ich trainiere für das Schlittenrennen!', 'Hoi! Schöner Tag heute, oder?', 'Hast du schon vom gestohlenen Nordstern gehört?'] },
+  { n: 'Greta', female: 1, coat: 'coatRed', hat: 0x7a2a8a, beard: false, home: 'n19', gen: 1, say: ['Mein Garten ist voller Schneeglöckchen.', 'Hoi! Schöner Tag heute, oder?', 'Hast du schon vom gestohlenen Nordstern gehört?'] },
+  { n: 'Paul', coat: 'coatGreen', hat: 0xe8e8e8, beard: false, home: 'n20', gen: 1, say: ['Ich bin der Dorfmusiker. Hörst du die Glocken?', 'Hoi! Schöner Tag heute, oder?', 'Hast du schon vom gestohlenen Nordstern gehört?'] },
+  { n: 'Ida', female: 1, coat: 'coatBlue', hat: 0xffd200, beard: false, home: 'nx0', gen: 1, say: ['Ich trage jeden Morgen die Zeitung aus.', 'Grüezi mitenand!', 'Bei Sturm bleib ich drin, das ist sicherer.'] },
+  { n: 'Benno', coat: 'coatRed', hat: 0x9a6aff, beard: true, home: 'nx1', gen: 1, say: ['Ich bin der Eismeister am See. Das Eis ist dick genug!', 'Grüezi mitenand!', 'Bei Sturm bleib ich drin, das ist sicherer.'] },
+  { n: 'Clara', female: 1, coat: 'coatGreen', hat: 0xd86a20, beard: false, home: 'nx2', gen: 1, say: ['Ich nähe Mützen für alle Wichtel.', 'Grüezi mitenand!', 'Bei Sturm bleib ich drin, das ist sicherer.'] },
+  { n: 'Emil', coat: 'coatBlue', hat: 0x2f6a3a, beard: true, home: 'nx3', gen: 1, say: ['Ich schaufle die Wege frei. Den ganzen Tag!', 'Grüezi mitenand!', 'Bei Sturm bleib ich drin, das ist sicherer.'] },
+  { n: 'Hanna', female: 1, coat: 'coatRed', hat: 0xffd200, beard: false, home: 'nx4', gen: 1, say: ['Ich hüte die Rentierkälber auf dem Hof.', 'Grüezi mitenand!', 'Bei Sturm bleib ich drin, das ist sicherer.'] },
+  { n: 'Leo', coat: 'coatGreen', hat: 0x9a6aff, beard: true, home: 'nx5', gen: 1, say: ['Ich will Pilot vom Wichtel-Express werden!', 'Grüezi mitenand!', 'Bei Sturm bleib ich drin, das ist sicherer.'] },
+  { n: 'Rosa', female: 1, coat: 'coatBlue', hat: 0xd86a20, beard: false, home: 'nx6', gen: 1, say: ['Ich backe die besten Lebkuchen im Dorf. Fast so gut wie Oma Zimt.', 'Grüezi mitenand!', 'Bei Sturm bleib ich drin, das ist sicherer.'] },
+  { n: 'Sami', coat: 'coatRed', hat: 0x2f6a3a, beard: true, home: 'nx7', gen: 1, say: ['Ich sammle Eiszapfen. Ich habe schon 412!', 'Grüezi mitenand!', 'Bei Sturm bleib ich drin, das ist sicherer.'] },
 ];
+{ const used = new Set(NPCS.map(d => d.home)); const free = V.doors.filter(x => /^[nh]\d/.test(x.id) && !used.has(x.id)).map(x => x.id); for (const d of NPCS) if (d.gen && !V.doors.some(x => x.id === d.home)) d.home = free.shift() || null; NPCS.splice(0, NPCS.length, ...NPCS.filter(d => !d.gen || d.home)); }
 const npcs = NPCS.map((d, i) => { const m = MD.makeWichtel({ coat: d.coat, hat: d.hat, beard: d.beard, female: d.female }); const door = V.doors.find(x => x.id === d.home) || V.doors[0]; m.position.set(door.pos.x, 0, door.pos.z); if (d.stay) m.position.set(d.stay[0], W.H(d.stay[0], d.stay[1]), d.stay[1]); village.add(m); return { d, m, target: null, wait: Math.random() * 3, talkedToday: false }; });
 let PHASE = 'abend';
 function say(n, txt) {
@@ -198,6 +221,7 @@ function say(n, txt) {
 function questNpc() { try { const q = qState(), st = Q[q.ch] && Q[q.ch].steps[q.st]; return st && st.npc; } catch (e) { return null; } }
 function npcHome(n) { return (V.doors.find(x => x.id === n.d.home) || V.doors[0]).pos.clone(); }
 function npcTarget(n) {
+  if (WX.kind === 'sturm' && !n.d.stay && n.d.n !== questNpc()) { n.target = npcHome(n); n.goSleep = true; n.storm = true; return; }
   const sleeper = npcs.indexOf(n) % 3 !== 0;
   if (PHASE === 'nacht' && sleeper && n.d.n !== questNpc()) { n.target = npcHome(n); n.goSleep = true; return; }
   if (PHASE !== 'nacht' && /^n\d/.test(n.d.home) && Math.random() < .4) { const mk = V.doors.find(x => x.id === 'markt'); if (mk) { n.target = mk.pos.clone().add(new THREE.Vector3((Math.random() - .5) * 4, 0, (Math.random() - .5) * 2)); return; } }
@@ -928,7 +952,7 @@ function book(tab = 'jetzt') {
   p.addEventListener('click', e => { const b = e.target.closest('[data-bt]'); if (b) { sfx('click'); book(b.dataset.bt); } });
 }
 $('#hMenu').onclick = () => {
-  const p = panel(`<h2>☰ Pause</h2><div class="sw" id="mGfx">Grafik: ${['auto', 'nice', 'fast'].map(g => `<button class="opt ${S.gfx === g ? 'on' : ''}" data-g="${g}">${{ auto: 'Automatisch', nice: 'Schön', fast: 'Schnell' }[g]}</button>`).join('')}</div><button class="btn ghost" id="mCode">💾 Speichercode (für anderes Gerät)</button><div id="mCodeBox"></div><button class="btn" id="mSound">${S.sound ? '🔊 Ton an' : '🔇 Ton aus'}</button><button class="btn" id="mMusic">${S.music ? '🎵 Musik an' : '🎵 Musik aus'}</button><div class="help"><h3>Steuerung</h3><p><b>Handy:</b> Joystick links = laufen (weit drücken = rennen) · Bildschirm wischen = Kamera · ✋ = Aktion · ⤒ = Springen (2x = Doppelsprung, halten = gleiten) · Schneeball-Knopf = werfen</p><p><b>Computer:</b> WASD/Pfeile = laufen · Shift = rennen/schleichen · Maus ziehen = Kamera · Mausrad = Zoom · E = Aktion · Leertaste = Springen (2x = Doppelsprung, gedrückt halten = mit der Mütze gleiten) · F = Schneeball · B = Bauen · M = Karte</p><p><b>Tipp:</b> Über Kisten kommst du auf die Dächer!</p><p><b>Wichtelmobil:</b> lenken & steigen mit Joystick/WASD · ⬇ = sinken · 🚀/Leertaste = Turbo</p></div><a class="btn ghost" href="index.html">Zurück zur Website</a><button class="btn ghost" id="mReset">Spielstand löschen</button><button class="btn" data-close>Weiterspielen</button>`, 'wide');
+  const p = panel(`<h2>☰ Pause</h2><h3 style="margin:.2em 0">🌦️ Wettervorhersage</h3>${forecastHtml()}<div class="sw" id="mGfx">Grafik: ${['auto', 'nice', 'fast'].map(g => `<button class="opt ${S.gfx === g ? 'on' : ''}" data-g="${g}">${{ auto: 'Automatisch', nice: 'Schön', fast: 'Schnell' }[g]}</button>`).join('')}</div><button class="btn ghost" id="mCode">💾 Speichercode (für anderes Gerät)</button><div id="mCodeBox"></div><button class="btn" id="mSound">${S.sound ? '🔊 Ton an' : '🔇 Ton aus'}</button><button class="btn" id="mMusic">${S.music ? '🎵 Musik an' : '🎵 Musik aus'}</button><div class="help"><h3>Steuerung</h3><p><b>Handy:</b> Joystick links = laufen (weit drücken = rennen) · Bildschirm wischen = Kamera · ✋ = Aktion · ⤒ = Springen (2x = Doppelsprung, halten = gleiten) · Schneeball-Knopf = werfen</p><p><b>Computer:</b> WASD/Pfeile = laufen · Shift = rennen/schleichen · Maus ziehen = Kamera · Mausrad = Zoom · E = Aktion · Leertaste = Springen (2x = Doppelsprung, gedrückt halten = mit der Mütze gleiten) · F = Schneeball · B = Bauen · M = Karte</p><p><b>Tipp:</b> Über Kisten kommst du auf die Dächer!</p><p><b>Wichtelmobil:</b> lenken & steigen mit Joystick/WASD · ⬇ = sinken · 🚀/Leertaste = Turbo</p></div><a class="btn ghost" href="index.html">Zurück zur Website</a><button class="btn ghost" id="mReset">Spielstand löschen</button><button class="btn" data-close>Weiterspielen</button>`, 'wide');
   $('#mGfx').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; S.gfx = b.dataset.g; save(); toast('Grafik wird neu geladen …'); setTimeout(() => location.reload(), 600); };
   $('#mCode').onclick = () => { const code = btoa(unescape(encodeURIComponent(JSON.stringify(S)))); $('#mCodeBox').innerHTML = `<p style="font-size:.8rem">Kopiere diesen Code und füge ihn auf dem anderen Gerät hier ein:</p><textarea id="mCodeT" style="width:100%;height:70px;font-size:.6rem;border-radius:8px">${code}</textarea><button class="btn ghost" id="mLoad">Code laden</button>`; $('#mLoad').onclick = () => { try { const o = JSON.parse(decodeURIComponent(escape(atob($('#mCodeT').value.trim())))); if (!o || typeof o.xp !== 'number') throw 0; localStorage.setItem(SKEY, JSON.stringify(Object.assign(def(), o))); toast('✅ Spielstand geladen!'); setTimeout(() => location.reload(), 700); } catch (e) { toast('❌ Der Code stimmt nicht.'); } }; };
   $('#mSound').onclick = () => { S.sound = !S.sound; if (master) master.gain.value = S.sound ? .9 : 0; save(); $('#mSound').textContent = S.sound ? '🔊 Ton an' : '🔇 Ton aus'; };
@@ -1174,9 +1198,10 @@ function renderQuest() { const s = curStep(), q = qState(), el = $('#quest'); if
 function renderQuestTimer() { const e = $('#qtimer'); if (e) e.textContent = Math.max(0, Math.ceil(QS.timer)) + ' s'; }
 // ================= Wetter =================
 const WX = { kind: 'schnee', t: 90, fog: .0075, snowMul: 1, wind: 0, tgt: { fog: .0075, snowMul: 1, wind: 0 } };
-const WXK = { klar: { fog: .0045, snowMul: .15, wind: 0, txt: '🌌 Klare Polarnacht – perfekt für Nordlichter!' }, schnee: { fog: .0075, snowMul: 1, wind: .3, txt: '❄️ Es schneit leise im Wichteldorf.' }, sturm: { fog: .02, snowMul: 3.2, wind: 5, txt: '🌨️ Schneesturm! Kaum Sicht – bleib in der Nähe der Häuser.' }, nebel: { fog: .03, snowMul: .3, wind: .2, txt: '🌫️ Dichter Nebel zieht über den See.' } };
+const WXK = { leicht: { fog: .006, snowMul: .5, wind: .1, txt: '🌨️ Leichter Schneefall.' }, nordlicht: { fog: .0038, snowMul: .05, wind: 0, txt: '🌌 Nordlicht! Schau in den Himmel!' }, klar: { fog: .0045, snowMul: .15, wind: 0, txt: '🌌 Klare Polarnacht – perfekt für Nordlichter!' }, schnee: { fog: .0075, snowMul: 1, wind: .3, txt: '❄️ Es schneit leise im Wichteldorf.' }, sturm: { fog: .02, snowMul: 3.2, wind: 5, txt: '🌨️ Schneesturm! Kaum Sicht – bleib in der Nähe der Häuser.' }, nebel: { fog: .03, snowMul: .3, wind: .2, txt: '🌫️ Dichter Nebel zieht über den See.' } };
 function updateWeather(dt) {
-  WX.t -= dt; if (WX.t <= 0) { const ks = Object.keys(WXK); let k; do k = ks[Math.floor(Math.random() * ks.length)]; while (k === WX.kind); if (k === 'sturm' && Math.random() < .5) k = 'schnee'; WX.kind = k; WX.t = 100 + Math.random() * 120; Object.assign(WX.tgt, WXK[k]); if (P.scene === village && P.mode !== 'title') toast(WXK[k].txt, 3500); }
+  if (!WX.queue) { WX.queue = []; } while (WX.queue.length < 4) { const ks = Object.keys(WXK), prev = WX.queue.length ? WX.queue[WX.queue.length - 1][0] : WX.kind; let k; do k = ks[Math.floor(Math.random() * ks.length)]; while (k === prev); if (k === 'sturm' && Math.random() < .5) k = 'schnee'; if (k === 'nordlicht' && Math.random() < .4) k = 'klar'; WX.queue.push([k, 150 + Math.random() * 180]); }
+  WX.t -= dt; if (WX.t <= 0) { const [k, dur] = WX.queue.shift(); WX.kind = k; WX.t = dur; Object.assign(WX.tgt, WXK[k]); if (P.scene === village && P.mode !== 'title') toast(WXK[k].txt, 3500); }
   const L = (a, b) => a + (b - a) * Math.min(1, dt * .25);
   WX.fog = L(WX.fog, WX.tgt.fog); WX.snowMul = L(WX.snowMul, WX.tgt.snowMul); WX.wind = L(WX.wind, WX.tgt.wind);
   village.fog.density = WX.fog; snow.userData.mul = WX.snowMul; snow.userData.wind = WX.wind;
@@ -1230,7 +1255,7 @@ function title() {
 }
 
 // ================= Hauptschleife =================
-let last = performance.now(), T = 0, dayT = .62;
+let last = performance.now(), T = 0, dayT = typeof S.dayT === 'number' ? S.dayT : .1;
 P.speed = 0;
 function frame(now) {
   requestAnimationFrame(frame);
@@ -1240,8 +1265,8 @@ function frame(now) {
   { const ws = (P.mode === 'town' || P.mode === 'mission') ? .72 : 1; if (P.mode !== 'express' && P.mode !== 'travel' && player.scale.x !== ws) player.scale.setScalar(ws); }
   // Tag/Nacht (Polarnacht mit kurzer Dämmerung)
   fpsAcc += now - (PREVF || now); PREVF = now; fpsN++; if (fpsAcc > 2500 && !TEST) { const fps = fpsN * 1000 / fpsAcc; fpsAcc = 0; fpsN = 0; const np = fps < 42 ? Math.max(PRMIN, PR - .15) : fps > 56 ? Math.min(PRMAX, PR + .05) : PR; if (Math.abs(np - PR) > .01) { PR = np; renderer.setPixelRatio(PR); fit(); } }
-  dayT = (dayT + dt / 600) % 1; const day = Math.pow(Math.max(0, Math.sin(dayT * Math.PI * 2)), 1.2) * .8; DAYV = day;
-  sky.material.uniforms.uTime.value = T; sky.material.uniforms.uNight.value = 1 - day;
+  dayT = (dayT + dt / 1440) % 1; S.dayT = dayT; const day = Math.pow(Math.max(0, Math.sin(dayT * Math.PI * 2)), 1.2) * .8; DAYV = day;
+  sky.material.uniforms.uTime.value = T; sky.material.uniforms.uNight.value = 1 - day; { const u = sky.material.uniforms.uAur; if (u) { const tg = WX.kind === 'nordlicht' ? 2.6 : WX.kind === 'klar' ? 1.1 : WX.kind === 'sturm' || WX.kind === 'nebel' ? 0 : .5; u.value += (tg - u.value) * Math.min(1, dt * .3); } }
   hemi.intensity = .75 + day * .9; sun.intensity = 1.2 + day * 1.4; sun.color.setRGB(.75 + day * .25, .82 + day * .1, 1 - day * .15);
   village.fog.color.setRGB(.05 + day * .35, .1 + day * .3, .21 + day * .3);
   const inVillage = P.scene === village;
@@ -1305,7 +1330,7 @@ function frame(now) {
   { const ph = day > .3 ? 'tag' : day > .02 ? 'abend' : 'nacht'; if (ph !== PHASE) { PHASE = ph; npcs.forEach(n => { if (!n.d.stay) { n.target = null; n.wait = Math.random() * 3; } }); if (inVillage && P.mode === 'walk') toast(ph === 'tag' ? '☀️ Der Wichtel-Tag beginnt: Alle gehen an die Arbeit.' : ph === 'abend' ? '🌆 Feierabend! Die Wichtel bummeln durchs Dorf.' : '🌙 Nacht im Dorf: Die meisten Wichtel gehen schlafen. Zeit für Streiche bei den Menschen!', 3500); } }
   if (inVillage) for (const n of npcs) {
     const m = n.m, d = m.position.distanceTo(P.pos);
-    if (n.asleep) { if (PHASE !== 'nacht' || n.d.n === questNpc()) { n.asleep = false; n.target = null; } else { m.visible = false; continue; } }
+    if (n.asleep) { if ((PHASE !== 'nacht' && WX.kind !== 'sturm') || n.d.n === questNpc()) { n.asleep = false; n.target = null; } else { m.visible = false; continue; } }
     if (d > 70) { m.visible = false; continue; } m.visible = true;
     // Wichtel grüssen, schauen dich an und reagieren
     n.greetT = (n.greetT || 0) - dt; if (n.bub) { n.bubT -= dt; if (n.bubT <= 0) { m.remove(n.bub); n.bub = null; } }
@@ -1317,7 +1342,7 @@ function frame(now) {
     if (n.wait > 0 || n.d.stay) { n.wait -= dt; MD.animateWichtel(m, dt, 0, n.working ? { work: n.working } : {}); continue; }
     if (!n.target) npcTarget(n);
     const to = n.target.clone().sub(m.position); to.y = 0; const l = to.length();
-    if (l < 1) { n.target = null; n.working = null; if (n.goSleep && PHASE === 'nacht') { n.asleep = true; n.goSleep = false; continue; } if (n.goWork) { n.goWork = false; n.working = ['Interact', 'Fixing_Kneeling', 'PickUp_Table', 'Idle_Talking_Loop'][npcs.indexOf(n) % 4]; n.wait = 12 + Math.random() * 15; continue; } n.wait = 2 + Math.random() * 5; continue; }
+    if (l < 1) { n.target = null; n.working = null; if (n.goSleep && (PHASE === 'nacht' || WX.kind === 'sturm')) { n.asleep = true; n.goSleep = false; continue; } if (n.goWork) { n.goWork = false; n.working = ['Interact', 'Fixing_Kneeling', 'PickUp_Table', 'Idle_Talking_Loop'][npcs.indexOf(n) % 4]; n.wait = 12 + Math.random() * 15; continue; } n.wait = 2 + Math.random() * 5; continue; }
     to.multiplyScalar(1 / l); m.position.addScaledVector(to, dt * 1.8); collide(m.position, colliders, circles, .4); m.position.y = W.H(m.position.x, m.position.z); m.rotation.y = Math.atan2(to.x, to.z); MD.animateWichtel(m, dt, 1.8);
   }
   // Animationen im Dorf
@@ -1583,3 +1608,10 @@ function playVO(id, onEnd) {
   a.onerror = () => { if (VO.a === a) VO.a = null; };
   a.play().catch(() => { }); return true;
 }
+
+// ================= Uhrzeit + Wetter-Anzeige =================
+const WXI = { leicht: '🌨️', nordlicht: '🌌', klar: '✨', schnee: '❄️', sturm: '🌪️', nebel: '🌫️' }, WXN = { leicht: 'Leichter Schnee', nordlicht: 'Nordlicht', klar: 'Klar', schnee: 'Schneefall', sturm: 'Schneesturm', nebel: 'Nebel' };
+function gameHour() { return (dayT * 24 + 6) % 24; }
+function clockTxt(h) { const hh = Math.floor(h), mm = Math.floor((h - hh) * 60 / 10) * 10; return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0'); }
+setInterval(() => { const el = $('#clock'); if (!el) return; el.innerHTML = `<b>${clockTxt(gameHour())}</b><small>${WXI[WX.kind] || ''} ${WXN[WX.kind] || ''}</small>`; }, 1000);
+function forecastHtml() { let t = WX.t, out = [`<li><b>Jetzt</b> ${WXI[WX.kind]} ${WXN[WX.kind]}</li>`]; for (const [k, d] of (WX.queue || []).slice(0, 3)) { const h = (gameHour() + t / 60) % 24; out.push(`<li><b>ab ${clockTxt(h)}</b> ${WXI[k]} ${WXN[k]}</li>`); t += d; } return '<ul class="fc">' + out.join('') + '</ul>'; }

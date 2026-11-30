@@ -118,6 +118,7 @@ body:not(.touch) #buildbar{bottom:90px}
 #mapc{width:min(92vw,80vh);height:min(92vw,80vh);border-radius:20px;box-shadow:0 30px 80px #000}
   .chip{display:inline-block;background:#ffffff1a;border-radius:999px;padding:4px 10px;margin:2px;font-size:.85rem}.rlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;max-height:46vh;overflow:auto}.rlist .btn{margin:0;border-radius:14px;padding:10px;font-size:.9rem}.rlist .btn small{font-weight:600;opacity:.8}.btn.off{opacity:.4}
 #intro{position:fixed;inset:0;z-index:61;display:none;cursor:pointer}#intro.on{display:block}#intro .bar{position:absolute;left:0;right:0;background:#000;height:11vh}#intro .top{top:0}#intro .bot{bottom:0;display:grid;place-items:center;color:#fff8}#intro .ititle{position:absolute;left:0;right:0;top:24vh;text-align:center;color:#fff;text-shadow:0 4px 30px #000c;animation:ifade 9s ease forwards}#intro .ititle small{display:block;letter-spacing:.3em;text-transform:uppercase;opacity:.85}#intro .ititle b{display:block;font:700 clamp(2.6rem,9vw,6rem) Georgia,serif;color:#ffe6a8}#intro .ititle i{opacity:.8}@keyframes ifade{0%{opacity:0;transform:scale(.94)}15%{opacity:1;transform:scale(1)}75%{opacity:1}100%{opacity:0}}
+.card.clock{display:flex;flex-direction:column;align-items:center;min-width:84px;padding:6px 10px}.card.clock b{font-size:1.15rem;font-variant-numeric:tabular-nums}.card.clock small{font-size:.7rem;opacity:.85;white-space:nowrap}.fc{list-style:none;padding:0;margin:0 0 10px;display:grid;gap:4px}.fc li{background:#ffffff12;border-radius:10px;padding:6px 10px}
 #scene{position:fixed;inset:0;z-index:60;display:none;pointer-events:auto}#scene.on{display:block}#scene .bar{position:absolute;left:0;right:0;background:#000;transition:height .5s}#scene .top{top:0;height:12vh}#scene .bot{bottom:0;min-height:22vh;padding:12px 6vw;color:#fff;text-align:center}#scene .who{color:#ffd27a;font-weight:800;font-size:1rem;letter-spacing:.04em}#scene .line{font-size:1.15rem;margin:6px auto;max-width:760px;line-height:1.35}#scene small{opacity:.5}
 #mapc.real{width:min(96vw,calc(92vh * 1.6));height:auto;max-height:92vh;cursor:crosshair;touch-action:none}
 #fade{position:fixed;inset:0;background:#000;z-index:58;opacity:0;pointer-events:none;transition:opacity .45s}
@@ -195,7 +196,7 @@ body.touch #joy{opacity:.75}body.touch .tbtn{opacity:.85}
 
 <div id="hudwrap">
   <div class="hud">
-    <div class="card me"><b id="pname">Wichtel</b><small id="rank">Wichtel-Lehrling</small><div class="xp"><i id="xpbar"></i></div></div>
+    <div class="card me"><b id="pname">Wichtel</b><small id="rank">Wichtel-Lehrling</small><div class="xp"><i id="xpbar"></i></div></div><div class="card clock" id="clock"><b>--:--</b><small></small></div>
     <div class="right">
       <div class="card pill">🍬 <span id="candy">0</span></div>
       <div class="card pill">✨ <span id="starsN">0</span></div>
@@ -227,7 +228,7 @@ body.touch #joy{opacity:.75}body.touch .tbtn{opacity:.85}
 <div id="map"><canvas id="mapc" width="800" height="800"></canvas></div>
 <div id="fade"></div>
 <div id="rotate"><div class="phone"></div><b>Bitte dreh dein Handy</b><p>Wichtel 3D wird im Querformat gespielt.</p></div>
-<script type="module" src="w3d-main.js?v=31"></script>
+<script type="module" src="w3d-main.js?v=34"></script>
 <noscript><p style="padding:20px">Wichtel 3D braucht JavaScript.</p></noscript>
 </body>
 </html>

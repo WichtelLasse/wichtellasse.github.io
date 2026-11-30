@@ -1,8 +1,8 @@
 // Weltreise: Städte, Wahrzeichen, Menschen, Flug-Szene
 import * as THREE from './three.min.js';
-import * as MD from './w3d-models.js?v=30';
-import * as CH from './w3d-chars.js?v=30';
-import { makeSky, makeSnowfall, mergeStatic } from './w3d-world.js?v=30';
+import * as MD from './w3d-models.js?v=33';
+import * as CH from './w3d-chars.js?v=33';
+import { makeSky, makeSnowfall, mergeStatic } from './w3d-world.js?v=33';
 
 export const DEST = [
   { id: 'volketswil', name: 'Volketswil', land: 'Schweiz', x: .515, y: .30, style: 'swiss', snow: true },

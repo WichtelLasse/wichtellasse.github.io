@@ -1,6 +1,6 @@
 // Welt: Gelände, Himmel, Dorf, Wald, Kollisionen, Kinderhaus
 import * as THREE from './three.min.js';
-import * as MD from './w3d-models.js?v=30';
+import * as MD from './w3d-models.js?v=33';
 
 // ---------- Rauschen & Gelände ----------
 function hash(x, z) { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); }
@@ -51,9 +51,9 @@ export function mergeStatic(group) {
 export function makeSky() {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { uTime: { value: 0 }, uNight: { value: 1 } },
+    uniforms: { uTime: { value: 0 }, uNight: { value: 1 }, uAur: { value: 1 } },
     vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `varying vec3 vDir; uniform float uTime; uniform float uNight;
+    fragmentShader: `varying vec3 vDir; uniform float uTime; uniform float uNight; uniform float uAur;
       float h(vec3 p){ p=fract(p*0.3183099+.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
       void main(){
         float y = max(vDir.y, 0.0);
@@ -68,7 +68,7 @@ export function makeSky() {
         for(int i=0;i<3;i++){ float fi=float(i); float band = sin(q.x*1.3 + fi*1.7 + uTime*0.12 + sin(q.y*2.0+uTime*0.2+fi)*1.2) ; a += smoothstep(0.75, 1.0, band) * (0.6 - fi*0.15); }
         float mask = smoothstep(0.08, 0.35, y) * smoothstep(0.95, 0.45, y);
         vec3 aur = mix(vec3(0.1,1.0,0.55), vec3(0.55,0.3,1.0), smoothstep(0.3,0.8,y));
-        col += aur * a * mask * 0.55 * uNight;
+        col += aur * a * mask * 0.55 * uNight * uAur;
         gl_FragColor = vec4(col, 1.0);
       }`
   });
@@ -113,7 +113,7 @@ export const PLACES = [
   { id: 'markt', name: 'Wichtel-Markt', x: 0, z: 88, w: 18, d: 12, h: 5.5, wall: 'woodCream', roof: 'roofRed', job: 'shop', door: 2 },
   { id: 'arzt', name: 'Wichtel-Doktor', x: 50, z: -6, w: 9, d: 7, h: 4.4, wall: 'woodCream', roof: 'roofGreen', job: 'talk', door: 2 },
 ];
-const HOMES2 = []; for (let i = 0; i < 34; i++) { const ring = i % 2 ? 112 : 92, a = i / 34 * Math.PI * 2 + (i % 2) * .09; const x = Math.cos(a) * ring, z = Math.sin(a) * ring; if (Math.hypot(x - 0, z - 88) < 16 || Math.hypot(x + 50, z + 84) < 22 || Math.hypot(x - 80, z - 20) < 18 || Math.hypot(x - LAKE.x, z - LAKE.z) < 22) continue; HOMES2.push([Math.round(x), Math.round(z)]); }
+const HOMES2 = []; for (let i = 0; i < 54; i++) { const ring = [92, 110, 128][i % 3], a = i / 54 * Math.PI * 2 + (i % 3) * .05; const x = Math.cos(a) * ring, z = Math.sin(a) * ring; if (Math.hypot(x - 0, z - 88) < 16 || Math.hypot(x + 50, z + 84) < 22 || Math.hypot(x - 80, z - 20) < 18 || Math.hypot(x - LAKE.x, z - LAKE.z) < 22) continue; HOMES2.push([Math.round(x), Math.round(z)]); }
 export const MARKT_NAMES = { milch: 'Milch', brot: 'Brot', eier: 'Eier', mehl: 'Mehl', zucker: 'Zucker', reis: 'Reis', aepfel: 'Äpfel', rueebli: 'Rüebli', kaese: 'Käse', schoggi: 'Schoggi', zimt: 'Zimt', kakao: 'Kakaopulver' };
 const HOMES = [[-12, -56], [14, -58], [-40, -44], [42, -42], [-60, 14], [60, 22], [-36, 60], [38, 56], [0, 62], [-62, -30], [62, -28], [24, -46]];
 export const PAD = { x: 0, z: 46 };      // Landeplatz Wichtelmobil  (zwischen Rathaus und Café)
@@ -170,7 +170,7 @@ export function buildVillage(scene) {
     holder.position.set(d.pos.x * (14 + len / 2) / (14 + len), .03, d.pos.z * (14 + len / 2) / (14 + len)); holder.rotation.y = Math.atan2(d.pos.x, d.pos.z); p.receiveShadow = true; scene.add(holder);
   }
   // Ringstrassen der Neustadt + vier Hauptwege vom Dorfplatz
-  for (const R of [83, 102]) { const rg = new THREE.Mesh(new THREE.RingGeometry(R - 1.6, R + 1.6, 160, 1), pathMat.clone()); rg.material.map = MD.T.stone.clone(); rg.material.map.wrapS = rg.material.map.wrapT = THREE.RepeatWrapping; rg.material.map.repeat.set(1, 1); rg.rotation.x = -Math.PI / 2; rg.position.y = .05; rg.receiveShadow = true; scene.add(rg); }
+  for (const R of [83, 101, 119]) { const rg = new THREE.Mesh(new THREE.RingGeometry(R - 1.6, R + 1.6, 160, 1), pathMat.clone()); rg.material.map = MD.T.stone.clone(); rg.material.map.wrapS = rg.material.map.wrapT = THREE.RepeatWrapping; rg.material.map.repeat.set(1, 1); rg.rotation.x = -Math.PI / 2; rg.position.y = .05; rg.receiveShadow = true; scene.add(rg); }
   for (const a of [Math.PI / 4, 3 * Math.PI / 4, 5 * Math.PI / 4, 7 * Math.PI / 4]) { const len = 88, p = new THREE.Mesh(new THREE.PlaneGeometry(3, len), pathMat); p.rotation.x = -Math.PI / 2; const hd = new THREE.Group(); hd.add(p); hd.position.set(Math.cos(a) * (15 + len / 2), .04, Math.sin(a) * (15 + len / 2)); hd.rotation.y = -a + Math.PI / 2; p.receiveShadow = true; scene.add(hd); }
   // Landeplatz für das Wichtelmobil
   const pad = new THREE.Mesh(new THREE.CylinderGeometry(5, 5.3, .3, 40), new THREE.MeshStandardMaterial({ map: MD.T.stone, roughness: .9 })); pad.position.set(PAD.x, H(PAD.x, PAD.z) + .1, PAD.z); pad.receiveShadow = true; scene.add(pad);
@@ -195,7 +195,7 @@ export function buildVillage(scene) {
   for (let i = 0; i < 1400; i++) {
     const a = rr() * Math.PI * 2, d = 70 + Math.pow(rr(), .6) * 190, x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 4) continue;
-    if (d > 74 && d < 128 && rr() > .1) continue; // Neustadt: nur wenige Bäume
+    if (d > 74 && d < 140 && rr() > .1) continue; // Neustadt: nur wenige Bäume
     if (HOMES2.some(([hx, hz]) => Math.hypot(x - hx, z - hz) < 9) || Math.hypot(x, z - 88) < 16) continue;
     if (Math.abs(x) < 10 && z < -60 && z > -150) continue; // Schneise Richtung Portal
     if (Math.hypot(x - 82, z - 30) < 22 || Math.hypot(x + 60, z + 95) < 17) continue; // Markt & Eishöhle
