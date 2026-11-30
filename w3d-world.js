@@ -1,6 +1,6 @@
 // Welt: Gelände, Himmel, Dorf, Wald, Kollisionen, Kinderhaus
 import * as THREE from './three.min.js';
-import * as MD from './w3d-models.js?v=50';
+import * as MD from './w3d-models.js?v=51';
 
 // ---------- Rauschen & Gelände ----------
 function hash(x, z) { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); }
@@ -378,7 +378,8 @@ export function buildInterior(type, name) {
   scene.background = new THREE.Color(0x1a120c); scene.fog = new THREE.Fog(0x1a120c, 20, 40);
   const floorMat = new THREE.MeshStandardMaterial({ map: MD.T.wood.clone(), roughness: .6 }); floorMat.map.repeat.set(5, 4); floorMat.map.needsUpdate = true;
   const fl = new THREE.Mesh(new THREE.PlaneGeometry(W2 * 2, D2 * 2), floorMat); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; scene.add(fl);
-  const wallKey = { markt: 'woodCream', baeckerei: 'brick', werkstatt: 'wood', schule: 'woodCream', post: 'woodBlue', cafe: 'woodCream', bib: 'wood', home: 'woodRed' }[type] || 'wood';
+  const HS = /^[nh]x?\d/.test(type) ? [...type].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) : 0;
+  const wallKey = { markt: 'woodCream', baeckerei: 'brick', werkstatt: 'wood', schule: 'woodCream', post: 'woodBlue', cafe: 'woodCream', bib: 'wood', home: 'woodRed' }[type] || (HS ? ['woodCream', 'woodBlue', 'woodRed', 'wood', 'brick'][HS % 5] : 'wood');
   const wm = new THREE.MeshStandardMaterial({ map: MD.T[wallKey].clone(), roughness: .85 }); wm.map.repeat.set(4, 1.4); wm.map.needsUpdate = true;
   const wall = (x, z, w, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, HH), wm); m.position.set(x, HH / 2, z); m.rotation.y = ry; m.receiveShadow = true; scene.add(m); };
   wall(0, -D2, W2 * 2, 0); wall(0, D2, W2 * 2, Math.PI); wall(-W2, 0, D2 * 2, Math.PI / 2); wall(W2, 0, D2 * 2, -Math.PI / 2);
@@ -463,6 +464,17 @@ export function buildInterior(type, name) {
     const fp = new THREE.Group(); const st = box(2.6, 2.4, 1, new THREE.MeshStandardMaterial({ map: MD.T.stone, roughness: .9 }), .1); st.position.y = 1.2; fp.add(st); const fire = new THREE.Mesh(new THREE.ConeGeometry(.35, .8, 8), new THREE.MeshStandardMaterial({ color: 0xff7a20, emissive: 0xff5a10, emissiveIntensity: 3 })); fire.position.set(0, .7, .45); fp.add(fire); const fl2 = new THREE.PointLight(0xff7a30, 14, 9, 1.5); fl2.position.set(0, 1, 1.2); fp.add(fl2); add(fp, 4, 0, -6.3, 0, true, 1.4, .6); anim.push(t => { fire.scale.y = 1 + Math.sin(t * 11) * .2; fl2.intensity = 12 + Math.sin(t * 17) * 3; });
     const ward = box(2, 3, .9, new THREE.MeshStandardMaterial({ map: MD.T.woodRed, roughness: .8 })); add(ward, 7.5, 1.5, -3, -Math.PI / 2, true, .5, 1.1); station.set(6, 0, -3); stationLabel = 'Kleiderschrank öffnen';
     const rug = new THREE.Mesh(new THREE.CircleGeometry(2, 32), new THREE.MeshStandardMaterial({ color: 0x2a5a3a, roughness: 1 })); rug.rotation.x = -Math.PI / 2; rug.position.set(0, .02, 0); scene.add(rug);
+  }
+  if (HS) { // Wohnhaus eines Bewohners: Stube mit Sofa, Tisch, Kamin, Bäumchen, Regal, Bett
+    const pal = [0x8a2a2a, 0x2a5a3a, 0x2a4a7a, 0x7a5a2a, 0x5a3a6a], cl = new THREE.MeshStandardMaterial({ color: pal[HS % 5], roughness: .95 }), wd = new THREE.MeshStandardMaterial({ map: MD.T.wood, roughness: .7 });
+    const sofa = new THREE.Group(); const s1 = box(3.4, .55, 1.3, cl, .2); s1.position.y = .45; sofa.add(s1); const s2 = box(3.4, 1, .35, cl, .15); s2.position.set(0, 1, -.5); sofa.add(s2); for (const sx of [-1.6, 1.6]) { const a = box(.35, .75, 1.3, cl, .12); a.position.set(sx, .6, 0); sofa.add(a); } add(sofa, 4, 0, -5.5, 0, true, 1.8, .7);
+    const table = new THREE.Group(); const tt = box(2, .1, 1.2, wd); tt.position.y = .85; table.add(tt); for (const sx of [-.85, .85]) for (const sz of [-.45, .45]) { const lg = box(.09, .85, .09, wd); lg.position.set(sx, .42, sz); table.add(lg); } const cup = new THREE.Mesh(new THREE.CylinderGeometry(.09, .08, .16, 12), new THREE.MeshStandardMaterial({ color: 0xffffff })); cup.position.set(.3, .98, 0); table.add(cup); const cookies = new THREE.Mesh(new THREE.CylinderGeometry(.22, .22, .04, 16), new THREE.MeshStandardMaterial({ color: 0xc8904a })); cookies.position.set(-.3, .93, .1); table.add(cookies); add(table, -2, 0, 1, 0, true, 1.1, .7);
+    const tr = MD.makeXmasTree(3.2); add(tr, 7.4, 0, -5.4, 0, true, .8, .8);
+    const fp = new THREE.Group(); const st = box(2.4, 2.2, .9, new THREE.MeshStandardMaterial({ map: MD.T.stone, roughness: .9 }), .1); st.position.y = 1.1; fp.add(st); const fire = new THREE.Mesh(new THREE.ConeGeometry(.3, .7, 8), new THREE.MeshStandardMaterial({ color: 0xff7a20, emissive: 0xff5a10, emissiveIntensity: 3 })); fire.position.set(0, .6, .42); fp.add(fire); const fl2 = new THREE.PointLight(0xff7a30, 12, 9, 1.5); fl2.position.set(0, 1, 1.1); fp.add(fl2); add(fp, -4.5, 0, -6.4, 0, true, 1.3, .5); anim.push(tt2 => { fire.scale.y = 1 + Math.sin(tt2 * 9) * .12; fl2.intensity = 10 + Math.sin(tt2 * 13) * 2; });
+    const shelf = new THREE.Group(); const sh = box(.5, 2.6, 2.4, wd); sh.position.y = 1.3; shelf.add(sh); for (let r = 0; r < 4; r++) for (let k = 0; k < 6; k++) { const b = box(.3, .45, .14, new THREE.MeshStandardMaterial({ color: pal[(k + r + HS) % 5] })); b.position.set(.22, .5 + r * .6, -1 + k * .38); shelf.add(b); } add(shelf, -8.6, 0, -2, 0, true, .3, 1.2);
+    const bed = new THREE.Group(); const fr = box(2, .5, 3, wd); fr.position.y = .25; bed.add(fr); const mt = box(1.8, .3, 2.8, new THREE.MeshStandardMaterial({ map: MD.T.knit, roughness: 1 })); mt.position.y = .6; bed.add(mt); add(bed, 6.8, 0, 3.6, 0, true, 1.1, 1.6);
+    const rug = new THREE.Mesh(new THREE.CircleGeometry(2.2, 32), new THREE.MeshStandardMaterial({ color: pal[(HS + 2) % 5], roughness: 1 })); rug.rotation.x = -Math.PI / 2; rug.position.set(-2, .02, 1); scene.add(rug);
+    station.set(-2, 0, 2.6); stationLabel = '☕ Plaudern und Kakao trinken'; host.set(-2, 0, -.4);
   }
   // leuchtender Ring an der Arbeitsstelle
   const ring = new THREE.Mesh(new THREE.RingGeometry(.7, .9, 32), new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: .8, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.set(station.x, .04, station.z); scene.add(ring); anim.push(t => { ring.material.opacity = .5 + Math.sin(t * 4) * .3; });

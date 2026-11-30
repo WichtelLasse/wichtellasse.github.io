@@ -1,11 +1,11 @@
 // Wichtel 3D – Das Leben im Wichteldorf
 import * as THREE from './three.min.js';
-import { makeTextures } from './w3d-tex.js?v=50';
-import * as MD from './w3d-models.js?v=50';
-import * as W from './w3d-world.js?v=50';
-import { Particles, Footprints, candyFly } from './w3d-fx.js?v=50';
-import * as TR from './w3d-travel.js?v=50';
-import * as CH from './w3d-chars.js?v=50';
+import { makeTextures } from './w3d-tex.js?v=51';
+import * as MD from './w3d-models.js?v=51';
+import * as W from './w3d-world.js?v=51';
+import { Particles, Footprints, candyFly } from './w3d-fx.js?v=51';
+import * as TR from './w3d-travel.js?v=51';
+import * as CH from './w3d-chars.js?v=51';
 
 const $ = s => document.querySelector(s);
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -230,6 +230,7 @@ const NPCS = [
   { n: 'Tilda', female: 1, coat: 'coatRed', hat: 0xb04aa0, beard: false, home: 'bib', stay: [72.6, 28.6], say: ['Wolle, Wolle, nichts als Wolle. Willst du einen Schal?', 'Von meinem Stand aus sehe ich alles, was im Dorf passiert.'] },
   { n: 'Frau Krümel', female: 1, coat: 'coatGreen', hat: 0xd86a20, beard: false, home: 'bib', stay: [82, 39.4], say: ['Zimtsterne! Frisch aus dem Ofen!', 'Probier mal. Aber nur einen. Oder zwei.'] },
   { n: 'Herr Kroll', coat: 'coatBlue', hat: 0xbfeaff, beard: true, home: 'bib', stay: [SKULPT.x - 2.4, SKULPT.z - 1.6], say: ['Eis ist wie Musik. Nur kälter.', 'Fass meine Skulptur nicht an! Sie ist noch nicht fertig.'] },
+  { n: 'Bauer Jakob', coat: 'coatGreen', hat: 0x7a5a2a, beard: true, home: 'bib', stay: front(new THREE.Vector3(150, 0, 40), 6, 3), say: ['Die Kühe wollen jeden Tag gemolken werden. Hilfst du mir?', 'Die Hühner legen die Eier überall hin. Such sie!', 'Frische Milch und Eier kommen direkt in deinen Kühlschrank.'] },
   { n: 'Holzfäller Sepp', coat: 'coatGreen', hat: 0x8a2a1a, beard: true, home: 'bib', stay: front(new THREE.Vector3(140, 0, -34), 4.6, 2.2), say: ['Ein guter Baum braucht hundert Jahre. Fällen geht schneller. Darum wachsen meine nach.', 'Scheite oder ganze Stämme, ich kaufe alles!', 'Pass auf, wohin der Baum fällt. Immer weg von dir!'] },
   { n: 'Herr Knorz', coat: 'coatBlue', hat: 0x6a6a70, beard: true, home: 'bib', stay: front(KNORZ, 5), say: ['Was willst du? Geh weg.', 'Weihnachten, Weihnachten. Immer dieses Weihnachten.', 'Ich habe zu tun. Nichts, aber das gründlich.'] },
 ];
@@ -442,8 +443,9 @@ function findNear() {
     { const qn = questNpc(); let best = null, bd = 2.6; for (const n of npcs) { const dd = n.m.position.distanceTo(P.pos) - (n.d.n === qn ? 1.2 : 0); if (n.m.visible !== false && dd < bd) { bd = dd; best = n; } } if (best) return { t: 'npc', n: best, label: (best.d.n === qn ? '💬 ' : '') + 'Mit ' + best.d.n + ' reden' }; }
     { const e = exploreNear() || sledNear() || snowmanNear() || skateNear() || catNear(); if (e) return e; }
     for (const d of V.doors) if (d.job && P.pos.distanceTo(d.pos) < 3.2) return { t: 'door', d, label: INSIDE_JOB[d.id] ? d.name + ' betreten' : (JOBLABEL[d.job] ? d.name + ': ' + JOBLABEL[d.job] : d.name) };
+    { let bd = null, bdd = 2.4; for (const d of V.doors) if (!d.job && /^[nh]x?\d/.test(d.id)) { const dd = P.pos.distanceTo(d.pos); if (dd < bdd) { bdd = dd; bd = d; } } if (bd) { const od = NPCS.find(x => x.home === bd.id && !x.stay); return { t: 'visit', d: bd, od, label: od ? '🚪 Bei ' + od.n + ' klopfen' : '🚪 Leeres Haus anschauen' }; } }
     if (S.mobWreck && (Math.hypot(P.pos.x - W.PAD.x, P.pos.z - W.PAD.z) < 5.5 || Math.hypot(P.pos.x - mobil.position.x, P.pos.z - mobil.position.z) < 4.5)) return { t: 'repair', label: '🔧 Wichtelmobil reparieren lassen (20 🍬)' };
-    { const sn = secretNear(); if (sn) return sn; }
+    { const sn = secretNear() || farmNear(); if (sn) return sn; }
     { const w = woodNear(); if (w && (S.axe || w.t === 'holz' || w.t === 'drop')) return w; }
     for (const n of npcs) if (n.m.position.distanceTo(P.pos) < 2.4) return { t: 'npc', n, label: 'Mit ' + n.d.n + ' reden' };
     if (Math.hypot(P.pos.x - W.PAD.x, P.pos.z - W.PAD.z) < 5.5) return { t: 'mobil', label: 'Ins Wichtelmobil steigen' };
@@ -479,7 +481,7 @@ function interact(n) {
   else if (n.t === 'skate') startSkate();
   else if (n.t === 'cat') petCat(n.A);
   else if (n.t === 'snowman') snowmanGame();
-  else if (n.t === 'station') JOBS[INSIDE_JOB[IN.door.id]](IN.door);
+  else if (n.t === 'station') { if (IN.door.visit) visitChat(); else JOBS[INSIDE_JOB[IN.door.id]](IN.door); }
   else if (n.t === 'out') exitBuilding();
   else if (n.t === 'npc' && questTalk(n.n.d.n)) { if (!n.n.talkedToday) { n.n.talkedToday = true; progress('talk'); } }
   else if (n.t === 'npc' && (letterTalk(n.n) || wishTalk(n.n))) { if (!n.n.talkedToday) { n.n.talkedToday = true; progress('talk'); } }
@@ -487,6 +489,9 @@ function interact(n) {
   else if (n.t === 'mobil') travelMenu();
   else if (n.t === 'repair') mobRepair();
   else if (n.t === 'secret') useSecret(n.e);
+  else if (n.t === 'cow') milkCow(n.c);
+  else if (n.t === 'train') waitExpress();
+  else if (n.t === 'visit') { const od = n.od, nn = od && npcBy(od.n); if (od && PHASE === 'nacht' && nn && nn.asleep) { toast('😴 Von drinnen: «Gähn … ' + S.name + ', komm morgen wieder, ich schlafe!»', 3000); return; } n.d.name = n.d.name || (od ? 'Bei ' + od.n : 'Leeres Haus'); n.d.visit = true; enterBuilding(n.d); }
   else if (n.t === 'tree') chopTree(n.tr);
   else if (n.t === 'log') { if (!(n.l.hits > 0) && S.axe) { const p = panel(`<h2>🌲 Baumstamm</h2><p class="say">Was machst du mit dem Stamm?</p><div class="rlist"><button class="btn" data-lg="chop">🪓 Holz hacken (Scheite)</button><button class="btn" data-lg="carry">💪 Ganzen Stamm tragen (mehr wert)</button></div>`); p.addEventListener('click', e => { const b = e.target.closest('[data-lg]'); if (!b) return; closePanel(); chopLog(n.l, b.dataset.lg === 'carry'); }); } else chopLog(n.l); }
   else if (n.t === 'holz') holzShop();
@@ -518,6 +523,9 @@ function enterBuilding(d) {
     if (d.id === 'baeckerei' && S.food < 80 && (!S.lastSnack || Date.now() - S.lastSnack > 120000)) { S.lastSnack = Date.now(); S.food = Math.min(100, S.food + 30); setTimeout(() => toast('🍪 Oma Zimt schenkt dir einen warmen Zimtstern. Mmmh!', 3500), 400); needs(); }
   });
 }
+function visitChat() { const o = IN.owner; if (!o) { toast('Hier wohnt gerade niemand. Gemütlich ist es trotzdem.'); return; } const k = 'v_' + o.d.n; S.visits = S.visits || {}; const first = S.visits[k] !== today(); const lines = ['Schön, dass du vorbeikommst! Setz dich, ich mache dir einen Kakao.', 'Weisst du was? Im Winter ist es nirgends so gemütlich wie hier am Kamin.', 'Erzähl mal, was hast du heute erlebt?', 'Nimm dir einen Guetzli! Selbst gebacken.'];
+  panel(`<h2>☕ ${o.d.n}</h2><p class="say">«${lines[(o.d.n.length + (S.visits.n || 0)) % lines.length]}»</p>${first ? '<p style="font-size:.85rem">☕ +15 % Hunger · 💛 +1 Freundschaft</p>' : '<p style="font-size:.8rem;opacity:.75">Heute warst du schon zu Besuch.</p>'}<button class="btn" data-close>Danke!</button>`);
+  if (first) { S.visits[k] = today(); S.visits.n = (S.visits.n || 0) + 1; S.food = Math.min(100, S.food + 15); friendUp(o.d.n, 1); kakaoT = Math.max(kakaoT, 20); sfx('coin'); needs(); save(); } say(o, 'Zum Wohl!'); }
 function exitBuilding() {
   if (FU.on) endFurn();
   if (IN && IN.door && IN.door.id === 'markt' && bagN()) { S.bag = {}; sfx('fail'); toast('🚨 Piep piep piep! Du hast nicht bezahlt. Die Sachen bleiben im Laden.', 3800); }
@@ -1701,6 +1709,74 @@ function useSecret(e) { const to = e.s[e.end === 'a' ? 'b' : 'a']; S.secrets = S
 function updateSecrets() { for (const e of SECM) { const d = Math.hypot(P.pos.x - e.g.position.x, P.pos.z - e.g.position.z); e.rune.emissiveIntensity = d < 6 ? (1 - d / 6) * 2.2 + Math.sin(T * 4) * .3 : 0; e.rune.opacity = d < 6 ? .9 : .15; } }
 buildSecrets();
 
+// ================= Bauernhof (Osten) und Bahnhof (Süden) =================
+const FARM = new THREE.Vector3(150, 0, 40), STATION = new THREE.Vector3(-25, 0, 145);
+const FA = { cows: [], hens: [], eggs: [], pen: { x: FARM.x - 14, z: FARM.z + 2, w: 16, d: 12 } };
+function cowMesh(i) { const g = new THREE.Group(), white = new THREE.MeshStandardMaterial({ color: 0xf2efe8, roughness: .9 }), dark = new THREE.MeshStandardMaterial({ color: i % 2 ? 0x2a2420 : 0x7a4a2a, roughness: .9 }), pink = new THREE.MeshStandardMaterial({ color: 0xe8a8a0, roughness: .8 });
+  const body = new THREE.Mesh(MD.roundBox(1.1, 1, 2.1, .3), white); body.position.y = 1.15; g.add(body);
+  for (let k = 0; k < 4; k++) { const sp = new THREE.Mesh(new THREE.SphereGeometry(.28 + (k % 2) * .1, 10, 8), dark); sp.scale.set(1, .9, 1.3); sp.position.set((k % 2 ? .45 : -.45), 1.2 + (k > 1 ? .2 : 0), -.6 + k * .4); g.add(sp); }
+  const head = new THREE.Mesh(MD.roundBox(.6, .6, .75, .2), white); head.position.set(0, 1.5, 1.35); g.add(head); const snout = new THREE.Mesh(MD.roundBox(.5, .32, .3, .12), pink); snout.position.set(0, 1.35, 1.75); g.add(snout);
+  for (const s of [-1, 1]) { const horn = new THREE.Mesh(new THREE.ConeGeometry(.06, .25, 6), new THREE.MeshStandardMaterial({ color: 0xe8e0c8 })); horn.position.set(s * .25, 1.9, 1.25); horn.rotation.z = -s * .5; g.add(horn); const eye = new THREE.Mesh(new THREE.SphereGeometry(.05, 6, 5), new THREE.MeshStandardMaterial({ color: 0x111111 })); eye.position.set(s * .2, 1.6, 1.72); g.add(eye); }
+  const legs = []; for (const [x, z] of [[-.4, .8], [.4, .8], [-.4, -.8], [.4, -.8]]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(.1, .09, .7, 6), white); l.position.set(x, .35, z); g.add(l); legs.push(l); }
+  const bell = new THREE.Mesh(new THREE.SphereGeometry(.12, 8, 6), new THREE.MeshStandardMaterial({ color: 0xd8a62a, metalness: .8, roughness: .3 })); bell.position.set(0, 1.05, 1.15); g.add(bell);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; }); g.userData.legs = legs; return g; }
+function henMesh() { const g = new THREE.Group(), f = new THREE.MeshStandardMaterial({ color: [0xf4f0e8, 0xb0703a, 0x3a2a20][Math.floor(Math.random() * 3)], roughness: .9 }); const b = new THREE.Mesh(new THREE.SphereGeometry(.22, 10, 8), f); b.scale.set(1, .9, 1.2); b.position.y = .3; g.add(b); const h = new THREE.Mesh(new THREE.SphereGeometry(.12, 8, 6), f); h.position.set(0, .5, .2); g.add(h); const c = new THREE.Mesh(new THREE.BoxGeometry(.04, .08, .12), new THREE.MeshStandardMaterial({ color: 0xd8202a })); c.position.set(0, .63, .2); g.add(c); const bk = new THREE.Mesh(new THREE.ConeGeometry(.04, .1, 5), new THREE.MeshStandardMaterial({ color: 0xf0b020 })); bk.rotation.x = Math.PI / 2; bk.position.set(0, .5, .34); g.add(bk); g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return g; }
+function buildFarm() {
+  clearTreesAround(FARM, 26);
+  const barn = hutMesh({ w: 10, d: 7, h: 5, col: 0xc8584a, roof: 0x5a2a1a, sign: 'Bauernhof', door: 0x6a3a22 }); placeProp(barn, FARM, 10, 7, 5);
+  const P0 = FA.pen, fm = new THREE.MeshStandardMaterial({ map: MD.T.wood, color: 0xb08a5a, roughness: .9 });
+  const post = (x, z) => { const p = new THREE.Mesh(new THREE.BoxGeometry(.14, 1.1, .14), fm); p.position.set(x, W.H(x, z) + .55, z); p.castShadow = true; village.add(p); };
+  const rail = (x1, z1, x2, z2) => { const L = Math.hypot(x2 - x1, z2 - z1); for (const y of [.45, .9]) { const r = new THREE.Mesh(new THREE.BoxGeometry(.08, .1, L), fm); r.position.set((x1 + x2) / 2, W.H(x1, z1) + y, (z1 + z2) / 2); r.rotation.y = Math.atan2(x2 - x1, z2 - z1); village.add(r); } const n = Math.ceil(L / 2); for (let i = 0; i <= n; i++) post(x1 + (x2 - x1) * i / n, z1 + (z2 - z1) * i / n); };
+  const x0 = P0.x - P0.w / 2, x1 = P0.x + P0.w / 2, z0 = P0.z - P0.d / 2, z1 = P0.z + P0.d / 2;
+  rail(x0, z0, x1, z0); rail(x0, z1, x1, z1); rail(x0, z0, x0, P0.z - 1.5); rail(x0, P0.z + 1.5, x0, z1); rail(x1, z0, x1, z1);
+  const wallC = (x, z, hw, hd) => colliders.push({ x, z, hw, hd, ry: 0, top: W.H(x, z) + 1 }); wallC(P0.x, z0, P0.w / 2, .1); wallC(P0.x, z1, P0.w / 2, .1); wallC(x1, P0.z, .1, P0.d / 2); wallC(x0, (z0 + P0.z - 1.5) / 2, .1, (P0.z - 1.5 - z0) / 2); wallC(x0, (z1 + P0.z + 1.5) / 2, .1, (z1 - P0.z - 1.5) / 2);
+  for (let i = 0; i < 3; i++) { const c = cowMesh(i); const x = P0.x - 4 + i * 4, z = P0.z + (i % 2 ? 2 : -2); c.position.set(x, W.H(x, z), z); c.rotation.y = i; village.add(c); FA.cows.push({ m: c, t: null, wait: Math.random() * 4, milkT: 0 }); }
+  for (let i = 0; i < 6; i++) { const h = henMesh(); const x = FARM.x + 8 + Math.random() * 6, z = FARM.z - 8 + Math.random() * 6; h.position.set(x, W.H(x, z), z); village.add(h); FA.hens.push({ m: h, t: null, wait: Math.random() * 3 }); }
+  for (let i = 0; i < 6; i++) { const hb = MD.makeHay(); const x = FARM.x - 6 + (i % 3) * 1.3, z = FARM.z + 7 + Math.floor(i / 3) * 1.2; hb.position.set(x, W.H(x, z) + Math.floor(i / 3) * 0, z); village.add(hb); }
+  circles.push({ x: FARM.x - 4.7, z: FARM.z + 7.6, r: 2 });
+  // Bahnhof mit Gleis und dem Wichtel-Express
+  clearTreesAround(STATION, 22);
+  const st = hutMesh({ w: 9, d: 5, h: 4, col: 0xe8d8b0, roof: 0x2a3e6a, sign: 'Bahnhof Wichteldorf', door: 0x2a4a2a }); placeProp(st, STATION, 9, 5, 4);
+  const ry = Math.atan2(-STATION.x, -STATION.z), fx = Math.sin(ry), fz = Math.cos(ry), px = -fz, pz = fx; // vorne zum Dorf, Gleis quer davor
+  const tx = STATION.x + fx * 9, tz = STATION.z + fz * 9; FA.track = { x: tx, z: tz, px, pz, ry };
+  const plat = new THREE.Mesh(MD.roundBox(24, .4, 3, .05), new THREE.MeshStandardMaterial({ map: MD.T.stone, roughness: .9 })); plat.position.set(STATION.x + fx * 6, W.H(STATION.x, STATION.z) + .2, STATION.z + fz * 6); plat.rotation.y = ry + Math.PI / 2; plat.receiveShadow = true; village.add(plat);
+  const railM = new THREE.MeshStandardMaterial({ color: 0x8a8e94, metalness: .8, roughness: .35 }), sleeper = new THREE.MeshStandardMaterial({ map: MD.T.wood, color: 0x6a4a30 });
+  for (const s of [-.7, .7]) { const r = new THREE.Mesh(new THREE.BoxGeometry(.1, .12, 120), railM); r.position.set(tx + fx * s, W.H(tx, tz) + .1, tz + fz * s); r.rotation.y = ry + Math.PI / 2; village.add(r); }
+  for (let i = -30; i <= 30; i++) { const sl = new THREE.Mesh(new THREE.BoxGeometry(2, .08, .3), sleeper); const x = tx + px * i * 2, z = tz + pz * i * 2; sl.position.set(x, W.H(x, z) + .04, z); sl.rotation.y = ry; village.add(sl); }
+  const loco = new THREE.Group(), red = new THREE.MeshStandardMaterial({ color: 0xa8141a, metalness: .3, roughness: .4 }), blk = new THREE.MeshStandardMaterial({ color: 0x1a1a1e, metalness: .4, roughness: .5 }), gold = new THREE.MeshStandardMaterial({ color: 0xd8a62a, metalness: .8, roughness: .3 });
+  const boiler = new THREE.Mesh(new THREE.CylinderGeometry(.75, .75, 3.6, 18), red); boiler.rotation.x = Math.PI / 2; boiler.position.set(0, 1.5, .6); loco.add(boiler); const cab = new THREE.Mesh(MD.roundBox(1.8, 2, 1.6, .1), red); cab.position.set(0, 1.8, -1.7); loco.add(cab); const roofC = new THREE.Mesh(MD.roundBox(2, .15, 1.9, .05), blk); roofC.position.set(0, 2.85, -1.7); loco.add(roofC);
+  const chim = new THREE.Mesh(new THREE.CylinderGeometry(.22, .3, .9, 12), blk); chim.position.set(0, 2.5, 1.8); loco.add(chim); const lamp = new THREE.Mesh(new THREE.SphereGeometry(.2, 10, 8), new THREE.MeshStandardMaterial({ color: 0xfff2c0, emissive: 0xffd070, emissiveIntensity: 3 })); lamp.position.set(0, 1.7, 2.45); loco.add(lamp);
+  for (const z of [-1.4, 0, 1.4]) for (const s of [-.75, .75]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.45, .45, .15, 16), blk); w.rotation.z = Math.PI / 2; w.position.set(s, .5, z); loco.add(w); }
+  const band = new THREE.Mesh(new THREE.TorusGeometry(.76, .05, 6, 20), gold); band.position.set(0, 1.5, 1.2); loco.add(band);
+  for (let k = 0; k < 2; k++) { const car = new THREE.Group(); const cb = new THREE.Mesh(MD.roundBox(1.8, 1.8, 3.6, .15), new THREE.MeshStandardMaterial({ color: k ? 0x2a5a3a : 0x2a4a7a, roughness: .6 })); cb.position.y = 1.5; car.add(cb); for (const s of [-1, 1]) for (let j = 0; j < 3; j++) { const w2 = new THREE.Mesh(new THREE.PlaneGeometry(.7, .6), new THREE.MeshStandardMaterial({ color: 0x3a2a1a, emissive: 0xffc070, emissiveIntensity: 1.2 })); w2.position.set(s * .91, 1.8, -1.1 + j * 1.1); w2.rotation.y = s * Math.PI / 2; car.add(w2); } for (const z of [-1.2, 1.2]) for (const s of [-.75, .75]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.35, .35, .12, 12), blk); w.rotation.z = Math.PI / 2; w.position.set(s, .4, z); car.add(w); } car.position.z = -4.4 - k * 4; loco.add(car); }
+  loco.traverse(o => { if (o.isMesh) o.castShadow = true; }); FA.loco = loco; FA.chim = chim; village.add(loco); FA.trainU = 0;
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.1), new THREE.MeshBasicMaterial({ map: signTex('Wichtel-Express', '#0a1a3a', '#ffd27a') })); board.position.set(STATION.x + fx * 4.2 + px * 3.5, W.H(STATION.x, STATION.z) + 2.6, STATION.z + fz * 4.2 + pz * 3.5); board.rotation.y = ry; village.add(board); FA.board = board;
+}
+function trainPos(u) { const T0 = FA.track; return [T0.x + T0.px * u, T0.z + T0.pz * u]; }
+function updateFarm(dt) {
+  if (P.scene !== village || !FA.loco) return;
+  const P0 = FA.pen;
+  for (const c of FA.cows) { const m = c.m; c.milkT = Math.max(0, c.milkT - dt); if (c.wait > 0) { c.wait -= dt; m.userData.legs.forEach(l => l.rotation.x *= .9); continue; } if (!c.t) c.t = new THREE.Vector3(P0.x + (Math.random() - .5) * (P0.w - 3), 0, P0.z + (Math.random() - .5) * (P0.d - 3)); const to = c.t.clone().sub(m.position); to.y = 0; const L = to.length(); if (L < .4) { c.t = null; c.wait = 4 + Math.random() * 8; if (Math.random() < .3 && Math.hypot(P.pos.x - m.position.x, P.pos.z - m.position.z) < 25) { tone(110, .6, 'sawtooth', .04); tone(98, .8, 'sawtooth', .03, .3); } continue; } to.normalize(); m.position.addScaledVector(to, dt * .7); m.position.y = W.H(m.position.x, m.position.z); m.rotation.y += Math.atan2(Math.sin(Math.atan2(to.x, to.z) - m.rotation.y), Math.cos(Math.atan2(to.x, to.z) - m.rotation.y)) * Math.min(1, dt * 2); m.userData.legs.forEach((l, i) => l.rotation.x = Math.sin(T * 5 + i * 1.6) * .35); }
+  for (const h of FA.hens) { const m = h.m; if (h.wait > 0) { h.wait -= dt; m.rotation.x = Math.max(0, Math.sin(T * 9 + m.position.x)) * .5; continue; } m.rotation.x = 0; if (!h.t) h.t = new THREE.Vector3(FARM.x + 7 + Math.random() * 8, 0, FARM.z - 10 + Math.random() * 8); const to = h.t.clone().sub(m.position); to.y = 0; const L = to.length(); if (L < .3) { h.t = null; h.wait = 1 + Math.random() * 4; continue; } to.normalize(); const d = Math.hypot(P.pos.x - m.position.x, P.pos.z - m.position.z); m.position.addScaledVector(to, dt * (d < 3 ? 3.5 : 1.4)); m.position.y = W.H(m.position.x, m.position.z) + Math.abs(Math.sin(T * 14)) * .05; m.rotation.y = Math.atan2(to.x, to.z); }
+  S.farm = S.farm && S.farm.d === today() ? S.farm : { d: today(), eggs: 0, milk: 0 };
+  if (FA.eggs.length + S.farm.eggs < 4 && !FA.spawned) { FA.spawned = true; for (let i = S.farm.eggs; i < 4; i++) { const e = new THREE.Mesh(new THREE.SphereGeometry(.12, 10, 8), new THREE.MeshStandardMaterial({ color: 0xf4ead8, roughness: .6 })); e.scale.y = 1.3; const x = FARM.x + 7 + Math.random() * 8, z = FARM.z - 10 + Math.random() * 8; e.position.set(x, W.H(x, z) + .14, z); village.add(e); FA.eggs.push(e); } }
+  for (const e of [...FA.eggs]) if (Math.hypot(P.pos.x - e.position.x, P.pos.z - e.position.z) < 1.1) { village.remove(e); FA.eggs.splice(FA.eggs.indexOf(e), 1); S.farm.eggs++; S.fridge = S.fridge || {}; S.fridge.eier = (S.fridge.eier || 0) + 1; addCandy(2); sfx('coin'); toast('🥚 Frisches Ei! (' + S.farm.eggs + '/4 heute) – liegt jetzt in deinem Kühlschrank.', 2200); save(); }
+  // Zug: steht am Bahnsteig, fährt bei Abfahrt des Wichtel-Express weg und kommt wieder
+  const left = nextExpress() - Date.now(); FA.trainTgt = left < 8000 ? 140 : left > EXPRESS_MS - 25000 ? -140 : 0; if (FA.trainTgt === -140 && FA.trainU > 100) FA.trainU = -140;
+  const du = FA.trainTgt - FA.trainU; FA.trainU += Math.sign(du) * Math.min(Math.abs(du), dt * (Math.abs(du) > 20 ? 16 : 4 + Math.abs(du) * .5));
+  const [lx, lz] = trainPos(FA.trainU); FA.loco.position.set(lx, W.H(lx, lz) + .15, lz); FA.loco.rotation.y = Math.atan2(FA.track.px, FA.track.pz);
+  if (Math.random() < dt * (Math.abs(du) > 1 ? 14 : 3)) FX.emit(FA.chim.getWorldPosition(new THREE.Vector3()).setY(FA.loco.position.y + 3.1), 1, { speed: .7, life: 2, size: 1, color: 0xe8eef4, grav: -1.2 });
+  if (Math.abs(du) > 1 && Math.random() < dt * 2 && Math.hypot(P.pos.x - lx, P.pos.z - lz) < 60) { tone(523, .25, 'square', .03); tone(659, .25, 'square', .025, .02); }
+  FA.boardT = (FA.boardT || 0) - dt; if (FA.boardT <= 0) { FA.boardT = 1; const ed = expressDest(); FA.board.material.map = signTex('→ ' + ed.name + ' ' + mmss(left), '#0a1a3a', '#ffd27a'); FA.board.material.needsUpdate = true; }
+}
+function farmNear() {
+  for (const c of FA.cows) if (Math.hypot(P.pos.x - c.m.position.x, P.pos.z - c.m.position.z) < 2.6) return { t: 'cow', c, label: S.farm && S.farm.milk >= 3 ? '🐄 Die Kühe sind für heute gemolken' : '🥛 Kuh melken' };
+  if (FA.track) { const fr = front(STATION, 6.2); if (Math.hypot(P.pos.x - fr[0], P.pos.z - fr[1]) < 4) return { t: 'train', label: '🚂 Auf den Wichtel-Express warten (' + expressDest().name + ', ' + mmss(nextExpress() - Date.now()) + ')' }; }
+  return null;
+}
+function milkCow(c) { S.farm = S.farm && S.farm.d === today() ? S.farm : { d: today(), eggs: 0, milk: 0 }; if (S.farm.milk >= 3) { toast('🐄 Muuuh. Morgen wieder!'); return; } if (c.milkT > 0) { toast('Die Kuh braucht eine Pause. Versuch eine andere!'); return; } c.milkT = 30; c.wait = 3; S.farm.milk++; S.fridge = S.fridge || {}; S.fridge.milch = (S.fridge.milch || 0) + 1; addCandy(3); addXP(3); P.throwT = .35; sfx('pop'); tone(98, .7, 'sawtooth', .05); FX.emit(c.m.position.clone().setY(c.m.position.y + .5), 10, { speed: 1, life: .6, size: .2, color: 0xffffff, grav: 4 }); toast('🥛 Frische Milch! (' + S.farm.milk + '/3 heute) – ab in den Kühlschrank.', 2400); save(); }
+buildFarm();
+
 // ================= Schneeballschlacht im Team (Dorfplatz) =================
 const SB = { on: false, bots: [], balls: [], t: 0, php: 5, el: null };
 function sbStart() {
@@ -1981,7 +2057,7 @@ function frame(now) {
   if (P.scene === village) { updateFauna(dt); updateSkate(dt); }
   if (P.scene === village) { for (const o of EXPL.objs) if (o.parent && o.userData.kind === 'cr') { o.rotation.y += dt * 1.5; o.position.y += Math.sin(T * 2 + o.userData.i) * .003; } if (P.mode === 'walk' && Math.random() < .2) viewCheck(); }
   // Sterne
-  updateBalls(dt); FX.update(dt); if (P.mode === 'walk' || P.mode === 'fly') updateQuest(dt); try { updateTeam(dt); } catch (e) { } try { updateThinIce(dt); } catch (e) { console.error(e); } try { updateWishes(dt); updateSB(dt); updateHide(dt); if (P.scene === village) updateSecrets(); } catch (e) { console.error(e); } try { if (P.scene === village) { updateWood(dt); if (P.mode !== 'fly') mobEffects(dt, mobil); else mobEffects(dt, mobil); } } catch (e) { console.error(e); }
+  updateBalls(dt); FX.update(dt); if (P.mode === 'walk' || P.mode === 'fly') updateQuest(dt); try { updateTeam(dt); } catch (e) { } try { updateThinIce(dt); } catch (e) { console.error(e); } try { updateWishes(dt); updateSB(dt); updateHide(dt); if (P.scene === village) { updateSecrets(); updateFarm(dt); } } catch (e) { console.error(e); } try { if (P.scene === village) { updateWood(dt); if (P.mode !== 'fly') mobEffects(dt, mobil); else mobEffects(dt, mobil); } } catch (e) { console.error(e); }
   for (const s of starMeshes) if (s.visible) { s.rotation.y += dt * 2; s.position.y += Math.sin(T * 2 + s.userData.i) * .004; if (P.mode === 'walk' && s.position.distanceTo(player.position.clone().setY(player.position.y + .8)) < 1.4) collectStar(s); }
   // NPC
   { const ph = day > .3 ? 'tag' : day > .02 ? 'abend' : 'nacht'; if (ph !== PHASE) { PHASE = ph; npcs.forEach(n => { if (!n.d.stay) { n.target = null; n.wait = Math.random() * 3; } }); if (inVillage && P.mode === 'walk') toast(ph === 'tag' ? '☀️ Der Wichtel-Tag beginnt: Alle gehen an die Arbeit.' : ph === 'abend' ? '🌆 Feierabend! Die Wichtel bummeln durchs Dorf.' : '🌙 Nacht im Dorf: Die meisten Wichtel gehen schlafen. Zeit für Streiche bei den Menschen!', 3500); } }
@@ -2069,7 +2145,7 @@ function frame(now) {
 }
 ensureDay(); hud(); needs(); festivals(); renderTool(); $('#mission').addEventListener('click', () => $('#mission').classList.toggle('mini')); title();
 requestAnimationFrame(frame);
-window.__dbg = { HIDE, hideStart, SECRETS, SECM, useSecret, MUS, musicKind, SB, sbStart, wishes, wishTalk, giveGift, camera, sky, WX, SUNDIR, THIN, CLIMB, pollPad, WOOD, CRASH, mobDamage, mobRepair, woodNear, chopTree, chopLog, holzShop, F, mobil, K0, placeStory, TEAM, SCN, STP, colliders, circles, W, setDay2: v => { dayT = v; }, getDay: () => dayT, TR, travelTo, getTOWN: () => TOWN, worldMap, waitExpress, enterBuilding, exitBuilding, REG, getIN: () => IN, Q, qState, setupStep, stepDone, questEvent, questTalk, QS, targets, npcs, throwBall, renderer, village, S, P, V, MS, startMission, endMission, useTool, S, setDay: v => { dayT = v; }, get TOWN() { return TOWN; }, getTRV: () => TRV, startFly, land, JOBS, toggleMap, CAM, interact, findNear: () => near };
+window.__dbg = { FA, milkCow, HIDE, hideStart, SECRETS, SECM, useSecret, MUS, musicKind, SB, sbStart, wishes, wishTalk, giveGift, camera, sky, WX, SUNDIR, THIN, CLIMB, pollPad, WOOD, CRASH, mobDamage, mobRepair, woodNear, chopTree, chopLog, holzShop, F, mobil, K0, placeStory, TEAM, SCN, STP, colliders, circles, W, setDay2: v => { dayT = v; }, getDay: () => dayT, TR, travelTo, getTOWN: () => TOWN, worldMap, waitExpress, enterBuilding, exitBuilding, REG, getIN: () => IN, Q, qState, setupStep, stepDone, questEvent, questTalk, QS, targets, npcs, throwBall, renderer, village, S, P, V, MS, startMission, endMission, useTool, S, setDay: v => { dayT = v; }, get TOWN() { return TOWN; }, getTRV: () => TRV, startFly, land, JOBS, toggleMap, CAM, interact, findNear: () => near };
 
 // ================= Freier Flug über echten Städten + Wichtel-Bus =================
 const TF = { m: null, speed: 0, yaw: 0, pitch: 0, roll: 0 }; window.__tf = { start: a => startTownFly(a), land: () => landTownFly(), upd: dt => updateTownFly(dt), TF };
