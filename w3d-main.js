@@ -1,11 +1,11 @@
 // Wichtel 3D – Das Leben im Wichteldorf
 import * as THREE from './three.min.js';
-import { makeTextures } from './w3d-tex.js?v=41';
-import * as MD from './w3d-models.js?v=41';
-import * as W from './w3d-world.js?v=41';
-import { Particles, Footprints, candyFly } from './w3d-fx.js?v=41';
-import * as TR from './w3d-travel.js?v=41';
-import * as CH from './w3d-chars.js?v=41';
+import { makeTextures } from './w3d-tex.js?v=42';
+import * as MD from './w3d-models.js?v=42';
+import * as W from './w3d-world.js?v=42';
+import { Particles, Footprints, candyFly } from './w3d-fx.js?v=42';
+import * as TR from './w3d-travel.js?v=42';
+import * as CH from './w3d-chars.js?v=42';
 
 const $ = s => document.querySelector(s);
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -165,6 +165,10 @@ player.position.copy(P.pos);
 const CAM = { yaw: 0, pitch: .38, dist: 7.5, tgt: new THREE.Vector3() };
 
 // ================= NPC-Wichtel =================
+// ================= Orte der Geschichte (Teil 3) =================
+const SPEICHER = new THREE.Vector3(30, 0, -60), BURO = new THREE.Vector3(-30, 0, 28), KNORZ = new THREE.Vector3(-138, 0, -16), BRUECKE = new THREE.Vector3(-50, 0, -62), INSEL = new THREE.Vector3(W.LAKE.x, 0, W.LAKE.z), SKULPT = new THREE.Vector3(-30, 0, 53), SLEIGH = new THREE.Vector3(-12, 0, 52), FROSTHOME = [17, 38];
+// Punkt vor einem Gebäude (Gebäude schauen zur Dorfmitte), side = seitlich versetzt
+function front(p, dist, side = 0) { const l = Math.hypot(p.x, p.z) || 1, dx = -p.x / l, dz = -p.z / l; return [+(p.x + dx * dist + dz * side).toFixed(2), +(p.z + dz * dist - dx * side).toFixed(2)]; }
 const NPCS = [
   { n: 'Oma Zimt', female: 1, coat: 'coatGreen', hat: 0xd8a62a, beard: false, home: 'baeckerei', say: ['Probier meine Zimtsterne, Liebes! Aber nicht alle auf einmal.', 'In der Bäckerei kannst du dir Zuckerstangen verdienen. Trau dich!', 'Weisst du, warum Wichtel nachts arbeiten? Weil dann die Kinder schlafen.'] },
   { n: 'Professor Knopf', coat: 'coatBlue', hat: 0x2a3e6a, beard: true, home: 'schule', say: ['In der Akademie lernst du alles, was ein guter Wichtel wissen muss.', 'Merke: Ein Wichtel lässt sich nie erwischen. Sonst verliert er seine Zauberkraft!', 'Wer viel lernt, steigt schneller im Rang auf.'] },
@@ -202,13 +206,20 @@ const NPCS = [
   { n: 'Greta', female: 1, coat: 'coatRed', hat: 0x7a2a8a, beard: false, home: 'n19', gen: 1, say: ['Mein Garten ist voller Schneeglöckchen.', 'Hoi! Schöner Tag heute, oder?', 'Hast du schon vom gestohlenen Nordstern gehört?'] },
   { n: 'Paul', coat: 'coatGreen', hat: 0xe8e8e8, beard: false, home: 'n20', gen: 1, say: ['Ich bin der Dorfmusiker. Hörst du die Glocken?', 'Hoi! Schöner Tag heute, oder?', 'Hast du schon vom gestohlenen Nordstern gehört?'] },
   { n: 'Ida', female: 1, coat: 'coatBlue', hat: 0xffd200, beard: false, home: 'nx0', gen: 1, say: ['Ich trage jeden Morgen die Zeitung aus.', 'Grüezi mitenand!', 'Bei Sturm bleib ich drin, das ist sicherer.'] },
-  { n: 'Benno', coat: 'coatRed', hat: 0x9a6aff, beard: true, home: 'nx1', gen: 1, say: ['Ich bin der Eismeister am See. Das Eis ist dick genug!', 'Grüezi mitenand!', 'Bei Sturm bleib ich drin, das ist sicherer.'] },
+  { n: 'Benno', coat: 'coatRed', hat: 0x9a6aff, beard: true, home: 'nx1', gen: 1, say: ['Ich helfe Herrn Kroll, dem Eismeister. Das Eis ist dick genug!', 'Grüezi mitenand!', 'Bei Sturm bleib ich drin, das ist sicherer.'] },
   { n: 'Clara', female: 1, coat: 'coatGreen', hat: 0xd86a20, beard: false, home: 'nx2', gen: 1, say: ['Ich nähe Mützen für alle Wichtel.', 'Grüezi mitenand!', 'Bei Sturm bleib ich drin, das ist sicherer.'] },
   { n: 'Emil', coat: 'coatBlue', hat: 0x2f6a3a, beard: true, home: 'nx3', gen: 1, say: ['Ich schaufle die Wege frei. Den ganzen Tag!', 'Grüezi mitenand!', 'Bei Sturm bleib ich drin, das ist sicherer.'] },
   { n: 'Hanna', female: 1, coat: 'coatRed', hat: 0xffd200, beard: false, home: 'nx4', gen: 1, say: ['Ich hüte die Rentierkälber auf dem Hof.', 'Grüezi mitenand!', 'Bei Sturm bleib ich drin, das ist sicherer.'] },
   { n: 'Leo', coat: 'coatGreen', hat: 0x9a6aff, beard: true, home: 'nx5', gen: 1, say: ['Ich will Pilot vom Wichtel-Express werden!', 'Grüezi mitenand!', 'Bei Sturm bleib ich drin, das ist sicherer.'] },
   { n: 'Rosa', female: 1, coat: 'coatBlue', hat: 0xd86a20, beard: false, home: 'nx6', gen: 1, say: ['Ich backe die besten Lebkuchen im Dorf. Fast so gut wie Oma Zimt.', 'Grüezi mitenand!', 'Bei Sturm bleib ich drin, das ist sicherer.'] },
   { n: 'Sami', coat: 'coatRed', hat: 0x2f6a3a, beard: true, home: 'nx7', gen: 1, say: ['Ich sammle Eiszapfen. Ich habe schon 412!', 'Grüezi mitenand!', 'Bei Sturm bleib ich drin, das ist sicherer.'] },
+  { n: 'Lasse', coat: 'coatRed', hat: 0x1f3a6a, beard: false, home: 'bib', stay: front(BURO, 4.6, 1.3), say: ['Ein guter Detektiv schaut zweimal hin. Mindestens.', 'Mein Notizbuch ist mein bester Freund. Gleich nach Funke.', 'Im Wichteldorf passiert selten etwas. Aber wenn, dann bin ich da.'] },
+  { n: 'Franz', coat: 'coatGreen', hat: 0x30c0a0, beard: false, home: 'bib', stay: front(BURO, 4.6, -1.3), say: ['Ich knacke jeden Computer. Langsam, aber gründlich.', 'Hast du das Passwort? Nein? Ich auch nicht. Noch nicht.'] },
+  { n: 'Gunnar', coat: 'coatBlue', hat: 0x2f8a4e, beard: true, home: 'bib', stay: front(SPEICHER, 5.6, 1.6), say: ['Ich passe auf den Geschenke-Speicher auf. Tag und Nacht. Meistens.', 'Weisst du, wie viele Mützen es im Dorf gibt? Ich schon.'] },
+  { n: 'Tilda', female: 1, coat: 'coatRed', hat: 0xb04aa0, beard: false, home: 'bib', stay: [72.6, 28.6], say: ['Wolle, Wolle, nichts als Wolle. Willst du einen Schal?', 'Von meinem Stand aus sehe ich alles, was im Dorf passiert.'] },
+  { n: 'Frau Krümel', female: 1, coat: 'coatGreen', hat: 0xd86a20, beard: false, home: 'bib', stay: [82, 39.4], say: ['Zimtsterne! Frisch aus dem Ofen!', 'Probier mal. Aber nur einen. Oder zwei.'] },
+  { n: 'Herr Kroll', coat: 'coatBlue', hat: 0xbfeaff, beard: true, home: 'bib', stay: [SKULPT.x - 2.4, SKULPT.z - 1.6], say: ['Eis ist wie Musik. Nur kälter.', 'Fass meine Skulptur nicht an! Sie ist noch nicht fertig.'] },
+  { n: 'Herr Knorz', coat: 'coatBlue', hat: 0x6a6a70, beard: true, home: 'bib', stay: front(KNORZ, 5), say: ['Was willst du? Geh weg.', 'Weihnachten, Weihnachten. Immer dieses Weihnachten.', 'Ich habe zu tun. Nichts, aber das gründlich.'] },
 ];
 { const used = new Set(NPCS.map(d => d.home)); const free = V.doors.filter(x => /^[nh]\d/.test(x.id) && !used.has(x.id)).map(x => x.id); for (const d of NPCS) if (d.gen && !V.doors.some(x => x.id === d.home)) d.home = free.shift() || null; NPCS.splice(0, NPCS.length, ...NPCS.filter(d => !d.gen || d.home)); }
 const npcs = NPCS.map((d, i) => { const m = MD.makeWichtel({ coat: d.coat, hat: d.hat, beard: d.beard, female: d.female }); const door = V.doors.find(x => x.id === d.home) || V.doors[0]; m.position.set(door.pos.x, 0, door.pos.z); if (d.stay) m.position.set(d.stay[0], W.H(d.stay[0], d.stay[1]), d.stay[1]); village.add(m); return { d, m, target: null, wait: Math.random() * 3, talkedToday: false }; });
@@ -949,10 +960,11 @@ $('#hMap').onclick = toggleMap; $('#map').onclick = e => { if (e.target.id === '
 $('#hTasks').onclick = () => book();
 function book(tab = 'jetzt') {
   ensureDay(); const q = qState(), ch = Q[q.ch], step = ch && ch.steps[q.st];
-  const tabs = { jetzt: '⭐ Jetzt', heute: '📅 Heute', samml: '📚 Sammelbuch', welt: '🌍 Welt', ich: '🧝 Ich' };
+  const tabs = Object.assign({ jetzt: '⭐ Jetzt', heute: '📅 Heute' }, (S.notes || []).length ? { fall: '🔎 Fall' } : {}, { samml: '📚 Sammelbuch', welt: '🌍 Welt', ich: '🧝 Ich' });
   let body = '';
   if (tab === 'jetzt') body = ch ? `<div class="bk-main"><small>${ch.t}</small><b>${step ? step.txt : 'Kapitel geschafft!'}</b><span>Schritt ${Math.min(q.st + 1, ch.steps.length)} von ${ch.steps.length}</span><i style="display:block;height:6px;border-radius:4px;background:#ffffff22;margin-top:6px"><i style="display:block;height:100%;width:${Math.round(q.st / ch.steps.length * 100)}%;background:#ffd27a;border-radius:4px"></i></i></div><p style="font-size:.78rem;opacity:.75">Folge dem Pfeil oben. Kapitel ${q.ch + 1} von ${Q.length}.</p>` : '<p>🎉 Du hast die ganze Geschichte geschafft! Mach Streiche in der ganzen Welt.</p>';
   else if (tab === 'samml') body = collectionHtml();
+  else if (tab === 'fall') body = `<div class="bk-main"><small>Detektiv-Notizbuch</small><b>Der Fall der verschwundenen Geschenke</b></div>` + notesHtml();
   else if (tab === 'heute') body = '<ul class="bk-list">' + S.tasks.map(k => `<li class="${taskDone(k) ? 'ok' : ''}">${taskDone(k) ? '✅' : '⬜'} ${TASKS[k][0]} <b>${Math.min(S.tp[k] || 0, TASKS[k][1])}/${TASKS[k][1]}</b></li>`).join('') + `</ul><p style="font-size:.78rem;opacity:.75">🔥 Serie: ${S.streak} Tage · Neue Aufträge jeden Tag</p>`;
   else if (tab === 'welt') body = '<ul class="bk-list">' + TR.DEST.filter(d => d.id !== 'nordpol').map(d => { const ps = (S.pass || {})[d.id]; const vis = (S.visited || []).includes(d.id); return `<li>${ps && ps.done ? '🏅' : vis ? '📍' : '❔'} <b>${d.name}</b> <span style="opacity:.8">${ps ? `🎁 ${ps.g.length}/5 · ${ps.foto ? '📸✅' : '📸⬜'} · ${ps.streich ? '😈✅' : '😈⬜'}` : vis ? 'noch nichts' : 'noch nicht besucht'}</span></li>`; }).join('') + '</ul>';
   else body = `<div class="bk-main"><b>${S.name}</b><span>${RANKS[rank()][1]} · ${S.xp} XP</span></div><ul class="bk-list"><li>🍬 Zuckerstangen: <b>${S.candy}</b></li><li>😈 Streiche geschafft: <b>${S.missions || 0}</b></li><li>✨ Glitzersterne: <b>${(S.stars || []).length}/30</b></li><li>🌍 Orte besucht: <b>${(S.visited || []).length}</b></li><li>🎒 Erfindungen: <b>${Object.keys(S.inv || {}).filter(k => S.inv[k]).length}</b></li><li>🍪 Hunger ${Math.round(S.food)} % · ⚡ Energie ${Math.round(S.energy)} %</li></ul><p style="font-size:.8rem;text-align:left;margin:6px 2px">💛 Freunde im Dorf (jeden Tag grüssen):</p><ul class="bk-list">${NPCS.map(d => `<li>${d.n} <b style="float:right;color:#ffd27a">${'♥'.repeat(Math.ceil(((S.fr || {})[d.n] || 0) / 2))}${'♡'.repeat(5 - Math.ceil(((S.fr || {})[d.n] || 0) / 2))}</b></li>`).join('')}</ul>`;
@@ -978,6 +990,7 @@ function archMesh(i) { const g = new THREE.Group(); const a = new THREE.Mesh(new
 function giftCarry() { const g = MD.makeGift(0xc4161c); g.scale.setScalar(.8); return g; }
 const Q = [
   { t: 'Kapitel 1: Neu im Wichteldorf', steps: [
+    { k: 'scene', add: 1, at: () => new THREE.Vector3(0, 0, 8), dist: 18, lines: [['Erzähler', 'Hoch im Norden, wo der Schnee nie schmilzt, liegt das Wichteldorf.'], ['Erzähler', 'Heute kommt ein neuer Wichtel an. Noch ahnt niemand, dass er bald das ganze Dorf retten wird. Sogar zweimal.'], ['Bürgermeister Bommel', 'Da ist er ja, unser Neuer! Komm her, komm her!']], actors: [{ n: 'Bürgermeister Bommel', at: [7, 7], to: [2, 3], t0: 2, dur: 4 }], txt: 'Ankunft im Wichteldorf' },
     { k: 'talk', npc: 'Bürgermeister Bommel', say: 'Willkommen im Wichteldorf! Ich bin Bürgermeister Bommel. Jeder neue Wichtel lernt bei uns zuerst die wichtigsten Dinge. Geh zur Wichtel-Akademie, Professor Knopf wartet schon.', txt: 'Sprich mit Bürgermeister Bommel' },
     { k: 'talk', npc: 'Professor Knopf', say: 'Ah, der Neue! Regel Nummer 1: Ein Wichtel lässt sich nie erwischen. Regel Nummer 2: Ohne Wissen kein guter Wichtel. Setz dich, wir machen gleich einen Test!', txt: 'Sprich mit Professor Knopf bei der Akademie' },
     { k: 'job', job: 'school', txt: 'Mach den Unterricht in der Wichtel-Akademie', at: () => doorPos('schule') },
@@ -987,12 +1000,14 @@ const Q = [
   { t: 'Kapitel 2: Der Wunschzettel-Sturm', steps: [
     { k: 'talk', npc: 'Frau Post', say: 'Oh nein, oh nein! Ein Windstoss hat mir 8 Wunschzettel aus dem Sack geweht. Sie liegen überall im Dorf, einer sogar auf einem Dach! Bitte sammle sie ein, die Kinder warten!', txt: 'Sprich mit Frau Post' },
     { k: 'collect', n: 8, spawn: 'letters', txt: 'Sammle die verwehten Wunschzettel' },
-    { k: 'talk', npc: 'Frau Post', say: 'Alle 8! Du bist ein Schatz. Jetzt müssen sie nur noch sortiert werden …', txt: 'Bring die Briefe zu Frau Post' },
+    { k: 'talk', npc: 'Frau Post', say: 'Alle 8! Du bist ein Schatz. Aber halt … auf meiner Liste stehen 9. Der neunte ist bis zum Dorfrand im Westen geflogen, zu Herrn Knorz. Holst du ihn? Pass auf, er ist ein ziemlicher Brummbär.', txt: 'Bring die Briefe zu Frau Post' },
+    { k: 'talk', add: 1, npc: 'Herr Knorz', say: 'Hier. Dein Zettel. Er lag in meinem Garten. Und jetzt geh. Ich mag keine Wunschzettel. Mir hat noch nie jemand etwas geschenkt.', txt: 'Hol den neunten Wunschzettel bei Herrn Knorz am westlichen Dorfrand' },
     { k: 'job', job: 'post', txt: 'Sortiere die Wunschzettel in der Post', at: () => doorPos('post'), reward: 30 }
   ] },
   { t: 'Kapitel 3: Wo ist Blitzi?', steps: [
     { k: 'talk', npc: 'Funki', say: 'Blitzi ist weg! Das freche Rentier ist heute Nacht abgehauen. Siehst du die leuchtenden Hufspuren? Folge ihnen in den Wald!', txt: 'Sprich mit Funki beim Rentierstall' },
     { k: 'trail', txt: 'Folge den Hufspuren in den Wald' },
+    { k: 'scene', add: 1, at: () => new THREE.Vector3(96, 0, -62), dist: 13, lines: [['Erzähler', 'Im Wald ist es still. Dann knackt es zwischen den Tannen.'], ['Erzähler', 'Zwei Augen leuchten im Dunkeln …'], [null, 'Blitzi! Da bist du ja, du Ausreisser!'], ['Erzähler', 'Neben den Hufspuren glitzert noch etwas im Schnee: eine dünne, blaue Eisspur. Sie führt hinauf in die Berge.']], txt: 'Was leuchtet da im Wald?' },
     { k: 'lead', txt: 'Bring Blitzi zurück zum Rentierstall (er folgt dir)', at: () => new THREE.Vector3(42, 0, 22) },
     { k: 'talk', npc: 'Funki', say: 'Blitzi! Da bist du ja, du Ausreisser! Danke, kleiner Wichtel. Hilfst du mir noch, alle Rentiere zu füttern?', txt: 'Sprich mit Funki' },
     { k: 'job', job: 'stall', txt: 'Füttere die Rentiere (sammle das Futter)', at: () => doorPos('stall'), reward: 35 }
@@ -1011,6 +1026,7 @@ const Q = [
   { t: 'Kapitel 6: Geschenke-Lieferdienst', steps: [
     { k: 'job', job: 'toy', txt: 'Baue Spielzeug in der Werkstatt', at: () => doorPos('werkstatt') },
     { k: 'deliver', n: 3, txt: 'Bring die 3 Geschenke zu den Wichtelhäusern (Tür)' },
+    { k: 'talk', add: 1, npc: 'Knut', say: 'Psst! Hast du heute Nacht auch das blaue Licht oben in den Bergen gesehen? Opa Fichte sagt, da oben wohnt einer, der Weihnachten nicht mag.', txt: 'Knut will dir etwas erzählen' },
     { k: 'talk', npc: 'Bürgermeister Bommel', say: 'Die ganze Nachbarschaft redet von dir! So einen fleissigen Wichtel hatten wir lange nicht.', txt: 'Sprich mit Bürgermeister Bommel', reward: 45 }
   ] },
   { t: 'Kapitel 7: Der erste Streich', steps: [
@@ -1021,12 +1037,14 @@ const Q = [
   ] },
   { t: 'Kapitel 8: Herr der Ringe am Himmel', steps: [
     { k: 'rings', n: 12, txt: 'Flieg mit dem Wichtelmobil durch 12 Nordlicht-Ringe' },
-    { k: 'talk', npc: 'Flocki', say: 'Ich hab dich am Himmel gesehen! Das sah unglaublich aus!', txt: 'Erzähl es Flocki', reward: 50 }
+    { k: 'talk', npc: 'Flocki', say: 'Ich hab dich am Himmel gesehen! Das sah unglaublich aus!', txt: 'Erzähl es Flocki', reward: 50 },
+    { k: 'scene', add: 1, at: () => TOWER.clone(), dist: 46, lines: [['Erzähler', 'Am Abend schaut Flocki noch lange zum Himmel. Ganz hinten im Nordosten leuchtet ein Turm aus blauem Eis.'], ['Flocki', 'Komisch. Den Turm habe ich noch nie bemerkt. Und da oben … bewegt sich jemand.']], actors: [{ n: 'Graf Frostbart', at: [0, 9] }], txt: 'Was leuchtet da im Nordosten?' }
   ] },
   { t: 'Kapitel 9: Das grosse Dorffest', steps: [
     { k: 'talk', npc: 'Bürgermeister Bommel', say: 'Heute Abend ist das grosse Dorffest! Hilf mir, das Dorf zu schmücken: Stell 3 Sachen aus dem Bau-Laden auf.', txt: 'Sprich mit Bürgermeister Bommel' },
     { k: 'build', n: 3, txt: 'Bau 3 Sachen ins Dorf', at: () => doorPos('laden') },
-    { k: 'talk', npc: 'Bürgermeister Bommel', say: 'Es ist wunderschön! Liebe Wichtel, ich ernenne unseren Freund zum DORFHELDEN! Feuerwerk los!', txt: 'Geh zum Fest bei Bürgermeister Bommel', reward: 100, fireworks: true }
+    { k: 'talk', npc: 'Bürgermeister Bommel', say: 'Es ist wunderschön! Liebe Wichtel, ich ernenne unseren Freund zum DORFHELDEN! Feuerwerk los!', txt: 'Geh zum Fest bei Bürgermeister Bommel', reward: 100, fireworks: true },
+    { k: 'scene', add: 1, at: () => TOWER.clone(), dist: 30, lines: [['Erzähler', 'Spät in der Nacht ist das Fest vorbei. Das ganze Dorf schläft.'], ['Erzähler', 'Nur hoch oben in den Bergen brennt noch ein blaues Licht.'], ['Graf Frostbart', 'Feiert nur, ihr Wichtel. Feiert, solange ihr noch könnt.'], ['Graf Frostbart', 'Euer schöner Stern … bald gehört er MIR.']], actors: [{ n: 'Graf Frostbart', at: [0, 9] }], txt: 'Und dann, in der Nacht …' }
   ] }
 ];
 
@@ -1034,7 +1052,7 @@ const Q = [
 const TOWER = new THREE.Vector3(118, 0, -150);
 const STORY = [
   { t: 'Kapitel 10: Der Stern ist weg!', day: 0, steps: [
-    { k: 'scene', at: () => new THREE.Vector3(0, 0, 0), lines: [['Erzähler', 'Mitten in der Nacht. Das ganze Wichteldorf schläft …'], ['Erzähler', 'Plötzlich: ein eisiges Knistern. Ein Schatten huscht über den Dorfplatz.'], ['Bürgermeister Bommel', 'NEIN! Der Nordstern! Er ist weg! Ohne ihn findet der Weihnachtsmann den Weg nicht!'], ['Erzähler', 'Auf dem grossen Weihnachtsbaum leuchtet nichts mehr. Nur Eis glitzert im Schnee.']], txt: 'Was ist auf dem Dorfplatz passiert?' },
+    { k: 'scene', at: () => new THREE.Vector3(0, 0, 0), lines: [['Erzähler', 'Mitten in der Nacht. Das ganze Wichteldorf schläft …'], ['Erzähler', 'Plötzlich: ein eisiges Knistern. Ein Schatten huscht über den Dorfplatz.'], ['Bürgermeister Bommel', 'NEIN! Der Nordstern! Er ist weg! Ohne ihn findet der Weihnachtsmann den Weg nicht!'], ['Erzähler', 'Auf dem grossen Weihnachtsbaum leuchtet nichts mehr. Nur Eis glitzert im Schnee.']], actors: [{ model: 'smallshadow', at: [-16, 7], to: [20, -12], t0: 3, dur: 4 }], txt: 'Was ist auf dem Dorfplatz passiert?' },
     { k: 'talk', npc: 'Bürgermeister Bommel', say: 'Das ist eine Katastrophe! Ohne den Nordstern gibt es kein Weihnachten. Du bist unser bester Wichtel. Bitte finde heraus, wer das war! Schau dir zuerst den Platz genau an.', txt: 'Sprich mit Bürgermeister Bommel' },
     { k: 'collect', n: 5, mesh: 'clue', spots: [[3, 5, 0], [-6, -4, 0], [9, -7, 0], [-11, 8, 0], [14, 2, 0]], txt: 'Suche Spuren rund um den Weihnachtsbaum' },
     { k: 'talk', npc: 'Professor Knopf', say: 'Zeig her … Das sind keine normalen Eiskristalle. Die sind magisch! So etwas kann nur ein Eiszauberer machen. Ich habe da einen schlimmen Verdacht …', txt: 'Bring die Eiskristalle zu Professor Knopf', reward: 30 }
@@ -1065,7 +1083,7 @@ const STORY = [
     { k: 'talk', npc: 'Knut', say: 'Okay, okay … Ich war es. Aber Graf Frostbart hat mich gezwungen! Er hat gesagt, sonst friert er unser ganzes Dorf ein. Es tut mir so leid!', txt: 'Hör dir Knuts Geständnis an', reward: 50 }
   ] },
   { t: 'Kapitel 16: Frostbarts Eissoldaten', day: 6, steps: [
-    { k: 'scene', at: () => TOWER.clone(), lines: [['Erzähler', 'Hoch oben in den Bergen steht ein Turm aus blauem Eis.'], ['Graf Frostbart', 'Hahaha! Der Nordstern gehört jetzt MIR! Und niemand wird ihn je zurückholen!'], ['Graf Frostbart', 'Meine Eissoldaten bewachen den Weg. Kein Wichtel kommt hier vorbei!']], txt: 'Was passiert beim Eisturm?' },
+    { k: 'scene', at: () => TOWER.clone(), lines: [['Erzähler', 'Hoch oben in den Bergen steht ein Turm aus blauem Eis.'], ['Graf Frostbart', 'Hahaha! Der Nordstern gehört jetzt MIR! Und niemand wird ihn je zurückholen!'], ['Graf Frostbart', 'Meine Eissoldaten bewachen den Weg. Kein Wichtel kommt hier vorbei!']], actors: [{ n: 'Graf Frostbart', at: [0, 9] }], txt: 'Was passiert beim Eisturm?' },
     { k: 'talk', npc: 'Flocki', say: 'Eissoldaten? Pah! Mit Schneebällen werden wir mit denen fertig. Üb zuerst an den Zielscheiben!', txt: 'Hol dir Hilfe bei Flocki' },
     { k: 'targets', n: 12, time: 70, txt: 'Triff 12 Eissoldaten-Ziele mit Schneebällen', reward: 55 }
   ] },
@@ -1089,12 +1107,12 @@ const STORY = [
   ] },
   { t: 'Kapitel 21: Showdown im Eisturm', day: 11, steps: [
     { k: 'goto', at: () => TOWER.clone(), r: 10, txt: 'Zum Eisturm, jetzt gilt es!' },
-    { k: 'scene', at: () => TOWER.clone(), lines: [['Graf Frostbart', 'DU schon wieder! Du gibst wohl nie auf?'], [null, 'Niemals! Gib den Nordstern zurück!'], ['Graf Frostbart', 'Dann zeig mir, was du kannst, kleiner Wichtel!']], txt: 'Stell dich Graf Frostbart' },
+    { k: 'scene', at: () => TOWER.clone(), lines: [['Graf Frostbart', 'DU schon wieder! Du gibst wohl nie auf?'], [null, 'Niemals! Gib den Nordstern zurück!'], ['Graf Frostbart', 'Dann zeig mir, was du kannst, kleiner Wichtel!']], actors: [{ n: 'Graf Frostbart', at: [0, 9] }], txt: 'Stell dich Graf Frostbart' },
     { k: 'targets', n: 15, time: 75, txt: 'Triff Frostbarts Eisschilde (15 Ziele)!' },
     { k: 'hitnpc', npc: 'Graf Frostbart', n: 3, txt: 'Triff Graf Frostbart 3-mal mit Schneebällen!', reward: 80 }
   ] },
   { t: 'Kapitel 22: Die Wahrheit', day: 12, steps: [
-    { k: 'scene', at: () => TOWER.clone(), lines: [['Graf Frostbart', '… Ich gebe auf. Hier, nimm den Stern.'], ['Graf Frostbart', 'Weisst du, warum ich ihn genommen habe? Jedes Jahr feiert ihr zusammen. Und ich sitze hier oben. Ganz allein.'], ['Erzähler', 'Eine kleine Eisträne läuft über Frostbarts Bart.']], txt: 'Was sagt Graf Frostbart?' },
+    { k: 'scene', at: () => TOWER.clone(), lines: [['Graf Frostbart', '… Ich gebe auf. Hier, nimm den Stern.'], ['Graf Frostbart', 'Weisst du, warum ich ihn genommen habe? Jedes Jahr feiert ihr zusammen. Und ich sitze hier oben. Ganz allein.'], ['Erzähler', 'Eine kleine Eisträne läuft über Frostbarts Bart.']], actors: [{ n: 'Graf Frostbart', at: [0, 9] }], txt: 'Was sagt Graf Frostbart?' },
     { k: 'talk', npc: 'Graf Frostbart', say: 'Niemand hat mich je eingeladen. Nicht ein einziges Mal. Bring den Stern zurück. Ich bleibe hier.', txt: 'Sprich mit Graf Frostbart', reward: 60 }
   ] },
   { t: 'Kapitel 23: Eine Einladung', day: 13, steps: [
@@ -1104,11 +1122,282 @@ const STORY = [
   ] },
   { t: 'Kapitel 24: Das schönste Fest', day: 14, steps: [
     { k: 'build', n: 3, txt: 'Schmück das Dorf: Bau 3 Sachen für das Fest', at: () => doorPos('laden') },
-    { k: 'scene', at: () => new THREE.Vector3(0, 0, 0), fireworks: true, lines: [['Bürgermeister Bommel', 'Liebe Wichtel! Der Nordstern leuchtet wieder!'], ['Graf Frostbart', 'Und dieses Jahr … feiere ich mit euch. Wenn ihr mich lasst.'], ['Alle Wichtel', 'HURRA! Frohe Weihnachten, Frostbart!'], ['Erzähler', 'Und so wurde aus dem eisigsten Wichtel der Welt ein Freund. Ende.']], txt: 'Das grosse Fest!' },
-    { k: 'talk', npc: 'Bürgermeister Bommel', say: 'Du hast Weihnachten gerettet. Und einen Freund gefunden. Du bist der grösste Held, den das Wichteldorf je hatte!', txt: 'Lass dich feiern', reward: 150, fireworks: true }
+    { k: 'scene', at: () => new THREE.Vector3(0, 0, 0), fireworks: true, lines: [['Bürgermeister Bommel', 'Liebe Wichtel! Der Nordstern leuchtet wieder!'], ['Graf Frostbart', 'Und dieses Jahr … feiere ich mit euch. Wenn ihr mich lasst.'], ['Alle Wichtel', 'HURRA! Frohe Weihnachten, Frostbart!'], ['Erzähler', 'Und so wurde aus dem eisigsten Wichtel der Welt ein Freund. Ende.']], actors: [{ n: 'Bürgermeister Bommel', at: [-2.5, 5.5] }, { n: 'Graf Frostbart', at: [2.5, 5.5] }, { n: 'Knut', at: [5.5, 3] }, { n: 'Oma Zimt', at: [-5.5, 3] }, { n: 'Opa Fichte', at: [0, 7.5] }, { n: 'Flocki', at: [4, 7.2] }], txt: 'Das grosse Fest!' },
+    { k: 'talk', npc: 'Bürgermeister Bommel', say: 'Du hast Weihnachten gerettet. Und einen Freund gefunden. Du bist der grösste Held, den das Wichteldorf je hatte!', txt: 'Lass dich feiern', reward: 150, fireworks: true },
+    { k: 'scene', add: 1, at: () => SPEICHER.clone(), dist: 18, lines: [['Erzähler', 'Das Fest dauert bis tief in die Nacht. Doch die Geschichte ist noch nicht zu Ende.'], ['Erzähler', 'Niemand bemerkt den grossen Schatten, der mit einem riesigen Sack zum Geschenke-Speicher schleicht.'], ['Erzähler', 'Nur zwei lila Socken blitzen kurz im Mondlicht. Dann ist er weg.'], ['Erzähler', 'Fortsetzung folgt: Der Fall der verschwundenen Geschenke.']], actors: [{ model: 'shadow', at: [-3, 6], to: [12, 14], t0: 3, dur: 7 }], txt: 'Und in derselben Nacht …' }
   ] },
 ];
 Q.push(...STORY);
+
+// ================= Teil 3: Der Fall der verschwundenen Geschenke (Adventskrimi) =================
+const K0 = Q.length; // erstes Krimi-Kapitel (Index)
+const KRIMI = [
+  { t: 'Kapitel 25: Der leere Speicher', day: 15, steps: [
+    { k: 'scene', at: () => SPEICHER.clone(), lines: [['Erzähler', 'Am Morgen nach dem grossen Fest. Die Sonne ist kaum aufgegangen.'], ['Gunnar', 'ALARM! ALARM! Alle Geschenke sind weg!'], ['Erzähler', 'Der grosse Geschenke-Speicher ist leer. Die Türe steht offen, und der Wind weht Schnee herein.'], ['Lasse', 'Kein einziges Päckchen ist übrig … Das ist ein Fall für mich.']], actors: [{ n: 'Gunnar', at: [-14, 9], to: [-2, 5], dur: 3 }, { n: 'Lasse', at: [10, 14], to: [2, 5.5], t0: 5, dur: 4 }], txt: 'Was ist beim Geschenke-Speicher los?' },
+    { k: 'talk', npc: 'Gunnar', say: 'Ich bin Gunnar, ich passe auf den Speicher auf. Gestern Abend waren noch zwölf Säcke voller Geschenke hier drin. Und heute: nichts! In ein paar Tagen kommt der Weihnachtsmann!', txt: 'Sprich mit Gunnar beim Speicher' },
+    { k: 'talk', npc: 'Lasse', say: 'Ich bin Lasse, der Chef der Detektive. Du hast den Nordstern zurückgeholt, das weiss das ganze Dorf. Willst du in mein Team? Gut! Erste Regel: Schau ganz genau hin. Such Spuren rund um den Speicher.', txt: 'Sprich mit Lasse vom Detektivbüro', note: 'Lasse hat mich in sein Detektiv-Team geholt.' },
+    { k: 'collect', n: 4, spots: () => [[SPEICHER.x + 4, SPEICHER.z + 7, 0, 'boot', '👣 Riesige Stiefelabdrücke!'], [SPEICHER.x - 6, SPEICHER.z + 5, 0, 'crumb', '🍪 Zimtkrümel, wie eine kleine Spur.'], [SPEICHER.x + 8, SPEICHER.z - 2, 0, 'paper', '📜 Ein zerrissener Zettel: «Zwölf Säcke. Mitternacht.»'], [SPEICHER.x - 3, SPEICHER.z + 3.6, 0, 'thread', '🧶 Ein lila Wollfaden am Türgriff.']], notes: true, txt: 'Such Spuren rund um den Speicher' },
+    { k: 'talk', npc: 'Lasse', say: 'Stiefel, so gross wie ein Schlitten. Zimtkrümel. Ein lila Faden. Und ein Zettel: Zwölf Säcke, Mitternacht. Das schreibe ich alles in mein Notizbuch. Morgen lernst du das Team kennen.', txt: 'Zeig Lasse die Spuren', reward: 50 }
+  ] },
+  { t: 'Kapitel 26: Das Team', day: 16, steps: [
+    { k: 'talk', npc: 'Franz', say: 'Hallo, ich bin Franz. Ich knacke jeden Computer, langsam, aber gründlich. Uns fehlt noch die Nase: Funke, der Fuchs. Der ist mal wieder abgehauen, irgendwo am Waldrand im Osten.', txt: 'Sprich mit Franz beim Detektivbüro' },
+    { k: 'buddy', who: 'fox', from: [134, 6], to: () => new THREE.Vector3(...front(BURO, 5)).setY(0), join: 'funke', found: '🦊 Funke! Der Fuchs schnüffelt an deiner Hand und läuft dir nach.', txt: 'Find Funke am Waldrand im Osten und bring ihn zum Büro' },
+    { k: 'collect', n: 1, spots: () => [roofSpot(-58, 16)], mesh: 'squirrel', join: 'nuss', item: '🐿️ Nuss springt dir auf die Schulter!', txt: 'Nuss, die Kletterin, sitzt auf einem Dach. Spring hoch (Doppelsprung, Kisten)!' },
+    { k: 'scene', at: () => BURO.clone(), dist: 16, lines: [['Lasse', 'Das ist mein Team. Funke ist die Nase, Nuss klettert überall hoch, und Franz knackt jeden Computer.'], ['Nuss', 'Und ich bringe die Nüsse!'], ['Erzähler', 'Alle lachen. Sogar Funke wedelt mit dem Schwanz.'], ['Lasse', 'Und du bist ab heute unser jüngster Detektiv. Willkommen im Team!']], actors: [{ n: 'Lasse', at: [-1.2, 4.5] }, { n: 'Franz', at: [1.4, 4.4] }, { model: 'fox', at: [0, 6.2] }, { model: 'squirrel', at: [-.4, 6.6] }], txt: 'Lerne das Detektiv-Team kennen' },
+    { k: 'talk', npc: 'Lasse', say: 'Hier, dein eigenes Notizbuch. Alles, was wir herausfinden, steht ab jetzt im Wichtel-Buch unter «Fall». Funke und Nuss bleiben bei dir. Morgen befragen wir die Zeugen.', txt: 'Sprich mit Lasse', reward: 55, note: 'Das Team: Lasse (Boss), Funke (Nase), Nuss (Kletterin), Franz (Computer) und ich.' }
+  ] },
+  { t: 'Kapitel 27: Die Zeugen', day: 17, steps: [
+    { k: 'talk', npc: 'Tilda', say: 'Gestern Nacht habe ich vom Wollstand aus einen Schatten gesehen. Gross, mit einem riesigen Sack auf dem Rücken. Gesagt hat er nichts. Nur gebrummt, wie ein Bär mit Husten.', txt: 'Befrag Tilda am Wollstand auf dem Weihnachtsmarkt', note: 'Tilda: Der Dieb ist gross, trägt einen Sack und brummt wie ein Bär mit Husten.' },
+    { k: 'talk', npc: 'Gunnar', say: 'Wo ich heute Nacht war? Ich habe Mützen gezählt. Die ganze Nacht. Es waren viertausendsiebenhundertzwölf. Willst du nachzählen?', txt: 'Frag Gunnar nach seinem Alibi', note: 'Gunnar hat die ganze Nacht Mützen gezählt. Langweilig genug, um wahr zu sein.' },
+    { k: 'riddle', title: '🔎 Lasses Frage', q: 'Lasse fragt: «Was wissen wir sicher über den Dieb?»', a: ['Er ist gross und trägt einen Sack', 'Er ist klein und hat eine graue Mütze', 'Er ist ein Rentier', 'Er kann fliegen'], ok: 0, txt: 'Beantworte Lasses Frage' },
+    { k: 'talk', npc: 'Lasse', say: 'Genau. Gross, mit Sack, brummt. Und er mag Zimt. Funke hat beim Speicher eine Spur Richtung Wald gerochen. Morgen gehen wir ihr nach.', txt: 'Melde dich bei Lasse', reward: 55 }
+  ] },
+  { t: 'Kapitel 28: Geräusche im Wald', day: 18, steps: [
+    { k: 'trail', mesh: 'step', from: [SPEICHER.x, SPEICHER.z + 4], to: () => [96, -118], txt: 'Folge mit Funke den Fussspuren in den Wald' },
+    { k: 'scene', at: () => new THREE.Vector3(96, 0, -118), dist: 15, lines: [['Erzähler', 'Die Spur führt in den dunklen Wald. Es knackt.'], ['Erzähler', 'Es knackt wieder, lauter. Etwas bewegt sich zwischen den Bäumen!'], ['Lasse', 'Taschenlampe an! Da … zwei leuchtende Augen!'], ['Erzähler', 'Dann hört man ein zufriedenes Mampfen. Es ist nur Nuss, die heimlich eine Haselnuss knackt.'], ['Lasse', 'Nuss! Du hast uns zu Tode erschreckt.']], actors: [{ n: 'Lasse', at: [-2, 3] }, { model: 'squirrel', at: [3, -2], to: [1.5, -.5], t0: 6, dur: 2 }], txt: 'Was knackt da im Wald?' },
+    { k: 'talk', npc: 'Franz', say: 'Ich habe den Zettel fast geknackt. Jede Zahl ist ein Buchstabe: A ist 1, B ist 2, C ist 3 und so weiter. Hilf mir bei den letzten zwei Wörtern!', txt: 'Geh zu Franz ins Detektivbüro' },
+    { k: 'riddle', title: '💻 Franz knackt den Code', q: 'Auf dem Zettel steht: 5 – 9 – 19. Welches Wort ist das? (A = 1, B = 2, C = 3 …)', a: ['EIS', 'ZUG', 'SACK', 'TOR'], ok: 0, txt: 'Knack das erste Wort' },
+    { k: 'riddle', title: '💻 Franz knackt den Code', q: 'Und das zweite: 2 – 18 – 21 – 5 – 3 – 11 – 5', a: ['BAECKER', 'BRUECKE', 'BLITZER', 'BRUMMER'], ok: 1, txt: 'Knack das zweite Wort' },
+    { k: 'talk', npc: 'Lasse', say: 'Eisbrücke, Mitternacht! Das ist ein Treffpunkt. Vielleicht holt der Dieb dort heute Nacht die Säcke ab. Wir legen uns auf die Lauer.', txt: 'Erzähl es Lasse', reward: 60, note: 'Der Code heisst: EIS BRUECKE, Mitternacht. Ein Treffpunkt!' }
+  ] },
+  { t: 'Kapitel 29: Auf der Lauer', day: 19, steps: [
+    { k: 'goto', at: () => BRUECKE.clone(), r: 9, txt: 'Geh zur Eisbrücke auf dem Weg zur Eishöhle' },
+    { k: 'wait', at: () => new THREE.Vector3(BRUECKE.x + 5, 0, BRUECKE.z + 6), r: 2.6, time: 10, night: true, txt: 'Versteck dich hinter dem Schneehaufen und bleib ganz still' },
+    { k: 'scene', at: () => BRUECKE.clone(), dist: 17, lines: [['Erzähler', 'Mitternacht. Es ist eiskalt, und der Mond scheint hell.'], ['Erzähler', 'Eine dunkle Gestalt kommt über die Brücke. Langsam. Schritt für Schritt.'], ['Lasse', 'Pssst! Gleich haben wir ihn …'], ['Erzähler', 'Die Gestalt bleibt stehen. Es ist … Theo, der Nachtbriefträger.']], actors: [{ n: 'Theo', at: [-9, 0], to: [-1, 0], t0: 3, dur: 7 }, { n: 'Lasse', at: [5, 5.5] }], txt: 'Wer kommt da über die Brücke?' },
+    { k: 'talk', npc: 'Theo', say: 'Huch! Habt ihr mich erschreckt! Ich bringe nur ein Paket zur Post. Aber vorhin ist ein riesiger Schlitten an mir vorbeigerast. Richtung Weihnachtsmarkt!', txt: 'Sprich mit Theo', reward: 60, note: 'Falscher Alarm: Es war Theo. Er hat einen riesigen Schlitten Richtung Markt gesehen.' }
+  ] },
+  { t: 'Kapitel 30: Die wilde Verfolgung', day: 20, steps: [
+    { k: 'talk', npc: 'Frau Krümel', say: 'Gestern hat mir einer dreihundert Zimtsterne auf einmal abgekauft! Gross, dunkler Mantel, hat nur gebrummt. Und sein Schlitten hatte Kufen so lang wie ein Wal … Da! Da hinten ist er!', txt: 'Frag Frau Krümel auf dem Weihnachtsmarkt', note: 'Frau Krümel: Jemand hat 300 Zimtsterne gekauft. Riesiger Schlitten!' },
+    { k: 'chase', who: 'sled', path: [[76, 22], [60, 18], [42, 26], [24, 34], [6, 38], [-8, 42], [-24, 44], [-34, 60], [-52, 66], [-74, 62], [-90, 40], [-104, 22], [-112, 0]], speed: 7.6, txt: 'Hinterher! Renn dem Schlitten nach und bleib dran' },
+    { k: 'collect', n: 1, spots: () => [[-112, 0, 0, 'hat', '🎩 Die Mütze vom Schlitten! Innen ist ein K eingestickt.']], notes: true, txt: 'Der Schlitten ist weg … aber da liegt etwas im Schnee!' },
+    { k: 'talk', npc: 'Lasse', say: 'Ein K! Jetzt wird es spannend. Franz soll herausfinden, wer im Dorf alles ein K im Namen hat.', txt: 'Bring die Mütze zu Lasse', reward: 65 }
+  ] },
+  { t: 'Kapitel 31: Drei Verdächtige', day: 21, steps: [
+    { k: 'scene', at: () => BURO.clone(), dist: 15, lines: [['Franz', 'Ich habe alle Namen im Dorf durchsucht. Drei fangen mit K an: Knorz, Kroll und Krümel.'], ['Erzähler', 'Funke schnüffelt an der Mütze. Dann bellt er … bei allen drei Namen.'], ['Lasse', 'Das ist keine grosse Hilfe, Funke.'], ['Nuss', 'Vielleicht waren es alle drei zusammen?'], ['Erzähler', 'Franz schaut Nuss sehr, sehr lange an.']], actors: [{ n: 'Lasse', at: [-1.2, 4.5] }, { n: 'Franz', at: [1.4, 4.4] }, { model: 'fox', at: [0, 6.2] }, { model: 'squirrel', at: [-.6, 6.4] }], txt: 'Was hat Franz herausgefunden?' },
+    { k: 'talks', list: [['Herr Kroll', 'Ich?! Ich habe die ganze Nacht an meiner Eisskulptur gearbeitet! Zeugen? Da, die Skulptur! … Sie sagt halt nichts.'], ['Frau Krümel', 'Ich soll Geschenke gestohlen haben? Ich habe die ganze Nacht Zimtsterne gebacken. Meine Füsse tun heute noch weh!'], ['Herr Knorz', 'Geschenke? Pah! Ich brauche keine Geschenke. Hab nie welche bekommen. Und jetzt verschwinde von meiner Tür!']], txt: 'Befrag die drei Verdächtigen' },
+    { k: 'riddle', title: '🔎 Wer ist verdächtig?', q: 'Wer von den dreien hat GAR KEIN Alibi?', a: ['Herr Kroll, der Eismeister', 'Frau Krümel, die Bäckerin', 'Herr Knorz, der Brummbär'], ok: 2, txt: 'Wer hat kein Alibi?' },
+    { k: 'talk', npc: 'Lasse', say: 'Knorz hat gar kein Alibi. Aber Beweise haben wir noch keine. Franz versucht jetzt, die Dorfkamera am Speicher zu knacken.', txt: 'Erzähl es Lasse', reward: 65, note: 'Verdächtig: Knorz, Kroll, Krümel. Nur Knorz hat kein Alibi.' }
+  ] },
+  { t: 'Kapitel 32: Das Kamerabild', day: 22, steps: [
+    { k: 'scene', at: () => BURO.clone(), dist: 15, lines: [['Franz', 'Geschafft! Die Kamera am Speicher. Da ist der Dieb, von hinten.'], ['Erzähler', 'Gross. Dunkler Mantel. Der Sack über der Schulter. Ein Gesicht sieht man nicht.'], ['Franz', 'Ich zoome heran …'], ['Erzähler', 'Unter dem Mantel blitzen zwei Socken hervor. Lila, mit weissen Schneeflocken.']], actors: [{ n: 'Franz', at: [1.4, 4.4] }, { n: 'Lasse', at: [-1.2, 4.5] }], txt: 'Was zeigt die Kamera?' },
+    { k: 'talks', list: [['Gunnar', 'Meine Socken? Grün! Grün wie Tannen. Siehst du?'], ['Tilda', 'Gestreift und selbst gestrickt. Lila mag ich gar nicht.'], ['Frau Krümel', 'Ich trage zwei verschiedene, eine rote und eine gelbe. Das bringt Glück!'], ['Herr Kroll', 'Eismeister tragen keine Socken. Nur ganz dicke Stiefel!']], txt: 'Socken-Suche: Schau dir die Socken der Wichtel an' },
+    { k: 'scene', at: () => new THREE.Vector3(74, 0, 37), dist: 12, lines: [['Erzähler', 'Im ganzen Dorf findet ihr nur ein einziges Paar lila Socken …'], ['Erzähler', '… und das hängt an einer Wäscheleine und gehört einem Schneemann.'], ['Lasse', 'Der Fall wird immer komischer.']], actors: [{ n: 'Lasse', at: [-3, 2] }, { model: 'fox', at: [-2, 3.5] }], txt: 'Wem gehören die lila Socken?' },
+    { k: 'talk', npc: 'Lasse', say: 'Nuss hat etwas entdeckt: frische Fussspuren, die zum gefrorenen Wasserfall bei der Eishöhle führen. Wir gehen hin.', txt: 'Sprich mit Lasse', reward: 70, note: 'Kamera: Der Dieb trägt lila Socken mit Schneeflocken.' }
+  ] },
+  { t: 'Kapitel 33: Hinter dem Wasserfall', day: 23, steps: [
+    { k: 'trail', mesh: 'step', from: [BRUECKE.x, BRUECKE.z - 4], to: () => [W_CAVE().x + 9, W_CAVE().z + 9], txt: 'Folge den frischen Fussspuren zur Eishöhle' },
+    { k: 'scene', at: () => W_CAVE(), dist: 20, lines: [['Erzähler', 'Die Spur führt direkt in die Eiswand. Lasse tastet das Eis ab …'], ['Erzähler', 'Ganz leise knirscht eine Tür. Dahinter: eine Höhle, stockdunkel. Wassertropfen hallen.'], ['Lasse', 'Ich gehe zuerst. Und ich zittere nicht. Das ist nur die Kälte.']], actors: [{ n: 'Lasse', at: [8, 8], to: [5, 5], dur: 4 }], txt: 'Was ist bei der Eishöhle?' },
+    { k: 'goto', at: () => W_CAVE(), r: 5, txt: 'Geh in die Eishöhle hinein' },
+    { k: 'riddle', title: '🔒 Das Schloss mit vier Ringen', q: 'Auf der Eisentür steht: «Je mehr du davon nimmst, desto mehr lässt du zurück.» Was ist es?', a: ['Schneebälle', 'Zimtsterne', 'Schritte', 'Geschenke'], ok: 2, txt: 'Knack das Schloss' },
+    { k: 'scene', at: () => W_CAVE(), dist: 12, lines: [['Erzähler', 'Klack! Die Tür springt auf. Dahinter: nur leere Säcke.'], ['Eine tiefe Stimme', 'Ihr kommt zu spät, kleine Detektive! HAHAHA!'], ['Erzähler', 'Funke knurrt, Nuss versteckt sich. Aber da ist niemand. Nur ein kleiner Lautsprecher blinkt im Staub.'], ['Lasse', 'Eine Aufnahme! Der Dieb wollte uns nur erschrecken.']], actors: [{ n: 'Lasse', at: [2, 2] }, { model: 'fox', at: [3, 0] }], txt: 'Was ist hinter der Tür?' },
+    { k: 'collect', n: 1, spots: () => [[W_CAVE().x - 2, W_CAVE().z - 3, 0, 'photo', '📷 Ein Foto: ein Haus im Schnee, davor ein grimmiger Mann mit grauem Hut. Hinten steht: Herr Knorz.']], notes: true, txt: 'An der Wand hängt etwas. Schau es dir an!' },
+    { k: 'talk', npc: 'Lasse', say: 'Herr Knorz, der Weihnachtsmuffel. Er wohnt ganz am Dorfrand im Westen und lässt nie jemanden rein. Morgen klopfen wir bei ihm an.', txt: 'Bring das Foto zu Lasse', reward: 75 }
+  ] },
+  { t: 'Kapitel 34: Das Verhör', day: 24, steps: [
+    { k: 'goto', at: () => KNORZ.clone(), r: 9, txt: 'Geh zum Haus von Herrn Knorz am westlichen Dorfrand' },
+    { k: 'talk', npc: 'Herr Knorz', say: 'Was wollt ihr schon wieder? Ich habe nichts gemacht! … Was guckt ihr so auf meine Füsse?!', txt: 'Klopf bei Herrn Knorz an' },
+    { k: 'scene', at: () => KNORZ.clone(), dist: 14, lines: [['Erzähler', 'Unter Knorz\' Hose blitzen zwei Socken hervor. Lila. Mit weissen Schneeflocken.'], ['Lasse', 'Herr Knorz. Ihre Socken.'], ['Herr Knorz', 'Mist!'], ['Erzähler', 'Knorz springt über den Zaun und rennt davon, Richtung Eissee!']], actors: [{ n: 'Herr Knorz', at: [0, 5] }, { n: 'Lasse', at: [-1.5, 7.5] }], txt: 'Was hat Knorz an den Füssen?' },
+    { k: 'chase', who: 'knorz', path: [[-128, -14], [-112, -2], [-94, 12], [-76, 26], [-60, 36], [-50, 42], [-40, 48], [-38, 38], [-48, 36], [-54, 44]], speed: 7.2, txt: 'Fang Knorz! Er rennt zum Eissee' },
+    { k: 'scene', at: () => INSEL.clone(), dist: 22, lines: [['Erzähler', 'Das Eis ist spiegelglatt. Gunnar rutscht auf dem Bauch, Nuss dreht Pirouetten, Franz verliert fast seinen Laptop.'], ['Erzähler', 'Am Ende landen alle im Schnee. Niemand ist verletzt, aber alle sind nass.'], ['Lasse', 'Und Knorz? WO IST KNORZ?'], ['Erzähler', 'Durch den Eisnebel sieht man nur noch einen Schatten, der zur kleinen Eisinsel mitten im See schlittert.']], actors: [{ n: 'Gunnar', at: [6, 8], to: [3, 5], dur: 3 }, { n: 'Franz', at: [-6, 9] }, { n: 'Lasse', at: [-2, 11] }, { model: 'squirrel', at: [2, 9] }], txt: 'Rutschpartie!' },
+    { k: 'talk', npc: 'Lasse', say: 'Wir brauchen Hilfe. Jemanden, der das Eis kennt wie kein anderer. Ich glaube, du weisst, wen ich meine.', txt: 'Sprich mit Lasse beim Büro', reward: 80, note: 'Knorz trägt die lila Socken! Er ist auf die Eisinsel geflüchtet.' }
+  ] },
+  { t: 'Kapitel 35: Die Eisinsel', day: 25, steps: [
+    { k: 'talk', npc: 'Graf Frostbart', say: 'Knorz … Ich kenne ihn. Wir waren beide immer allein, jeder auf seinem Berg. Er ist nicht böse. Er ist traurig. Komm, ich mache dir einen Weg übers Eis.', txt: 'Bitte Graf Frostbart um Hilfe (er wohnt jetzt im Dorf)' },
+    { k: 'scene', at: () => INSEL.clone(), dist: 22, lines: [['Erzähler', 'Frostbart hebt die Hände. Das Eis knistert, und ein Pfad aus weissem Raureif wächst bis zur Eisinsel.'], ['Graf Frostbart', 'Geh. Und sei freundlich zu ihm.']], actors: [{ n: 'Graf Frostbart', at: [16, 8] }], path: true, txt: 'Frostbart zaubert' },
+    { k: 'goto', at: () => INSEL.clone(), r: 3.6, txt: 'Geh über den Raureif-Pfad zur Eisinsel' },
+    { k: 'scene', at: () => INSEL.clone(), dist: 11, lines: [['Erzähler', 'Auf der Eisinsel liegt ein riesiger Berg aus Päckchen, schön in Reihen gestapelt.'], ['Erzähler', 'Mittendrin sitzt Knorz auf einem Sack und weint leise.'], ['Herr Knorz', 'Ich wollte nur einmal ein Geschenk. Aber ich habe nie eins bekommen. Kein einziges Mal.'], ['Herr Knorz', 'Da dachte ich: Wenn niemand eins hat, ist es wenigstens gerecht.'], ['Erzähler', 'Niemand sagt etwas. Der Schnee fällt leise.']], txt: 'Wer sitzt auf der Insel?' },
+    { k: 'choice', title: '💬 Was sagst du zu Knorz?', q: 'Knorz schaut dich an. Was sagst du?', a: ['«Stehlen geht nicht. Aber du musst nicht allein sein.»', '«Komm mit uns. Wir feiern zusammen Weihnachten.»', '«Gib die Geschenke zurück, dann reden wir.»'], set: 'kc', txt: 'Sprich mit Knorz' },
+    { k: 'scene', at: () => INSEL.clone(), dist: 11, lines: () => [['Herr Knorz', ['Nicht allein? Das sagt ihr nur so!', 'Feiern? Mit mir? Das glaube ich euch nicht!', 'Reden? Ihr wollt mich doch nur einsperren!'][S.kc || 0]], ['Erzähler', 'Knorz springt auf und schlittert davon, rund um die Insel!']], txt: 'Was macht Knorz?' },
+    { k: 'hitnpc', npc: 'Herr Knorz', n: 3, txt: 'Halt Knorz mit Schneebällen auf (3 Treffer)!' },
+    { k: 'scene', at: () => INSEL.clone(), dist: 12, net: true, lines: [['Erzähler', 'Da drückt Franz am Ufer eine Taste. Ein riesiges Glitzernetz fällt vom Himmel und fängt Knorz ganz sanft ein.'], ['Erzähler', 'Funke bellt triumphierend, und Gunnar legt Knorz Handschellen aus Lametta an.'], ['Lasse', 'Fall gelöst!'], ['Erzähler', 'Lasse wirft sein Notizbuch hoch in die Luft.']], actors: [{ n: 'Herr Knorz', at: [1.5, 0] }, { model: 'net', at: [1.5, 0] }, { n: 'Lasse', at: [-2.5, 2] }, { n: 'Gunnar', at: [3, 2.5] }], fireworks: true, txt: 'Die Falle!' },
+    { k: 'talk', npc: 'Lasse', say: 'Gute Arbeit, Detektiv! Knorz kommt jetzt in die gemütliche Wichtelzelle, mit heissem Kakao. Aber die Geschenke liegen noch auf der Insel. Und morgen ist Heiligabend …', txt: 'Sprich mit Lasse', reward: 90, note: 'Fall gelöst: Knorz hat die Geschenke gestohlen, weil er nie selbst eins bekommen hat.' }
+  ] },
+  { t: 'Kapitel 36: Die Heilige Nacht', day: 26, steps: [
+    { k: 'scene', at: () => SLEIGH.clone(), dist: 17, lines: [['Bürgermeister Bommel', 'Liebe Wichtel! Heute ist Heiligabend, und der Weihnachtsmann ist gelandet!'], ['Erzähler', 'Mitten im Dorf steht ein grosser roter Schlitten. Aber er ist leer.'], ['Weihnachtsmann', 'Ho ho … oh. Wo sind denn die Geschenke?'], ['Lasse', 'Auf der Eisinsel! Schnell, alle helfen mit!']], actors: [{ model: 'santa', at: [2.6, 1.5] }, { n: 'Bürgermeister Bommel', at: [-2.5, 3] }, { n: 'Lasse', at: [0, 4.5] }], txt: 'Heiligabend im Wichteldorf' },
+    { k: 'haul', n: 6, time: 150, from: () => INSEL.clone(), to: () => SLEIGH.clone(), txt: 'Trag die Geschenke von der Eisinsel zum Schlitten' },
+    { k: 'talk', npc: 'Herr Knorz', say: 'Ich … ich will auch helfen. Darf ich das letzte Päckchen tragen? Es tut mir leid. Wirklich.', txt: 'Sprich mit Knorz beim Schlitten' },
+    { k: 'scene', at: () => SLEIGH.clone(), dist: 16, lines: [['Weihnachtsmann', 'Alles da! Aber es schneit so dicht. Ich sehe den Weg nicht!'], ['Graf Frostbart', 'Der Nordstern zeigt dir den Weg. Und unser bester Wichtel fliegt voraus.'], ['Herr Knorz', 'Ich halte die Zügel, bis du oben bist. Versprochen.']], actors: [{ model: 'santa', at: [2.6, 1.5] }, { n: 'Graf Frostbart', at: [-2.5, 3.5] }, { n: 'Herr Knorz', at: [.5, 4.6] }], txt: 'Der Weihnachtsmann braucht Hilfe' },
+    { k: 'rings', n: 6, txt: 'Steig ins Wichtelmobil und flieg dem Schlitten voraus durch 6 Nordlicht-Ringe' },
+    { k: 'landed', txt: 'Lande wieder auf dem Landeplatz im Dorf', at: () => new THREE.Vector3(W.PAD.x, 0, W.PAD.z) },
+    { k: 'scene', at: () => SLEIGH.clone(), dist: 20, fireworks: true, lines: [['Erzähler', 'Hoch über dem Wichteldorf zieht der Schlitten seine Bahn. Der Nordstern leuchtet heller als je zuvor.'], ['Weihnachtsmann', 'Ho ho ho! Frohe Weihnachten, Wichteldorf!'], ['Bürgermeister Bommel', 'Und ein Geschenk ist noch übrig. Es ist für … Herrn Knorz.'], ['Herr Knorz', 'Für … mich? Mein allererstes Geschenk.'], ['Graf Frostbart', 'Willkommen bei uns, alter Brummbär.'], ['Alle Wichtel', 'FROHE WEIHNACHTEN!'], ['Erzähler', 'Und so endet die Geschichte vom Nordstern und den verschwundenen Geschenken. Fall abgeschlossen.']], actors: [{ n: 'Bürgermeister Bommel', at: [-3, 3] }, { n: 'Herr Knorz', at: [0, 4.6] }, { n: 'Graf Frostbart', at: [2.6, 3.4] }, { n: 'Lasse', at: [-1.5, 6] }, { n: 'Franz', at: [1.5, 6.2] }, { n: 'Gunnar', at: [4, 5.5] }, { n: 'Oma Zimt', at: [-4.2, 5.4] }, { n: 'Knut', at: [5.2, 2] }, { model: 'fox', at: [-.2, 7.4] }], txt: 'Frohe Weihnachten!' },
+    { k: 'credits', txt: 'Das Ende der Geschichte' },
+    { k: 'talk', npc: 'Lasse', say: 'Detektiv, du warst grossartig. Wenn im Wichteldorf wieder etwas passiert, weiss ich genau, wen ich rufe.', txt: 'Ein letztes Wort von Lasse', reward: 200, fireworks: true }
+  ] }
+];
+Q.push(...KRIMI);
+// Sprachaufnahmen und Spielstand-Umbau: Jeder alte Schritt behält seine Nummer (_o), neue Schritte sind mit add markiert
+Q.forEach((ch, ci) => { let oi = 0; ch.steps.forEach(s => { if (!s.add) { s._o = oi; if (ci >= 9 && ci < 24) s._vo = 'c' + (ci + 1) + '_' + oi; oi++; } }); });
+function W_CAVE() { return new THREE.Vector3(REG.cave.x, 0, REG.cave.z); }
+function roofSpot(x, z) { let best = null, bd = 1e9; for (const c of colliders) { if (!c.roof || c.top > 40) continue; const d = Math.hypot(c.x - x, c.z - z); if (d < bd) { bd = d; best = c; } } return best ? [best.x, best.z, 'roof'] : [x, z, 0]; }
+
+// ================= Geschichte: Figuren, Orte und neue Aufgaben-Arten =================
+const VO_HAVE = new Set(['intro', 'c10_0_0', 'c10_0_1', 'c10_0_2', 'c10_0_3', 'c10_1', 'c10_3', 'c11_0', 'c11_2', 'c12_0', 'c12_1', 'c12_2', 'c13_0', 'c14_0', 'c15_0', 'c15_2', 'c16_0_0', 'c16_0_1', 'c16_0_2', 'c16_1', 'c17_0', 'c19_0', 'c20_0', 'c21_1_0', 'c21_1_1', 'c21_1_2', 'c22_0_0', 'c22_0_1', 'c22_0_2', 'c22_1', 'c23_0', 'c23_2', 'c24_1_0', 'c24_1_1', 'c24_1_2', 'c24_1_3', 'c24_2']);
+function glowRing(r = .55, col = 0xffd27a) { const m = new THREE.Mesh(new THREE.RingGeometry(r, r + .12, 28), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .8, side: THREE.DoubleSide, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = -.42; return m; }
+function squirrelMesh() { const g = new THREE.Group(), fur = new THREE.MeshStandardMaterial({ color: 0xa8582a, roughness: 1 }), belly = new THREE.MeshStandardMaterial({ color: 0xf0dcc0, roughness: 1 }), dark = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: .3 });
+  const b = new THREE.Mesh(new THREE.SphereGeometry(.17, 14, 10), fur); b.scale.set(1, 1.25, .95); b.position.y = .2; g.add(b); const be = new THREE.Mesh(new THREE.SphereGeometry(.12, 12, 8), belly); be.scale.set(1, 1.3, .6); be.position.set(0, .2, .1); g.add(be);
+  const h = new THREE.Mesh(new THREE.SphereGeometry(.12, 14, 10), fur); h.position.set(0, .43, .05); g.add(h);
+  for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.ConeGeometry(.04, .1, 6), fur); e.position.set(s * .06, .56, .03); g.add(e); const ey = new THREE.Mesh(new THREE.SphereGeometry(.022, 8, 6), dark); ey.position.set(s * .05, .46, .15); g.add(ey); }
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(.018, 6, 5), dark); nose.position.set(0, .42, .17); g.add(nose);
+  const tail = new THREE.Mesh(new THREE.TorusGeometry(.17, .085, 8, 16, Math.PI * 1.4), fur); tail.position.set(0, .3, -.2); tail.rotation.y = Math.PI / 2; tail.rotation.z = -.4; g.add(tail);
+  const nut = new THREE.Mesh(new THREE.SphereGeometry(.045, 8, 6), new THREE.MeshStandardMaterial({ color: 0x7a5228 })); nut.position.set(0, .3, .17); g.add(nut);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; }); g.scale.setScalar(1.3); return g; }
+function darken(m, col = 0x161b28) { const mat = new THREE.MeshStandardMaterial({ color: col, roughness: 1, metalness: 0 }); m.traverse(o => { if (o.isMesh) { o.material = mat; o.castShadow = true; } }); return m; }
+function shadowMesh() { const m = MD.makeWichtel({ coat: 'coatBlue', hat: 0x333333, beard: true }); darken(m); const sack = new THREE.Mesh(new THREE.SphereGeometry(.42, 14, 10), new THREE.MeshStandardMaterial({ color: 0x3a2c1e, roughness: 1 })); sack.scale.set(1, 1.2, .8); sack.position.set(0, 1.25, -.42); m.add(sack); m.scale.multiplyScalar(1.35); return m; }
+function sledMesh() { const g = new THREE.Group(), s = MD.makeWichtelmobil(); s.traverse(o => { if (o.isMesh && o.material && o.material.userData && o.material.userData.body) { o.material = o.material.clone(); o.material.color.set(0x2a2a34); } }); s.scale.multiplyScalar(1.45); g.add(s); const f = shadowMesh(); f.scale.multiplyScalar(.8); f.position.set(-.5, .55, 0); f.rotation.y = Math.PI / 2; g.add(f); g.userData.fwdX = true; return g; }
+function santaMesh() { const m = MD.makeWichtel({ coat: 'coatRed', hat: 0xc4161c, beard: true }); m.scale.multiplyScalar(1.45); return m; }
+function netMesh() { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1.3, 1), new THREE.MeshStandardMaterial({ color: 0xfff0b0, emissive: 0xffd27a, emissiveIntensity: 1.6, wireframe: true })); m.scale.y = .8; m.userData.net = true; return m; }
+function foxMesh(sc = .38) { if (!CH.ready) { const h = hareMesh(); h.traverse(o => { if (o.isMesh && o.material.color && o.material.color.getHex() === 0xece6dc) { o.material = o.material.clone(); o.material.color.set(0xd2702a); } }); return h; } const m = CH.makeAnimal('fox'); m.scale.setScalar(sc); m.userData.fox = true; return m; }
+function lookOf(name) { const d = NPCS.find(x => x.n === name); return d ? { coat: d.coat, hat: d.hat, beard: d.beard, female: d.female } : {}; }
+function actorMesh(a) { if (a.n) return MD.makeWichtel(lookOf(a.n)); if (a.look) return MD.makeWichtel(a.look);
+  return ({ fox: () => foxMesh(), squirrel: squirrelMesh, shadow: shadowMesh, sled: sledMesh, santa: santaMesh, net: netMesh, snowman: () => MD.makeSnowman(1), knorz: () => MD.makeWichtel(lookOf('Herr Knorz')), smallshadow: () => darken(MD.makeWichtel(lookOf('Knut'))) }[a.model] || shadowMesh)(); }
+function storyMesh(kind) { const g = new THREE.Group(); let spin = true;
+  if (kind === 'boot') { spin = false; const mat = new THREE.MeshBasicMaterial({ color: 0x2a3448, transparent: true, opacity: .75, depthWrite: false }); for (const s of [-1, 1]) { const f = new THREE.Mesh(new THREE.CircleGeometry(.32, 16), mat); f.scale.set(.6, 1.5, 1); f.rotation.x = -Math.PI / 2; f.position.set(s * .32, -.44, s * .3); g.add(f); } g.add(glowRing(.9)); }
+  else if (kind === 'crumb') { const mat = new THREE.MeshStandardMaterial({ color: 0x9a5a2a, roughness: 1 }); for (let i = 0; i < 7; i++) { const c = new THREE.Mesh(new THREE.DodecahedronGeometry(.06 + (i % 3) * .02, 0), mat); c.position.set(Math.sin(i * 2.4) * .3, -.4, Math.cos(i * 2.4) * .3); g.add(c); } g.add(glowRing(.6)); spin = false; }
+  else if (kind === 'paper') { const p = new THREE.Mesh(MD.roundBox(.5, .03, .36, .01), new THREE.MeshStandardMaterial({ color: 0xf2e6c8, roughness: .9 })); p.rotation.z = .2; g.add(p); g.add(glowRing()); }
+  else if (kind === 'thread') { const t = new THREE.Mesh(new THREE.TorusKnotGeometry(.14, .025, 48, 6), new THREE.MeshStandardMaterial({ color: 0x9a4ad8, roughness: .8 })); g.add(t); g.add(glowRing()); }
+  else if (kind === 'hat') { const mat = new THREE.MeshStandardMaterial({ color: 0x5a5a62, roughness: .9 }); const c = new THREE.Mesh(new THREE.CylinderGeometry(.22, .24, .4, 16), mat); g.add(c); const b = new THREE.Mesh(new THREE.CylinderGeometry(.38, .38, .04, 18), mat); b.position.y = -.19; g.add(b); g.add(glowRing()); }
+  else if (kind === 'photo') { const c = document.createElement('canvas'); c.width = 128; c.height = 96; const x = c.getContext('2d'); x.fillStyle = '#e8eef6'; x.fillRect(0, 0, 128, 96); x.fillStyle = '#8a93a6'; x.fillRect(18, 40, 50, 38); x.fillStyle = '#4a4a55'; x.beginPath(); x.moveTo(12, 42); x.lineTo(43, 16); x.lineTo(74, 42); x.fill(); x.fillStyle = '#222'; x.fillRect(86, 34, 14, 44); x.fillRect(82, 30, 22, 6); x.fillRect(86, 18, 14, 12); x.strokeStyle = '#c4161c'; x.lineWidth = 5; x.beginPath(); x.moveTo(78, 20); x.lineTo(110, 80); x.moveTo(110, 20); x.lineTo(78, 80); x.stroke(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const p = new THREE.Mesh(new THREE.PlaneGeometry(.7, .52), new THREE.MeshStandardMaterial({ map: t, side: THREE.DoubleSide, roughness: .7 })); g.add(p); g.add(glowRing()); }
+  else if (kind === 'squirrel') { const s = squirrelMesh(); s.position.y = -.45; g.add(s); g.add(glowRing(.5, 0xffb060)); spin = false; g.userData.face = true; }
+  else return clueMesh();
+  g.userData.spin = spin; return g; }
+function footMesh(ry) { const g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color: 0x31405a, transparent: true, opacity: .7, depthWrite: false }); for (const s of [-1, 1]) { const f = new THREE.Mesh(new THREE.CircleGeometry(.2, 12), mat); f.scale.set(.6, 1.5, 1); f.rotation.x = -Math.PI / 2; f.position.set(s * .2, .05, s * .25); g.add(f); } g.rotation.y = ry; return g; }
+
+// ---------- Neue Orte im Dorf ----------
+function signTex(txt, bg = '#3a2414', fg = '#ffe2a0') { const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d'); x.fillStyle = bg; x.fillRect(0, 0, 512, 128); x.strokeStyle = fg; x.lineWidth = 6; x.strokeRect(8, 8, 496, 112); x.fillStyle = fg; x.font = 'bold 54px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, 256, 68); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+function hutMesh(o) {
+  const g = new THREE.Group(), pitch = .55, wall = new THREE.MeshStandardMaterial({ map: MD.T.wood, color: o.col || 0xffffff, roughness: .85 });
+  const body = new THREE.Mesh(MD.roundBox(o.w, o.h, o.d, .08), wall); body.position.y = o.h / 2; g.add(body);
+  const rw = o.w / 2 + .45, rl = o.d + .9, rise = Math.tan(pitch) * rw, roofMat = new THREE.MeshStandardMaterial({ color: o.roof || 0x7a2a22, roughness: .8 }), snowMat = new THREE.MeshStandardMaterial({ color: 0xf4f8ff, roughness: .95 });
+  for (const s of [-1, 1]) { const len = rw / Math.cos(pitch) + .15; const r = new THREE.Mesh(new THREE.BoxGeometry(len, .16, rl), roofMat); r.position.set(s * rw / 2, o.h + rise / 2, 0); r.rotation.z = -s * pitch; g.add(r); const sn = new THREE.Mesh(new THREE.BoxGeometry(len - .1, .1, rl - .12), snowMat); sn.position.set(s * rw / 2 - s * Math.sin(pitch) * .12, o.h + rise / 2 + Math.cos(pitch) * .12, 0); sn.rotation.z = r.rotation.z; g.add(sn); }
+  const tri = new THREE.Shape(); tri.moveTo(-o.w / 2, 0); tri.lineTo(o.w / 2, 0); tri.lineTo(0, Math.tan(pitch) * o.w / 2); tri.closePath();
+  for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.ShapeGeometry(tri), wall); m.position.set(0, o.h, s * (o.d / 2 + .01)); if (s < 0) m.rotation.y = Math.PI; g.add(m); }
+  const door = new THREE.Mesh(MD.roundBox(1.1, 1.95, .12, .04), new THREE.MeshStandardMaterial({ color: o.door || 0x5a3420, roughness: .7 })); door.position.set(0, .98, o.d / 2 + .04); g.add(door);
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(.05, 8, 6), new THREE.MeshStandardMaterial({ color: 0xd8a62a, metalness: .8, roughness: .3 })); knob.position.set(.38, .95, o.d / 2 + .12); g.add(knob);
+  const win = new THREE.MeshStandardMaterial({ color: 0x3a2a1a, emissive: 0xffb060, emissiveIntensity: o.dark ? .08 : 1.1 });
+  for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(.85, .75), win); w.position.set(s * (o.w / 2 - .95), o.h * .55, o.d / 2 + .02); g.add(w); const fr = new THREE.Mesh(new THREE.BoxGeometry(.97, .08, .06), new THREE.MeshStandardMaterial({ color: 0xf2efe6 })); fr.position.set(w.position.x, w.position.y - .4, o.d / 2 + .05); g.add(fr); }
+  if (o.sign) { const sg = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(o.w - .4, 3.2), .62), new THREE.MeshStandardMaterial({ map: signTex(o.sign), roughness: .8 })); sg.position.set(0, Math.min(o.h - .3, 2.55), o.d / 2 + .05); g.add(sg); }
+  g.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+  return g;
+}
+const STP = { gifts: null, giftCol: null, path: null, sleigh: null, sleighGifts: null };
+function placeProp(m, p, w, d, h) { const ry = Math.atan2(-p.x, -p.z); m.position.set(p.x, W.H(p.x, p.z) - .05, p.z); m.rotation.y = ry; village.add(m); colliders.push({ x: p.x, z: p.z, hw: w / 2, hd: d / 2, ry, top: m.position.y + h }); }
+function buildStoryProps() {
+  placeProp(hutMesh({ w: 7.5, d: 5.5, h: 4.2, roof: 0x8a1a1a, sign: 'Geschenke-Speicher', door: 0x2a5a3a }), SPEICHER, 7.5, 5.5, 4.2);
+  placeProp(hutMesh({ w: 5.4, d: 4.2, h: 3.3, col: 0xd8e4ff, roof: 0x1f3a6a, sign: 'Detektivbüro', door: 0x1f3a6a }), BURO, 5.4, 4.2, 3.3);
+  placeProp(hutMesh({ w: 5, d: 4, h: 3, col: 0x8a8a90, roof: 0x34343c, sign: 'KNORZ', door: 0x2a2a2a, dark: true }), KNORZ, 5, 4, 3);
+  { const p = KNORZ, ry = Math.atan2(-p.x, -p.z), fm = new THREE.MeshStandardMaterial({ map: MD.T.wood, color: 0x8a8070, roughness: .9 }); for (let i = -6; i <= 6; i++) { if (Math.abs(i) < 2) continue; const x = p.x + Math.sin(ry) * 6.5 + Math.cos(ry) * i * .8, z = p.z + Math.cos(ry) * 6.5 - Math.sin(ry) * i * .8; const post = new THREE.Mesh(new THREE.BoxGeometry(.12, 1, .12), fm); post.position.set(x, W.H(x, z) + .5, z); post.castShadow = true; village.add(post); } }
+  // Eisbrücke über die Schneise zur Höhle
+  { const g = new THREE.Group(), ice = new THREE.MeshStandardMaterial({ color: 0xbfe6ff, emissive: 0x2a6aaa, emissiveIntensity: .35, roughness: .12, metalness: .1, transparent: true, opacity: .9 }); const R = 6.5, N = 12; for (let i = 0; i < N; i++) { const a0 = Math.PI * (.12 + .76 * i / N), a1 = Math.PI * (.12 + .76 * (i + 1) / N), am = (a0 + a1) / 2; const seg = new THREE.Mesh(new THREE.BoxGeometry(R * (a1 - a0) + .08, .35, 2.4), ice); seg.position.set(Math.cos(am) * R, Math.sin(am) * R - 1.6, 0); seg.rotation.z = am - Math.PI / 2; g.add(seg); for (const s of [-1, 1]) { const rl = new THREE.Mesh(new THREE.BoxGeometry(R * (a1 - a0) + .08, .5, .12), ice); rl.position.set(seg.position.x, seg.position.y + .4, s * 1.15); rl.rotation.z = seg.rotation.z; g.add(rl); } } for (const s of [-1, 1]) { const f = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.4, 2.2, 7), ice); f.position.set(s * R * .93, -.6, 0); g.add(f); circles.push({ x: BRUECKE.x + s * R * .93, z: BRUECKE.z, r: 1.3 }); } g.position.set(BRUECKE.x, W.H(BRUECKE.x, BRUECKE.z), BRUECKE.z); g.traverse(m => { if (m.isMesh) m.castShadow = true; }); village.add(g);
+    const sm = new THREE.MeshStandardMaterial({ color: 0xf6f9ff, roughness: .95 }); const hx = BRUECKE.x + 3.6, hz = BRUECKE.z + 5.2; for (const [ox, oz, r] of [[0, 0, 1.3], [1.2, .4, 1], [-1, .3, .9]]) { const b = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 10), sm); b.scale.y = .7; b.position.set(hx + ox, W.H(hx, hz) + .2, hz + oz); b.receiveShadow = b.castShadow = true; village.add(b); } circles.push({ x: hx, z: hz, r: 1.6 }); }
+  // Eisskulptur von Herrn Kroll
+  { const ice = new THREE.MeshStandardMaterial({ color: 0xcfeeff, emissive: 0x3a8acc, emissiveIntensity: .3, roughness: .08, metalness: .15, transparent: true, opacity: .88 }); const r = MD.makeReindeer(); r.traverse(o => { if (o.isMesh) o.material = ice; }); r.scale.setScalar(1.5); const ped = new THREE.Mesh(MD.roundBox(2.4, .6, 1.4, .1), ice); const g = new THREE.Group(); ped.position.y = .3; r.position.y = .6; g.add(ped, r); g.position.set(SKULPT.x, W.H(SKULPT.x, SKULPT.z), SKULPT.z); g.rotation.y = .6; village.add(g); circles.push({ x: SKULPT.x, z: SKULPT.z, r: 1.4 }); }
+  // Schneemann mit lila Socken an der Wäscheleine (Weihnachtsmarkt)
+  { const sx = 74, sz = 37, sm = MD.makeSnowman(.9); sm.position.set(sx, W.H(sx, sz), sz); sm.rotation.y = 2.4; village.add(sm); circles.push({ x: sx, z: sz, r: .8 }); const pm = new THREE.MeshStandardMaterial({ map: MD.T.wood, color: 0x8a6a4a }); const ends = [[sx + 1, sz - 1.2], [sx + 3.4, sz + .6]]; for (const [x, z] of ends) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 1.9, 6), pm); p.position.set(x, W.H(x, z) + .95, z); village.add(p); } const a = ends[0], b = ends[1]; const L = Math.hypot(b[0] - a[0], b[1] - a[1]); const line = new THREE.Mesh(new THREE.CylinderGeometry(.01, .01, L, 4), new THREE.MeshBasicMaterial({ color: 0xdddddd })); line.rotation.z = Math.PI / 2; line.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]); line.position.set((a[0] + b[0]) / 2, W.H(sx, sz) + 1.8, (a[1] + b[1]) / 2); village.add(line); const sockM = new THREE.MeshStandardMaterial({ color: 0x8a3ad8, roughness: .9 }); for (const t of [.35, .55]) { const s = new THREE.Group(), leg = new THREE.Mesh(new THREE.BoxGeometry(.14, .4, .06), sockM), foot = new THREE.Mesh(new THREE.BoxGeometry(.24, .12, .06), sockM); foot.position.set(.05, -.2, 0); s.add(leg, foot); for (let k = 0; k < 2; k++) { const fl = new THREE.Mesh(new THREE.CircleGeometry(.03, 6), new THREE.MeshBasicMaterial({ color: 0xffffff })); fl.position.set(0, .05 - k * .14, .035); s.add(fl); } s.position.set(a[0] + (b[0] - a[0]) * t, W.H(sx, sz) + 1.58, a[1] + (b[1] - a[1]) * t); s.rotation.y = line.rotation.y; village.add(s); } }
+  // Eisinsel mitten im See mit dem Geschenkeberg
+  { const isl = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.8, .3, 28), new THREE.MeshStandardMaterial({ color: 0xf2f7ff, roughness: .95 })); isl.position.set(INSEL.x, W.H(INSEL.x, INSEL.z) - .1, INSEL.z); isl.receiveShadow = true; village.add(isl); STP.island = isl;
+    const gp = new THREE.Group(), cols = [0xc4161c, 0x2f8a4e, 0x2a6ad8, 0xd8a62a, 0x8a3ad8, 0xffffff]; let i = 0; for (let ly = 0; ly < 3; ly++) for (let k = 0; k < 9 - ly * 3; k++) { const gm = MD.makeGift(cols[i++ % cols.length]); const a = k / (9 - ly * 3) * 6.28 + ly; gm.position.set(Math.cos(a) * (1.1 - ly * .35), ly * .42, Math.sin(a) * (1.1 - ly * .35)); gm.rotation.y = a; gp.add(gm); } const sack = new THREE.Mesh(new THREE.SphereGeometry(.5, 14, 10), new THREE.MeshStandardMaterial({ color: 0x8a6a3e, roughness: 1 })); sack.scale.set(1.2, .8, 1); sack.position.set(1.9, .2, .4); gp.add(sack); gp.position.set(INSEL.x - .6, W.H(INSEL.x, INSEL.z) + .1, INSEL.z - .8); gp.visible = false; village.add(gp); STP.gifts = gp; STP.giftCol = { x: INSEL.x - .6, z: INSEL.z - .8, r: 0 }; circles.push(STP.giftCol);
+    const pth = new THREE.Mesh(new THREE.PlaneGeometry(2.2, W.LAKE.r - 2.6), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: .85 })); pth.rotation.x = -Math.PI / 2; const ang = Math.atan2(SLEIGH.x - INSEL.x, SLEIGH.z - INSEL.z); pth.rotation.z = ang; const mid = (W.LAKE.r + 2.6) / 2; pth.position.set(INSEL.x + Math.sin(ang) * mid, W.H(INSEL.x, INSEL.z) + .03, INSEL.z + Math.cos(ang) * mid); pth.visible = false; village.add(pth); STP.path = pth; }
+  // Schlitten des Weihnachtsmanns (nur an Heiligabend)
+  { const g = new THREE.Group(), s = MD.makeWichtelmobil(); s.scale.multiplyScalar(2.1); s.rotation.y = -Math.PI / 2; g.add(s); for (const x of [-1, 1]) { const r = MD.makeReindeer(); r.position.set(x * 1.1, 0, 4.8); r.rotation.y = -Math.PI / 2; g.add(r); const r2 = MD.makeReindeer(); r2.position.set(x * 1.1, 0, 6.8); r2.rotation.y = -Math.PI / 2; g.add(r2); } const sg = new THREE.Group(); g.add(sg); STP.sleighGifts = sg; g.position.set(SLEIGH.x, W.H(SLEIGH.x, SLEIGH.z), SLEIGH.z); g.rotation.y = Math.atan2(-SLEIGH.x, -SLEIGH.z); g.visible = false; village.add(g); STP.sleigh = g; STP.sleighCol = { x: SLEIGH.x, z: SLEIGH.z, r: 0 }; circles.push(STP.sleighCol); }
+}
+function sleighGifts(n) { const sg = STP.sleighGifts; if (!sg) return; while (sg.children.length > n) sg.remove(sg.children[sg.children.length - 1]); const cols = [0xc4161c, 0x2f8a4e, 0x2a6ad8, 0xd8a62a, 0x8a3ad8, 0xffffff]; while (sg.children.length < n) { const i = sg.children.length, gm = MD.makeGift(cols[i % 6]); gm.scale.setScalar(1.3); gm.position.set(((i % 3) - 1) * .7, 1.9 + Math.floor(i / 3) * .6, -.9 + (i % 2) * .3); sg.add(gm); } }
+// Wer steht wo? (hängt vom Kapitel ab)
+function setStay(name, xz) { const n = npcBy(name); if (!n) return; if (!xz) { n.d.stay = [9999, 9999]; n.m.position.set(9999, 0, 9999); return; } n.d.stay = xz; n.m.position.set(xz[0], W.H(xz[0], xz[1]), xz[1]); }
+function placeStory() {
+  const q = qState(), c = q.ch, st = q.st;
+  setStay('Graf Frostbart', c >= 23 ? FROSTHOME : [108, -138]);
+  const kIsl = [INSEL.x + 2.4, INSEL.z + 1.2], kSl = [SLEIGH.x + 1, SLEIGH.z + 4.2];
+  setStay('Herr Knorz', c < K0 + 9 || (c === K0 + 9 && st < 3) ? front(KNORZ, 5) : c === K0 + 9 ? null : c === K0 + 10 ? kIsl : c === K0 + 11 ? kSl : [FROSTHOME[0] + 2.2, FROSTHOME[1] + 1]);
+  const giftsOn = (c === K0 + 10 && st >= 3) || (c === K0 + 11 && st <= 1);
+  if (STP.gifts) { STP.gifts.visible = giftsOn; STP.giftCol.r = giftsOn ? 1.5 : 0; }
+  if (STP.island) STP.island.visible = c >= K0 + 9;
+  if (STP.path) STP.path.visible = c > K0 + 10 || (c === K0 + 10 && st >= 2);
+  const sl = c === K0 + 11; if (STP.sleigh) { STP.sleigh.visible = sl; STP.sleighCol.r = sl ? 2.4 : 0; sleighGifts(sl ? (st >= 2 ? 6 : st === 1 ? q.n : 0) : 0); }
+}
+// Funke und Nuss begleiten dich während des Krimis
+const TEAM = { fox: null, nuss: null, t: 0 };
+function teamActive() { const c = qState().ch; return S.team && S.team.funke && c >= K0 + 1 && c <= K0 + 11 && P.scene === village && !IN; }
+function updateTeam(dt) {
+  const on = teamActive() && (P.mode === 'walk' || P.mode === 'ui') && !SCN.on;
+  if (!on) { if (TEAM.fox) TEAM.fox.visible = false; if (TEAM.nuss) TEAM.nuss.visible = false; return; }
+  if (!TEAM.fox || (!TEAM.fox.userData.fox && CH.ready)) { if (TEAM.fox) village.remove(TEAM.fox); TEAM.fox = foxMesh(); TEAM.fox.position.copy(P.pos); village.add(TEAM.fox); }
+  if (S.team.nuss && !TEAM.nuss) { TEAM.nuss = squirrelMesh(); TEAM.nuss.scale.setScalar(1.1); TEAM.nuss.position.copy(P.pos); village.add(TEAM.nuss); }
+  const ry = player.rotation.y, follow = (m, side, back, sp) => { m.visible = true; const tx = P.pos.x - Math.sin(ry) * back + Math.cos(ry) * side, tz = P.pos.z - Math.cos(ry) * back - Math.sin(ry) * side; const dx = tx - m.position.x, dz = tz - m.position.z, d = Math.hypot(dx, dz); if (d > 25) m.position.set(tx, 0, tz); else if (d > .4) { const v = Math.min(d, dt * Math.min(sp, 2 + d * 2.2)); m.position.x += dx / d * v; m.position.z += dz / d * v; const a = Math.atan2(dx, dz); m.rotation.y = m.userData.fox ? a - Math.PI / 2 : a; } m.position.y = W.H(m.position.x, m.position.z); return d; };
+  follow(TEAM.fox, 1.4, 1.6, 12);
+  if (TEAM.nuss) { TEAM.t += dt; const d = follow(TEAM.nuss, -1.3, 1.3, 11); TEAM.nuss.position.y += d > .5 ? Math.abs(Math.sin(TEAM.t * 12)) * .25 : 0; }
+}
+// Notizbuch des Falls
+function addNote(t) { if (!t) return; S.notes = S.notes || []; if (!S.notes.includes(t)) { S.notes.push(t); toast('📓 Notiert: ' + (t.length > 60 ? t.slice(0, 58) + '…' : t), 3200); } }
+function notesHtml() { const n = S.notes || []; return n.length ? '<ul class="bk-list">' + n.map((t, i) => `<li>🔎 <b>${i + 1}.</b> ${t}</li>`).join('') + '</ul>' : '<p>Noch keine Notizen.</p>'; }
+function choicePanel(s) {
+  panel(`<h2>${s.title || '💬 Was sagst du?'}</h2><p class="say">${s.q}</p><div class="rlist">${s.a.map((a, i) => `<button class="btn" data-a="${i}">${a}</button>`).join('')}</div>`);
+  $('#panel').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; S[s.set || 'choice'] = +b.dataset.a; closePanel(); stepDone(); });
+}
+function creditsPanel() {
+  const ppl = [['Lasse', 'Chef der Detektive'], ['Funke', 'die Nase'], ['Nuss', 'die Kletterin'], ['Franz', 'der Computer-Wichtel'], ['Graf Frostbart', 'nicht mehr allein'], ['Herr Knorz', 'mit den lila Socken'], ['Bürgermeister Bommel', 'Wichteldorf'], ['und du', S.name || 'Wichtel']];
+  panel(`<h2>🌟 Ende</h2><p class="say">Teil 1: Neu im Wichteldorf · Teil 2: Der Fall des verschwundenen Nordsterns · Teil 3: Der Fall der verschwundenen Geschenke</p><ul class="bk-list">${ppl.map(([a, b]) => `<li><b>${a}</b> <span style="float:right;opacity:.8">${b}</span></li>`).join('')}</ul><p style="font-size:.85rem">Danke fürs Spielen! Das Dorf, die Tagesaufgaben, die Städte und alle Spiele warten weiter auf dich.</p><button class="btn" id="crOk">Weiter</button>`);
+  $('#crOk').onclick = () => { closePanel(); stepDone(); };
+}
+// Zwischenszene: Figuren auftreten lassen
+function sceneActors(s, at) {
+  const list = []; if (!s.actors) return list;
+  for (const a of s.actors) { const m = actorMesh(a); const x0 = at.x + a.at[0], z0 = at.z + a.at[1]; m.position.set(x0, W.H(x0, z0), z0); village.add(m); if (a.n) { const n = npcBy(a.n); if (n) n.scnHide = true; } if (m.userData.net) m.position.y += 7; list.push({ a, m, x0, z0 }); }
+  return list;
+}
+function updateActors(dt) {
+  if (!SCN.actors) return; SCN.tt = (SCN.tt || 0) + dt; const at = SCN.at;
+  for (const A of SCN.actors) { const { a, m } = A; let sp = 0;
+    if (m.userData.net) { const gy = W.H(m.position.x, m.position.z) + .8; m.position.y = Math.max(gy, m.position.y - dt * 6); m.rotation.y += dt; continue; }
+    if (a.to) { const t0 = a.t0 || 0, dur = a.dur || 3, u = Math.min(1, Math.max(0, (SCN.tt - t0) / dur)), x = A.x0 + (at.x + a.to[0] - A.x0) * u, z = A.z0 + (at.z + a.to[1] - A.z0) * u; const dx = x - m.position.x, dz = z - m.position.z, d = Math.hypot(dx, dz); if (d > 1e-4) { sp = d / dt; const ang = Math.atan2(dx, dz); m.rotation.y = m.userData.fox ? ang - Math.PI / 2 : ang; } m.position.set(x, W.H(x, z), z); }
+    if (sp < .05) { const fx = (at.x + camera.position.x) / 2, fz = (at.z + camera.position.z) / 2, ang = Math.atan2(fx - m.position.x, fz - m.position.z); const tgt = m.userData.fox ? ang - Math.PI / 2 : ang; m.rotation.y += Math.atan2(Math.sin(tgt - m.rotation.y), Math.cos(tgt - m.rotation.y)) * Math.min(1, dt * 3); }
+    if (m.userData.rig || m.userData.t !== undefined) { if (!m.userData.fox) MD.animateWichtel(m, dt, Math.min(sp, 9), sp < .05 ? { talk: true } : {}); }
+  }
+}
+function endActors() { if (!SCN.actors) return; for (const A of SCN.actors) { village.remove(A.m); try { CH.forget(A.m); } catch (e) { } } SCN.actors = null; npcs.forEach(n => n.scnHide = false); }
+
+// Neue Aufgaben-Arten: buddy (Tier finden und mitnehmen), wait (still verstecken), chase (verfolgen), haul (tragen), talks (mehrere befragen)
+function markerAt(p, col = 0xffd27a, r = 1.4, h = 6) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 24, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .25, side: THREE.DoubleSide, depthWrite: false })); m.position.set(p.x, W.H(p.x, p.z) + h / 2, p.z); qGroup.add(m); QS.objs.push(m); return m; }
+function setupStep2(s) {
+  const q = qState();
+  if (QS.bud && s.k !== 'buddy') { village.remove(QS.bud); QS.bud = null; }
+  if (QS.act) { village.remove(QS.act); QS.act = null; }
+  if (s.k === 'buddy') { if (QS.bud) village.remove(QS.bud); QS.bud = s.who === 'fox' ? foxMesh() : squirrelMesh(); const p = q.n ? P.pos : new THREE.Vector3(s.from[0], 0, s.from[1]); QS.bud.position.set(p.x + (q.n ? 2 : 0), W.H(p.x, p.z), p.z); village.add(QS.bud); if (q.n) markerAt(s.to()); }
+  if (s.k === 'wait') { QS.timer = 0; QS.hint = 0; markerAt(s.at(), 0x9fd8ff, s.r || 2.5, 3); }
+  if (s.k === 'chase') { const p0 = s.path[0]; QS.act = s.who === 'sled' ? sledMesh() : actorMesh({ model: s.who }); QS.act.position.set(p0[0], W.H(p0[0], p0[1]), p0[1]); village.add(QS.act); QS.ci = 0; QS.go = false; QS.lostT = 0; }
+  if (s.k === 'haul') { QS.timer = s.time; QS.has = false; QS.hf = markerAt(s.from(), 0xffd27a, 2.2, 5); QS.ht = markerAt(s.to(), 0x9fffd8, 2.8, 6); QS.ht.visible = false; }
+}
+function updateQuest2(s, q, dt) {
+  if (s.k === 'buddy' && QS.bud) { const b = QS.bud, d = b.position.distanceTo(P.pos);
+    if (!q.n) { if (d < 3.2) { q.n = 1; toast(s.found || 'Gefunden!', 4000); sfx('star'); save(); markerAt(s.to()); } b.position.y = W.H(b.position.x, b.position.z); return false; }
+    const to = P.pos.clone().sub(b.position); to.y = 0; const l = to.length(); if (l > 2.4) { to.normalize(); b.position.addScaledVector(to, Math.min(l - 2.4, dt * (l > 8 ? 10 : 6))); const a = Math.atan2(to.x, to.z); b.rotation.y = b.userData.fox ? a - Math.PI / 2 : a; } if (l > 40) b.position.copy(P.pos).add(new THREE.Vector3(2, 0, 0)); b.position.y = W.H(b.position.x, b.position.z);
+    const tp = s.to(); if (Math.hypot(tp.x - b.position.x, tp.z - b.position.z) < 5 && Math.hypot(tp.x - P.pos.x, tp.z - P.pos.z) < 6) { village.remove(b); QS.bud = null; stepDone(); return true; } }
+  if (s.k === 'wait') { const a = s.at(); if (Math.hypot(a.x - P.pos.x, a.z - P.pos.z) < (s.r || 2.5)) { if (P.speed > 1.2) { if (QS.timer > 1 && T - QS.hint > 2) { QS.hint = T; toast('Pssst! Nicht bewegen, sonst sieht man dich!'); } QS.timer = 0; } else QS.timer += dt; renderQuestTimer2(Math.max(0, s.time - QS.timer)); if (QS.timer >= s.time) { if (s.night) { dayT = .76; toast('🌙 Mitternacht …', 2500); } stepDone(); return true; } } else if (QS.timer) { QS.timer = 0; renderQuestTimer2(s.time); } }
+  if (s.k === 'chase' && QS.act) { const m = QS.act, pth = s.path, dP = Math.hypot(m.position.x - P.pos.x, m.position.z - P.pos.z);
+    if (!QS.go) { if (dP < 16) { QS.go = true; sfx('bell'); toast(s.who === 'sled' ? '🛷 Da ist er! Hinterher!' : '🏃 Knorz rennt los! Hinterher!', 2500); } else return false; }
+    const nx = pth[QS.ci + 1]; const dx = nx[0] - m.position.x, dz = nx[1] - m.position.z, dl = Math.hypot(dx, dz);
+    const sp = s.speed * (dP < 5 ? 1.35 : dP > 22 ? .7 : 1), st = Math.min(dl, sp * dt);
+    if (dl > 1e-3) { m.position.x += dx / dl * st; m.position.z += dz / dl * st; m.rotation.y = m.userData.fwdX ? Math.atan2(-dz, dx) : Math.atan2(dx, dz); }
+    m.position.y = W.H(m.position.x, m.position.z); if (!m.userData.fwdX) MD.animateWichtel(m, dt, sp, {}); else if (Math.random() < dt * 25) FX.emit(m.position.clone().setY(m.position.y + .3), 2, { speed: 2, life: .6, size: .5, grav: 1, up: .5 });
+    if (dl < .6) { QS.ci++; if (QS.ci >= pth.length - 1) { village.remove(m); QS.act = null; toast(s.who === 'sled' ? '🌨️ Der Schlitten verschwindet im Schneegestöber …' : '🧊 Knorz schlittert aufs Eis …', 3000); stepDone(); return true; } }
+    if (dP > 34) { QS.lostT += dt; if (QS.lostT > 1.2) { toast('😮 Zu weit weg! Er wartet am Anfang … nochmal!', 3000); const p0 = pth[0]; m.position.set(p0[0], W.H(p0[0], p0[1]), p0[1]); QS.ci = 0; QS.go = false; QS.lostT = 0; } } else QS.lostT = 0; }
+  if (s.k === 'haul') { QS.timer -= dt; renderQuestTimer2(QS.timer); const f = s.from(), to = s.to();
+    if (!QS.has && Math.hypot(f.x - P.pos.x, f.z - P.pos.z) < 3.4) { QS.has = true; QS.carry = giftCarry(); QS.carry.position.set(0, 1.75, 0); player.add(QS.carry); sfx('pop'); QS.hf.visible = false; QS.ht.visible = true; }
+    if (QS.has && Math.hypot(to.x - P.pos.x, to.z - P.pos.z) < 4.2) { QS.has = false; player.remove(QS.carry); QS.carry = null; q.n++; sfx('bell'); sleighGifts(q.n); toast('🎁 Im Schlitten! (' + q.n + '/' + s.n + ')', 1600); QS.hf.visible = true; QS.ht.visible = false; renderQuest(); save(); if (q.n >= s.n) { stepDone(); return true; } }
+    if (QS.timer <= 0) { toast('⏱ Zu langsam! Die Geschenke rutschen zurück. Nochmal!', 3500); q.n = 0; sleighGifts(0); setupStep(); return true; } }
+  if (s.k === 'hitnpc' && s.npc === 'Herr Knorz') { const n = npcBy(s.npc); if (n && !(n.hitT > 0)) { QS.ka = (QS.ka || 0) + dt * .55; const x = INSEL.x + Math.cos(QS.ka) * 5.5, z = INSEL.z + Math.sin(QS.ka) * 5.5; n.m.position.set(x, W.H(x, z), z); n.m.rotation.y = Math.atan2(-Math.sin(QS.ka), Math.cos(QS.ka)); } }
+  return false;
+}
+function renderQuestTimer2(v) { const e = $('#qtimer'); if (e) e.textContent = Math.max(0, Math.ceil(v)) + ' s'; }
+function questTarget2(s, q) {
+  if (s.k === 'buddy') return { txt: s.txt, pos: q.n ? s.to() : new THREE.Vector3(s.from[0], 0, s.from[1]) };
+  if (s.k === 'chase' && QS.act) return { txt: s.txt, pos: QS.act.position };
+  if (s.k === 'haul') return { txt: s.txt + ' ' + q.n + '/' + s.n, pos: QS.has ? s.to() : s.from() };
+  if (s.k === 'talks') { const left = s.list.filter(l => !(q.d || []).includes(l[0])).map(l => npcBy(l[0])).filter(Boolean).sort((a, b) => a.m.position.distanceTo(P.pos) - b.m.position.distanceTo(P.pos)); return left.length ? { txt: s.txt + ' ' + (q.d || []).length + '/' + s.list.length + ' (' + left[0].d.n + ')', pos: left[0].m.position } : null; }
+  if (s.k === 'rings') return { txt: s.txt + ' ' + q.n + '/' + s.n, pos: P.mode === 'fly' ? null : new THREE.Vector3(W.PAD.x, 0, W.PAD.z) };
+  return null;
+}
+
+buildStoryProps();
 // Ganzjährig: Ein neues Kapitel pro Tag, sobald das vorherige fertig ist (kein Adventskalender)
 function storyDayOk(ch) { if (!ch || ch.day === undefined || ch.day === 0 || QP.has('alle')) return true; const i = Q.indexOf(ch), prev = (S.chDone || {})[i - 1]; return !prev || prev !== today(); }
 function clueMesh() { const g = new THREE.Group(); const c = new THREE.Mesh(new THREE.OctahedronGeometry(.32, 0), new THREE.MeshStandardMaterial({ color: 0xbfeaff, emissive: 0x6fd6ff, emissiveIntensity: 1.6, roughness: .1, metalness: .3, transparent: true, opacity: .9 })); c.scale.y = 1.6; c.position.y = .5; g.add(c); g.userData.spin = true; return g; }
@@ -1121,31 +1410,36 @@ function iceTower() { const g = new THREE.Group(), ice = new THREE.MeshStandardM
 const SCN = { on: false };
 function playScene(s, done) {
   let el = $('#scene'); if (!el) { el = document.createElement('div'); el.id = 'scene'; el.innerHTML = '<div class="bar top"></div><div class="bar bot"><div class="who"></div><div class="line"></div><small>Tippen = weiter</small></div>'; document.body.appendChild(el); }
-  const at = s.at ? s.at() : P.pos.clone(); SCN.on = true; SCN.at = at; SCN.prev = P.mode; P.mode = 'ui'; el.classList.add('on'); let i = 0;
-  const show = () => { const [w, t] = s.lines[i]; el.querySelector('.who').textContent = w || (S.name || 'Du'); el.querySelector('.line').textContent = t; const my = i; playVO(voId(s, i), () => setTimeout(() => { if (i === my && SCN.on) next(); }, 700)); };
-  const next = e => { e && e.preventDefault(); stopVO(); i++; if (i >= s.lines.length) { el.classList.remove('on'); el.onclick = null; SCN.on = false; P.mode = SCN.prev === 'ui' ? 'walk' : SCN.prev; if (s.fireworks) fireworks(); done(); return; } show(); };
+  const at = s.at ? s.at() : P.pos.clone(); SCN.on = true; SCN.at = at; SCN.dist = s.dist || 22; SCN.tt = 0; SCN.prev = P.mode; P.mode = 'ui'; el.classList.add('on'); let i = 0; const L = typeof s.lines === 'function' ? s.lines() : s.lines;
+  endActors(); SCN.actors = sceneActors(s, at); if (s.path && STP.path) STP.path.visible = true;
+  const show = () => { const [w, t] = L[i]; el.querySelector('.who').textContent = w || (S.name || 'Du'); el.querySelector('.line').textContent = t; const my = i; clearTimeout(SCN.auto); const goOn = () => setTimeout(() => { if (i === my && SCN.on) next(); }, 700); if (!playVO(voId(s, i), goOn)) SCN.auto = setTimeout(() => { if (i === my && SCN.on) next(); }, 1600 + t.length * 62); };
+  const next = e => { e && e.preventDefault(); stopVO(); clearTimeout(SCN.auto); i++; if (i >= L.length) { el.classList.remove('on'); el.onclick = null; SCN.on = false; endActors(); P.mode = SCN.prev === 'ui' ? 'walk' : SCN.prev; if (s.fireworks) fireworks(); done(); return; } show(); };
   el.onclick = next; show();
 }
 function sceneCam(dt) { if (!SCN.on) return;
   if (SCN.path) { SCN.t += dt; const u = Math.min(1, SCN.t / SCN.dur), seg = u * (SCN.path.length - 1), i = Math.min(SCN.path.length - 2, Math.floor(seg)), f = seg - i, a = SCN.path[i], b = SCN.path[i + 1], e = f * f * (3 - 2 * f); SCN.at = new THREE.Vector3(a[0] + (b[0] - a[0]) * e, 0, a[1] + (b[1] - a[1]) * e); CAM.dist = 70 - 58 * u; CAM.pitch = .62 - .27 * u; CAM.yaw += dt * .35; CAM.tgt.set(SCN.at.x, W.H(SCN.at.x, SCN.at.z) + 3 + 10 * (1 - u), SCN.at.z); if (u >= 1) SCN.end(); return; }
-  CAM.yaw += dt * .25; CAM.pitch += (.32 - CAM.pitch) * dt; CAM.dist += (22 - CAM.dist) * dt; CAM.tgt.lerp(new THREE.Vector3(SCN.at.x, W.H(SCN.at.x, SCN.at.z) + 4, SCN.at.z), Math.min(1, dt * 1.5)); }
+  updateActors(dt); CAM.yaw += dt * .25; CAM.pitch += (.32 - CAM.pitch) * dt; CAM.dist += ((SCN.dist || 22) - CAM.dist) * dt; CAM.tgt.lerp(new THREE.Vector3(SCN.at.x, W.H(SCN.at.x, SCN.at.z) + 4, SCN.at.z), Math.min(1, dt * 1.5)); }
 function riddle(s) {
-  panel(`<h2>❄️ Das Eistor</h2><p class="say">${s.q}</p><div class="rlist">${s.a.map((a, i) => `<button class="btn" data-a="${i}">${a}</button>`).join('')}</div>`);
+  panel(`<h2>${s.title || '❄️ Das Eistor'}</h2><p class="say">${s.q}</p><div class="rlist">${s.a.map((a, i) => `<button class="btn" data-a="${i}">${a}</button>`).join('')}</div>`);
   $('#panel').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; if (+b.dataset.a === s.ok) { closePanel(); toast('✅ Richtig! Das Eistor knackt …', 2500); stepDone(); } else { sfx('fail'); b.classList.add('off'); toast('❌ Falsch! Versuch es nochmal.'); } });
 }
 
-function qState() { if (!S.q) S.q = { ch: 0, st: 0, n: 0 }; return S.q; }
+function qState() { if (!S.q) { S.q = { ch: 0, st: 0, n: 0 }; S.qv = 2; } if (S.qv !== 2) { const ch = Q[S.q.ch]; if (ch) { const i = ch.steps.findIndex(s => s._o === S.q.st); if (i >= 0) S.q.st = i; } S.qv = 2; } return S.q; }
 function curStep() { const q = qState(); const ch = Q[q.ch]; if (ch && !storyDayOk(ch)) return null; return ch ? ch.steps[q.st] : null; }
 const QS = { objs: [], blitzi: null, carry: null, timer: 0, gate: 0 };
 function clearQ() { QS.objs.forEach(o => qGroup.remove(o)); QS.objs = []; targets.length = 0; if (QS.carry) { player.remove(QS.carry); QS.carry = null; } }
 function setupStep() {
   clearQ(); const s = curStep(); renderQuest(); { const q = qState(); const stolen = q.ch >= 9 && !(q.ch === 23 && q.st >= 1) && q.ch < 24; try { if (V.anim.tree) V.anim.tree.userData.star.visible = !stolen; } catch (e) { } }
+  try { placeStory(); } catch (e) { }
   if (!s) return;
-  if (s.k === 'scene') setTimeout(() => { if (curStep() === s) playScene(s, stepDone); }, 500);
+  if (s.k === 'scene') setTimeout(() => { if (curStep() === s && !SCN.on) playScene(s, stepDone); }, 500);
   if (s.k === 'riddle') setTimeout(() => { if (curStep() === s) riddle(s); }, 700);
+  if (s.k === 'choice') setTimeout(() => { if (curStep() === s) choicePanel(s); }, 700);
+  if (s.k === 'credits') setTimeout(() => { if (curStep() === s) creditsPanel(); }, 900);
+  setupStep2(s);
   if (s.k === 'goto') { const at = s.at(); const m = new THREE.Mesh(new THREE.CylinderGeometry(2, 2, 40, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0x9fd8ff, transparent: true, opacity: .22, side: THREE.DoubleSide, depthWrite: false })); m.position.set(at.x, W.H(at.x, at.z) + 20, at.z); qGroup.add(m); QS.objs.push(m); }
-  if (s.k === 'trail' && s.to) { const to = s.to(); for (let i = 0; i <= 26; i++) { const t = i / 26, x = s.from[0] + (to[0] - s.from[0]) * t + Math.sin(t * 11) * 3, z = s.from[1] + (to[1] - s.from[1]) * t; const c = clueMesh(); c.scale.setScalar(.6); c.position.set(x, W.H(x, z), z); qGroup.add(c); QS.objs.push(c); } QS.trailEnd = new THREE.Vector3(to[0], 0, to[1]); }
-  if (s.k === 'collect') { const spots = s.spots || [[12, 22, 0], [-18, 26, 0], [40, -4, 0], [-44, -8, 0], [22, -40, 0], [-30, 40, 0], [60, 34, 0], [-30, -20, 'roof']]; spots.slice(qState().n).forEach(([x, z, r]) => { const l = s.mesh === 'clue' ? clueMesh() : letterMesh(); let y = W.H(x, z) + .5; if (r === 'roof') { const c = colliders.find(c => Math.hypot(c.x - x, c.z - z) < 2); y = (c ? c.top + c.roof.rh + .6 : 8); } l.position.set(x, y, z); qGroup.add(l); QS.objs.push(l); }); }
+  if (s.k === 'trail' && s.to) { const to = s.to(), N = s.mesh === 'step' ? Math.max(26, Math.round(Math.hypot(to[0] - s.from[0], to[1] - s.from[1]) / 2.2)) : 26; for (let i = 0; i <= N; i++) { const t = i / N, x = s.from[0] + (to[0] - s.from[0]) * t + Math.sin(t * 11) * 3, z = s.from[1] + (to[1] - s.from[1]) * t; const c = s.mesh === 'step' ? footMesh(Math.atan2(to[0] - s.from[0] + Math.cos(t * 11) * 33 / N, to[1] - s.from[1])) : clueMesh(); if (s.mesh !== 'step') c.scale.setScalar(.6); c.position.set(x, W.H(x, z), z); qGroup.add(c); QS.objs.push(c); } QS.trailEnd = new THREE.Vector3(to[0], 0, to[1]); }
+  if (s.k === 'collect') { const spots = (typeof s.spots === 'function' ? s.spots() : s.spots) || [[12, 22, 0], [-18, 26, 0], [40, -4, 0], [-44, -8, 0], [22, -40, 0], [-30, 40, 0], [60, 34, 0], [-30, -20, 'roof']]; QS.spots = spots; spots.slice(qState().n).forEach(([x, z, r, mk, lb]) => { const kind = mk || s.mesh; const l = kind === 'clue' ? clueMesh() : kind ? storyMesh(kind) : letterMesh(); l.userData.label = lb; let y = W.H(x, z) + .5; if (r === 'roof') { const c = colliders.find(c => Math.hypot(c.x - x, c.z - z) < 2); y = (c ? c.top + c.roof.rh + .6 : 8); } l.position.set(x, y, z); qGroup.add(l); QS.objs.push(l); }); }
   if (s.k === 'trail' && !s.to) { const from = new THREE.Vector2(44, 8), to = new THREE.Vector2(96, -62); for (let i = 0; i <= 22; i++) { const t = i / 22, x = from.x + (to.x - from.x) * t + Math.sin(t * 9) * 4, z = from.y + (to.y - from.y) * t; const hp = new THREE.Mesh(new THREE.CircleGeometry(.22, 12), new THREE.MeshBasicMaterial({ color: 0x7affd0, transparent: true, opacity: .85, depthWrite: false })); hp.rotation.x = -Math.PI / 2; hp.position.set(x, W.H(x, z) + .05, z); qGroup.add(hp); QS.objs.push(hp); }
     if (!QS.blitzi) { QS.blitzi = MD.makeReindeer(); QS.blitzi.scale.setScalar(.85); village.add(QS.blitzi); } QS.blitzi.position.set(96, W.H(96, -62), -62); }
   if (s.k === 'lead' && !QS.blitzi) { QS.blitzi = MD.makeReindeer(); QS.blitzi.scale.setScalar(.85); village.add(QS.blitzi); QS.blitzi.position.set(P.pos.x + 3, 0, P.pos.z); }
@@ -1156,6 +1450,7 @@ function setupStep() {
 function raceStyle() { QS.objs.forEach(o => { const on = o.userData.i === QS.gate; o.children[0].material.emissive.set(on ? 0xffc040 : 0x30ffa8); o.children[0].material.emissiveIntensity = on ? 2.6 : .5; o.visible = o.userData.i >= QS.gate; }); }
 function stepDone() {
   const s = curStep(), q = qState(); if (!s) return;
+  if (s.note) addNote(s.note); if (s.join) { S.team = S.team || {}; S.team[s.join] = 1; } q.d = [];
   if (s.reward) { addCandy(s.reward); addXP(s.reward); }
   if (s.fireworks) fireworks();
   q.st++; q.n = 0; sfx('ok'); FX.emit(P.pos.clone().setY(P.pos.y + 1), 30, { speed: 3, life: 1, size: .45, glow: 1, color: 0x9fffd8, grav: 1 }); P.cheer = 1;
@@ -1163,7 +1458,9 @@ function stepDone() {
   save(); setupStep();
 }
 function questTalk(name) {
-  const s = curStep(); if (!s || s.k !== 'talk' || s.npc !== name) return false;
+  const s = curStep();
+  if (s && s.k === 'talks') { const q = qState(); q.d = q.d || []; const e = s.list.find(l => l[0] === name && !q.d.includes(name)); if (!e) return false; q.d.push(name); q.n = q.d.length; panel(`<h2>${name}</h2><p class="say">«${e[1]}»</p><button class="btn" data-close>Danke!</button>`); if (q.n >= s.list.length) stepDone(); else { renderQuest(); save(); } return true; }
+  if (!s || s.k !== 'talk' || s.npc !== name) return false;
   panel(`<h2>${name}</h2><p class="say">«${s.say}»</p><button class="btn" data-close>${s.reward ? 'Danke!' : 'Mach ich!'}</button>`); playVO(voId(s)); const pb = $('#panel [data-close]'); if (pb) pb.addEventListener('click', stopVO); stepDone(); return true;
 }
 function questEvent(type, data) {
@@ -1180,7 +1477,8 @@ const QUESTAPI = { ev: (t, d) => { if (t === 'hitnpc') return; questEvent(t, d);
 function updateQuest(dt) {
   const s = curStep(), q = qState(); if (!s || P.scene !== village) return;
   for (const o of QS.objs) if (o.userData.spin) { o.rotation.y += dt * 2; o.position.y += Math.sin(T * 3 + o.position.x) * .003; }
-  if (s.k === 'collect') for (const o of [...QS.objs]) { if (o.position.distanceTo(P.pos.clone().setY(P.pos.y + .6)) < 1.4) { qGroup.remove(o); QS.objs.splice(QS.objs.indexOf(o), 1); q.n++; sfx('star'); FX.emit(o.position, 20, { speed: 2.5, life: .8, size: .4, glow: 1, color: 0xfff0c0, grav: 1 }); toast('✉️ Wunschzettel ' + q.n + '/' + s.n); renderQuest(); save(); if (q.n >= s.n) stepDone(); break; } }
+  if (s.k === 'collect') for (const o of [...QS.objs]) { if (o.position.distanceTo(P.pos.clone().setY(P.pos.y + .6)) < 1.4) { qGroup.remove(o); QS.objs.splice(QS.objs.indexOf(o), 1); q.n++; sfx('star'); FX.emit(o.position, 20, { speed: 2.5, life: .8, size: .4, glow: 1, color: 0xfff0c0, grav: 1 }); if (o.userData.label) { toast(o.userData.label, 4200); if (s.notes) addNote(o.userData.label.replace(/^\S+\s/, '')); } else toast((s.item || '✉️ Wunschzettel') + (s.n > 1 ? ' ' + q.n + '/' + s.n : ''), s.item ? 3600 : 2600); renderQuest(); save(); if (q.n >= s.n) stepDone(); break; } }
+  if (updateQuest2(s, q, dt)) return;
   if (s.k === 'goto') { const at = s.at(); if (Math.hypot(at.x - P.pos.x, at.z - P.pos.z) < (s.r || 8)) { stepDone(); return; } }
   if (s.k === 'trail' && s.to && QS.trailEnd && Math.hypot(QS.trailEnd.x - P.pos.x, QS.trailEnd.z - P.pos.z) < 5) { toast('Die Spur endet hier …'); stepDone(); return; }
   if (s.k === 'trail' && !s.to && QS.blitzi && QS.blitzi.position.distanceTo(P.pos) < 4) { toast('🦌 Da ist Blitzi! Er versteckt sich hinter einer Tanne.'); stepDone(); }
@@ -1189,13 +1487,15 @@ function updateQuest(dt) {
   if (s.k === 'race') { QS.timer -= dt; const g = QS.objs.find(o => o.userData.i === QS.gate); if (g && Math.hypot(g.position.x - P.pos.x, g.position.z - P.pos.z) < 2.8) { QS.gate++; sfx('coin'); FX.emit(g.position.clone().setY(2), 20, { speed: 3, life: .8, size: .4, glow: 1, color: 0x9fffd8, grav: 0 }); if (QS.gate >= 8) { stepDone(); return; } raceStyle(); } if (QS.timer <= 0) { toast('⏱ Zu langsam! Versuch es nochmal.'); QS.gate = 0; QS.timer = s.time; raceStyle(); } renderQuestTimer(); }
   if (s.k === 'deliver') for (const o of [...QS.objs]) { const h = o.userData.home; if (Math.hypot(h.x - P.pos.x, h.z - P.pos.z) < 2.6) { qGroup.remove(o); QS.objs.splice(QS.objs.indexOf(o), 1); q.n++; sfx('bell'); toast('🎁 Geschenk geliefert! (' + q.n + '/3)'); FX.emit(h.clone().setY(W.H(h.x, h.z) + 1.5), 25, { speed: 3, life: 1, size: .4, glow: 1, color: 0xffd27a, grav: 1 }); renderQuest(); save(); if (q.n >= s.n) { stepDone(); } break; } }
   if (s.k === 'fly' && P.mode === 'fly') stepDone();
+  if (s.k === 'landed' && P.mode === 'walk') stepDone();
 }
 function questTarget() {
   const s = curStep(); if (!s) return null; const q = qState();
   if (s.k === 'talk') { const n = npcBy(s.npc); return n ? { txt: s.txt, pos: n.m.position } : null; }
   if (s.at) return { txt: s.txt, pos: s.at() };
   if (s.k === 'collect' && QS.objs.length) { const o = QS.objs.slice().sort((a, b) => a.position.distanceTo(P.pos) - b.position.distanceTo(P.pos))[0]; return { txt: s.txt + ' (' + q.n + '/' + s.n + ')', pos: o.position }; }
-  if (s.k === 'trail') return { txt: s.txt, pos: new THREE.Vector3(96, 0, -62) };
+  if (s.k === 'trail') return { txt: s.txt, pos: s.to && QS.trailEnd ? QS.trailEnd : new THREE.Vector3(96, 0, -62) };
+  { const r = questTarget2(s, q); if (r) return r; }
   if (s.k === 'race') { const g = QS.objs.find(o => o.userData.i === QS.gate) || QS.objs[0]; return g ? { txt: s.txt + ' Tor ' + (QS.gate + 1) + '/8', pos: g.position } : null; }
   if (s.k === 'targets' && targets.length) return { txt: s.txt + ' ' + q.n + '/' + s.n, pos: targets[0].userData.root.position };
   if (s.k === 'deliver' && QS.objs.length) return { txt: s.txt + ' ' + q.n + '/3', pos: QS.objs[0].userData.home };
@@ -1267,7 +1567,7 @@ let last = performance.now(), T = 0, dayT = typeof S.dayT === 'number' ? S.dayT 
 P.speed = 0;
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(.05, (now - last) / 1000); last = now; T += dt;
+  const dt = Math.min(QP.has('qa') && window.__dtmax ? window.__dtmax : .05, (now - last) / 1000); last = now; T += dt;
   if (kakaoT > 0) kakaoT -= dt;
   updateNeeds(dt); updateWeather(dt); updateFest(dt); updateGear(dt); updatePass(dt); updateAmb(dt);
   { const ws = (P.mode === 'town' || P.mode === 'mission') ? .72 : 1; if (P.mode !== 'express' && P.mode !== 'travel' && player.scale.x !== ws) player.scale.setScalar(ws); }
@@ -1335,12 +1635,13 @@ function frame(now) {
   if (P.scene === village) { updateFauna(dt); updateSkate(dt); }
   if (P.scene === village) { for (const o of EXPL.objs) if (o.parent && o.userData.kind === 'cr') { o.rotation.y += dt * 1.5; o.position.y += Math.sin(T * 2 + o.userData.i) * .003; } if (P.mode === 'walk' && Math.random() < .2) viewCheck(); }
   // Sterne
-  updateBalls(dt); FX.update(dt); if (P.mode === 'walk' || P.mode === 'fly') updateQuest(dt);
+  updateBalls(dt); FX.update(dt); if (P.mode === 'walk' || P.mode === 'fly') updateQuest(dt); try { updateTeam(dt); } catch (e) { }
   for (const s of starMeshes) if (s.visible) { s.rotation.y += dt * 2; s.position.y += Math.sin(T * 2 + s.userData.i) * .004; if (P.mode === 'walk' && s.position.distanceTo(player.position.clone().setY(player.position.y + .8)) < 1.4) collectStar(s); }
   // NPC
   { const ph = day > .3 ? 'tag' : day > .02 ? 'abend' : 'nacht'; if (ph !== PHASE) { PHASE = ph; npcs.forEach(n => { if (!n.d.stay) { n.target = null; n.wait = Math.random() * 3; } }); if (inVillage && P.mode === 'walk') toast(ph === 'tag' ? '☀️ Der Wichtel-Tag beginnt: Alle gehen an die Arbeit.' : ph === 'abend' ? '🌆 Feierabend! Die Wichtel bummeln durchs Dorf.' : '🌙 Nacht im Dorf: Die meisten Wichtel gehen schlafen. Zeit für Streiche bei den Menschen!', 3500); } }
   if (inVillage) for (const n of npcs) {
     const m = n.m, d = m.position.distanceTo(P.pos);
+    if (n.scnHide) { m.visible = false; continue; }
     if (n.asleep) { if ((PHASE !== 'nacht' && WX.kind !== 'sturm') || n.d.n === questNpc()) { n.asleep = false; n.target = null; } else { m.visible = false; continue; } }
     if (d > 70) { m.visible = false; continue; } m.visible = true;
     // Wichtel grüssen, schauen dich an und reagieren
@@ -1419,7 +1720,7 @@ function frame(now) {
 }
 ensureDay(); hud(); needs(); festivals(); renderTool(); $('#mission').addEventListener('click', () => $('#mission').classList.toggle('mini')); title();
 requestAnimationFrame(frame);
-window.__dbg = { TR, travelTo, getTOWN: () => TOWN, worldMap, waitExpress, enterBuilding, exitBuilding, REG, getIN: () => IN, Q, qState, setupStep, stepDone, questEvent, questTalk, QS, targets, npcs, throwBall, renderer, village, S, P, V, MS, startMission, endMission, useTool, S, setDay: v => { dayT = v; }, get TOWN() { return TOWN; }, getTRV: () => TRV, startFly, land, JOBS, toggleMap, CAM, interact, findNear: () => near };
+window.__dbg = { K0, placeStory, TEAM, SCN, STP, colliders, circles, W, setDay2: v => { dayT = v; }, getDay: () => dayT, TR, travelTo, getTOWN: () => TOWN, worldMap, waitExpress, enterBuilding, exitBuilding, REG, getIN: () => IN, Q, qState, setupStep, stepDone, questEvent, questTalk, QS, targets, npcs, throwBall, renderer, village, S, P, V, MS, startMission, endMission, useTool, S, setDay: v => { dayT = v; }, get TOWN() { return TOWN; }, getTRV: () => TRV, startFly, land, JOBS, toggleMap, CAM, interact, findNear: () => near };
 
 // ================= Freier Flug über echten Städten + Wichtel-Bus =================
 const TF = { m: null, speed: 0, yaw: 0, pitch: 0, roll: 0 }; window.__tf = { start: a => startTownFly(a), land: () => landTownFly(), upd: dt => updateTownFly(dt), TF };
@@ -1611,7 +1912,7 @@ function playIntro(done) {
 
 // ================= Echte Stimme (ElevenLabs «Finn Fable») =================
 const VO = { a: null, have: null };
-function voId(st, li) { for (let ci = 0; ci < STORY.length; ci++) { const si = STORY[ci].steps.indexOf(st); if (si >= 0) return 'c' + (ci + 10) + '_' + si + (li !== undefined ? '_' + li : ''); } return null; }
+function voId(st, li) { if (!st || !st._vo) return null; const id = st._vo + (li !== undefined ? '_' + li : ''); return VO_HAVE.has(id) ? id : null; }
 function stopVO() { if (VO.a) { try { VO.a.pause(); } catch (e) { } VO.a = null; } if (musicGain && S.music) musicGain.gain.value = .12; }
 function playVO(id, onEnd) {
   stopVO(); if (!id || !S.sound) return false;
