@@ -549,7 +549,7 @@ export function buildCity(dest) {
 
 // ================= Echte Orte aus OpenStreetMap (© OpenStreetMap-Mitwirkende, ODbL) =================
 export const OSM = {};
-export function loadOSM(id) { if (!(id in OSM)) OSM[id] = fetch('osm-' + id + '.json?v=2').then(r => r.ok ? r.json() : null).then(d => (OSM[id] = d)).catch(() => (OSM[id] = null)); return OSM[id]; }
+export function loadOSM(id) { if (!(id in OSM)) OSM[id] = fetch('osm-' + id + '.json?v=3').then(r => r.ok ? r.json() : null).then(d => (OSM[id] = d)).catch(() => (OSM[id] = null)); return OSM[id]; }
 const LMLL = { eiffel: [48.8584, 2.2945], bigben: [51.5007, -0.1246], grossmuenster: [47.3700, 8.5441] };
 const CEN = { volketswil: [47.3905, 8.6905], zuerich: [47.3702, 8.5437], paris: [48.8570, 2.2970], london: [51.5005, -0.1255], newyork: [40.7580, -73.9855], tokio: [35.6595, 139.7005], berge: [46.0215, 7.7485] };
 function ribbon(pts, w, y, vScale = 4) { // Polylinie -> Band (Strasse, Weg)
@@ -577,10 +577,10 @@ export function buildCityOSM(dest, D) {
   const sky = makeSky(); scene.add(sky); anim.push(t => { sky.material.uniforms.uTime.value = t; });
   scene.add(new THREE.HemisphereLight(0xa8c4f0, 0x3a3a48, 1.1));
   const moon = new THREE.DirectionalLight(0xc8d8ff, 1.4); moon.position.set(30, 60, 20); moon.castShadow = true; moon.shadow.mapSize.set(1024, 1024); Object.assign(moon.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 200 }); moon.shadow.bias = -.0005; scene.add(moon);
-  const EXT = 440, snow = !!dest.snow;
+  const EXT = D.hx || 440, EXTZ = D.hz || EXT, snow = !!dest.snow;
   // Boden
   const gn = snow ? 'snow' : 'pave', gr = (EXT * 2 + 200) / 6;
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(EXT * 2 + 200, EXT * 2 + 200), new THREE.MeshStandardMaterial({ map: MD.photo(gn, 'd', [gr, gr]), normalMap: MD.photo(gn, 'n', [gr, gr]), roughness: .9, color: snow ? 0xf4f8ff : 0x9aa89a })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(EXT * 2 + 200, EXTZ * 2 + 200), new THREE.MeshStandardMaterial({ map: MD.photo(gn, 'd', [gr, gr]), normalMap: MD.photo(gn, 'n', [gr, gr]), roughness: .9, color: snow ? 0xf4f8ff : 0x9aa89a })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
   if (D.ortho) orthoGround(D.ortho, ground, snow);
   const grp = new THREE.Group();
   // Grünflächen, Wasser
@@ -660,19 +660,19 @@ export function buildCityOSM(dest, D) {
         town.add(dg); } } }
     idx++;
   }
-  scene.add(mergeStatic(town)); scene.add(mergeStatic(grp));
+  if (D.hx) { const CELLS = chunkMerge(town, scene, 120); chunkMerge(grp, scene, 160, CELLS); anim.push(() => cullCells(CELLS)); scene.userData.cells = CELLS; } else { scene.add(mergeStatic(town)); scene.add(mergeStatic(grp)); }
   // Strassenmöbel instanziert
   const lampGeo = mergedGeo([[new THREE.CylinderGeometry(.08, .12, 6, 8), 0, 3, 0], [new THREE.BoxGeometry(.15, .15, 1.6), 0, 6, -.7]]);
   if (lamps.length) { scene.add(instanced(lampGeo, M3('lampm', 0x2a2e34, { metalness: .6, roughness: .4 }), lamps)); scene.add(instanced(new THREE.BoxGeometry(.5, .2, .9), M3('lamph', 0xfff0c0, { emissive: 0xffd890, emissiveIntensity: 2.4 }), lamps.map(p => [p[0] + Math.sin(p[2] + Math.PI / 2) * 0, p[1], p[2], 5.9]))); lamps.forEach(p => circles.push({ x: p[0], z: p[1], r: .2 })); }
   if (treeP.length) { scene.add(instanced(mergedGeo([[new THREE.CylinderGeometry(.18, .25, 3, 7), 0, 1.5, 0]]), M3('trunk', 0x4a3424), treeP, true)); scene.add(instanced(snow ? mergedGeo([[new THREE.ConeGeometry(2.2, 6, 9), 0, 5.5, 0]]) : mergedGeo([[new THREE.SphereGeometry(2.4, 10, 8), 0, 5, 0]]), M3('crown' + snow, snow ? 0x2a4a34 : 0x3a6a34), treeP, true)); treeP.forEach(p => circles.push({ x: p[0], z: p[1], r: .4 })); }
   const carCols = [0xc4161c, 0x2a4a8a, 0xe8e8e8, 0x1a1a1a, 0x4a6a3a, 0x8a8e94, 0xd8a62a, 0x6a2a5a];
   parked.slice(0, 40).forEach(([x, z, ry], i) => { const c = carGeo(C.taxi && i % 3 === 0 ? 0xf4c20d : carCols[i % 8], C.taxi && i % 3 === 0 ? 'taxi' : null); c.position.set(x, 0, z); c.rotation.y = ry; scene.add(c); colliders.push({ x, z, hw: 1, hd: 2.3, ry: -ry, top: 1.7 }); });
-  if (D.t || D.f || D.n) realDetails(D, scene, colliders, circles, snow);
+  if (D.t || D.f || D.n) realDetails(D, scene, colliders, circles, snow, scene.userData.cells);
   // Wahrzeichen am echten Ort
   if (dest.landmark) { const lm = landmark(dest.landmark); const box = new THREE.Box3().setFromObject(lm), hh = box.max.y - box.min.y; const want = { eiffel: 300, bigben: 96, liberty: 93, grossmuenster: 64, pagoda: 48, matterhorn: 900, station: 14 }[dest.landmark] || 40; const k = want / Math.max(1, hh); lm.scale.setScalar(k); const p = myLm || (dest.landmark === 'matterhorn' ? [300, -1400] : [EXT * .8, -EXT * .8]); lm.position.set(p[0], 0, p[1]); scene.add(lm); const sz = (lm.userData.size || 8) * k; colliders.push({ x: p[0], z: p[1], hw: Math.min(sz, 40), hd: Math.min(sz, 40), ry: 0, top: 999 }); if (lm.userData.anim) anim.push(lm.userData.anim); houses.landmark = new THREE.Vector3(p[0], 0, p[1]); }
   if (snow) { const sn = makeSnowfall(900); scene.add(sn); anim.push((t, dt) => sn.userData.update(dt, LIFE.focus.x, LIFE.focus.z, t)); }
   // Landeplatz: Gehweg nahe der Mitte
-  let padP = new THREE.Vector3(0, 0, 0); { let b = 1e9; for (const w of paths.walk) for (const p of w) { const d = p[0] * p[0] + p[1] * p[1]; if (d < b) { b = d; padP.set(p[0], 0, p[1]); } } }
+  let padP = new THREE.Vector3(0, 0, 0); { const sp0 = D.spawn || [0, 0]; let b = 1e9; for (const w of paths.walk) for (const p of w) { const d = (p[0] - sp0[0]) ** 2 + (p[1] - sp0[1]) ** 2; if (d < b) { b = d; padP.set(p[0], 0, p[1]); } } }
   const pad = new THREE.Mesh(new THREE.CylinderGeometry(4, 4.2, .25, 32), new THREE.MeshStandardMaterial({ map: MD.T.stone, roughness: .9 })); pad.position.set(padP.x * 6.3, .4, padP.z * 6.3); scene.add(pad);
   const pring = new THREE.Mesh(new THREE.TorusGeometry(3.7, .08, 8, 48), new THREE.MeshStandardMaterial({ color: 0x9fe6ff, emissive: 0x6fd6ff, emissiveIntensity: 2 })); pring.rotation.x = Math.PI / 2; pring.position.set(padP.x * 6.3, .55, padP.z * 6.3); scene.add(pring);
   const marks = houses.map(hh => { const m = new THREE.Mesh(new THREE.RingGeometry(1, 1.25, 32), new THREE.MeshBasicMaterial({ color: 0x9fffd8, transparent: true, opacity: .8, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(hh.pos.x * 6.3, .45, hh.pos.z * 6.3); scene.add(m); return m; });
@@ -683,15 +683,15 @@ export function buildCityOSM(dest, D) {
 // ---------- Echte Details (Luftbild, Bäume, Hecken, Möbel) ----------
 function lv95(lat, lon) { const p = (lat * 3600 - 169028.66) / 10000, l = (lon * 3600 - 26782.5) / 10000; return [2600072.37 + 211455.93 * l - 10938.51 * l * p - .36 * l * p * p - 44.54 * l ** 3, 1200147.07 + 308807.95 * p + 3745.25 * l * l + 76.63 * p * p - 194.56 * l * l * p + 119.79 * p ** 3]; }
 function orthoGround(O, ground, snow) {
-  const S = 1080, seg = 90, g = new THREE.PlaneGeometry(S, S, seg, seg), pos = g.attributes.position, uv = g.attributes.uv, kx = 111320 * Math.cos(O.la * Math.PI / 180);
-  for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = -pos.getY(i); const lat = O.la - z / 110540, lon = O.lo + x / kx; const [E, N] = lv95(lat, lon); uv.setXY(i, (E - (O.E - O.R)) / (2 * O.R), (N - (O.N - O.R)) / (2 * O.R)); }
-  const og = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .95 })); og.rotation.x = -Math.PI / 2; og.position.y = .012; og.receiveShadow = true; ground.parent.add(og);
   ground.material.color.setHex(snow ? 0xeef3f8 : 0x6a7a5a);
-  const big = !LOWD && (navigator.hardwareConcurrency || 4) >= 6;
-  new THREE.TextureLoader().load(O.img + (snow ? '-w' : '') + (big ? '-4096' : '-2048') + '.jpg', t => {
-    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; og.material.map = t;
-    og.material.needsUpdate = true;
-  });
+  const big = !LOWD && (navigator.hardwareConcurrency || 4) >= 6, kx = 111320 * Math.cos(O.la * Math.PI / 180);
+  const tiles = O.tiles || [{ n: '', x0: -540, x1: 540, z0: -540, z1: 540, E0: O.E - O.R, E1: O.E + O.R, N0: O.N - O.R, N1: O.N + O.R }];
+  for (const T of tiles) {
+    const w = T.x1 - T.x0, h = T.z1 - T.z0, g = new THREE.PlaneGeometry(w, h, Math.ceil(w / 12), Math.ceil(h / 12)), pos = g.attributes.position, uv = g.attributes.uv;
+    for (let i = 0; i < pos.count; i++) { const x = pos.getX(i) + (T.x0 + T.x1) / 2, z = -pos.getY(i) + (T.z0 + T.z1) / 2; const [E, N] = lv95(O.la - z / 110540, O.lo + x / kx); uv.setXY(i, (E - T.E0) / (T.E1 - T.E0), (N - T.N0) / (T.N1 - T.N0)); }
+    const og = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .95 })); og.rotation.x = -Math.PI / 2; og.position.set((T.x0 + T.x1) / 2, .012, (T.z0 + T.z1) / 2); og.receiveShadow = true; ground.parent.add(og);
+    new THREE.TextureLoader().load(O.img + (T.n ? '-' + T.n : '') + (snow ? '-w' : '') + ((big && !T.n) ? '-4096' : '-2048') + '.jpg', t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; og.material.map = t; og.material.needsUpdate = true; });
+  }
 }
 function instS(geo, mat, list, shadow) { const im = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length)), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0); list.forEach((p, i) => { q.setFromAxisAngle(up, p[2] || 0); const s = p[3] || 1; m.compose(new THREE.Vector3(p[0], p[4] || 0, p[1]), q, new THREE.Vector3(s, s * (p[5] || 1), s)); im.setMatrixAt(i, m); }); im.count = list.length; im.castShadow = !!shadow; im.receiveShadow = true; return im; }
 function hsh(x, z, k = 0) { const v = Math.sin(x * 12.9898 + z * 78.233 + k * 37.7) * 43758.5453; return v - Math.floor(v); }
@@ -700,7 +700,9 @@ function bareTreeGeo() {
   for (let i = 0; i < 7; i++) { const a = i * 2.4, y = 2.6 + (i % 4) * .7, L = 2.6 - (i % 3) * .5; const b = new THREE.CylinderGeometry(.04, .1, L, 5); b.rotateZ(.75 + (i % 2) * .25); b.rotateY(a); b.translate(Math.cos(a) * L * .32, y + L * .3, -Math.sin(a) * L * .32); parts.push([b, 0, 0, 0]); }
   return mergedGeo(parts);
 }
-function realDetails(D, scene, colliders, circles, snow) {
+function realDetails(D, scene0, colliders, circles, snow, CELLS) {
+  // Mit Feldern: jedes Objekt landet in der Gruppe seines Feldes (nur nahe Felder werden gezeichnet)
+  const scene = CELLS ? { add: o => { if (o.isInstancedMesh && o.count > 1) { splitInst(o, CELLS, 120); } else { o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o); const c = b.getCenter(new THREE.Vector3()); cellOf(CELLS, c.x, c.z, 120).add(o); } } } : scene0;
   const SNOWM = M3('treesnow', 0xf2f6fb);
   // Bäume: Nadelbäume als Tannen, Laubbäume im Winter kahl
   const con = [], dec = [], decG = [];
@@ -720,7 +722,7 @@ function realDetails(D, scene, colliders, circles, snow) {
     else if (k === 2) { wall.push([cx, cz, ry, L]); colliders.push({ x: cx, z: cz, hw: .2, hd: L / 2, ry: -ry, top: .9 }); }
     else { rails.push([cx, cz, ry, L]); for (let d = 0; d < L; d += 2.2) posts.push([x1 + (x2 - x1) * d / L, z1 + (z2 - z1) * d / L, ry]); colliders.push({ x: cx, z: cz, hw: .1, hd: L / 2, ry: -ry, top: 1.1 }); }
   }
-  const seg = (list, geoF, mat) => { if (!list.length) return; const g = new THREE.Group(); for (const [x, z, ry, L] of list) { const m = new THREE.Mesh(geoF(L), mat); m.position.set(x, 0, z); m.rotation.y = ry; m.castShadow = true; m.receiveShadow = true; g.add(m); } scene.add(mergeStatic(g)); };
+  const seg = (list, geoF, mat) => { if (!list.length) return; const gs = new Map(); for (const [x, z, ry, L] of list) { const k = Math.floor(x / 120) + ',' + Math.floor(z / 120); if (!gs.has(k)) gs.set(k, new THREE.Group()); const m = new THREE.Mesh(geoF(L), mat); m.position.set(x, 0, z); m.rotation.y = ry; m.castShadow = true; m.receiveShadow = true; gs.get(k).add(m); } for (const g of gs.values()) scene.add(mergeStatic(g)); };
   seg(hedge, L => new THREE.BoxGeometry(1, 1.5, L).translate(0, .75, 0), hedgeM); if (snow) seg(hedge, L => new THREE.BoxGeometry(1.05, .12, L).translate(0, 1.55, 0), SNOWM);
   seg(wall, L => new THREE.BoxGeometry(.4, .9, L).translate(0, .45, 0), wallM);
   seg(rails, L => mergedGeo([[new THREE.BoxGeometry(.05, .08, L), 0, .45, 0], [new THREE.BoxGeometry(.05, .08, L), 0, .95, 0]]), fenceM);
@@ -753,4 +755,23 @@ function realDetails(D, scene, colliders, circles, snow) {
     g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); scene.add(g);
     const c = Math.cos(g.rotation.y), s2 = Math.sin(g.rotation.y); colliders.push({ x: x + 4 * c, z: z - 4 * s2, hw: .7, hd: .7, ry: -g.rotation.y, top: 1.5 });
   }
+}
+
+// ---------- Felder (Chunks) für grosse echte Karten ----------
+function cellOf(CELLS, x, z, S) { const k = Math.floor(x / S) + ',' + Math.floor(z / S); let c = CELLS.map.get(k); if (!c) { c = new THREE.Group(); c.userData.cx = (Math.floor(x / S) + .5) * S; c.userData.cz = (Math.floor(z / S) + .5) * S; CELLS.map.set(k, c); CELLS.root.add(c); } return c; }
+function chunkMerge(group, scene, S, CELLS) {
+  if (!CELLS) { CELLS = { map: new Map(), root: new THREE.Group() }; scene.add(CELLS.root); }
+  const tmp = new Map();
+  for (const ch of [...group.children]) { ch.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(ch); if (b.isEmpty()) continue; const c = b.getCenter(new THREE.Vector3()); const k = Math.floor(c.x / S) + ',' + Math.floor(c.z / S); if (!tmp.has(k)) tmp.set(k, { g: new THREE.Group(), x: c.x, z: c.z }); tmp.get(k).g.add(ch); }
+  for (const { g, x, z } of tmp.values()) cellOf(CELLS, x, z, 120).add(mergeStatic(g));
+  return CELLS;
+}
+function splitInst(im, CELLS, S) {
+  const m = new THREE.Matrix4(), p = new THREE.Vector3(), by = new Map();
+  for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, m); p.setFromMatrixPosition(m); const k = Math.floor(p.x / S) + ',' + Math.floor(p.z / S); if (!by.has(k)) by.set(k, { x: p.x, z: p.z, ms: [] }); by.get(k).ms.push(m.clone()); }
+  for (const { x, z, ms } of by.values()) { const n = new THREE.InstancedMesh(im.geometry, im.material, ms.length); ms.forEach((mm, i) => n.setMatrixAt(i, mm)); n.castShadow = im.castShadow; n.receiveShadow = im.receiveShadow; n.computeBoundingSphere(); cellOf(CELLS, x, z, S).add(n); }
+}
+function cullCells(CELLS) {
+  const f = LIFE.focus, fx = f.x / SC, fz = f.z / SC, R = LOWD ? 150 : 210;
+  for (const c of CELLS.map.values()) { const d = Math.hypot(c.userData.cx - fx, c.userData.cz - fz); c.visible = d < R; }
 }
