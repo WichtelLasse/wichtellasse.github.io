@@ -1,11 +1,11 @@
 // Wichtel 3D – Das Leben im Wichteldorf
 import * as THREE from './three.min.js';
-import { makeTextures } from './w3d-tex.js?v=51';
-import * as MD from './w3d-models.js?v=51';
-import * as W from './w3d-world.js?v=51';
-import { Particles, Footprints, candyFly } from './w3d-fx.js?v=51';
-import * as TR from './w3d-travel.js?v=51';
-import * as CH from './w3d-chars.js?v=51';
+import { makeTextures } from './w3d-tex.js?v=52';
+import * as MD from './w3d-models.js?v=52';
+import * as W from './w3d-world.js?v=52';
+import { Particles, Footprints, candyFly } from './w3d-fx.js?v=52';
+import * as TR from './w3d-travel.js?v=52';
+import * as CH from './w3d-chars.js?v=52';
 
 const $ = s => document.querySelector(s);
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -1777,6 +1777,16 @@ function farmNear() {
 function milkCow(c) { S.farm = S.farm && S.farm.d === today() ? S.farm : { d: today(), eggs: 0, milk: 0 }; if (S.farm.milk >= 3) { toast('🐄 Muuuh. Morgen wieder!'); return; } if (c.milkT > 0) { toast('Die Kuh braucht eine Pause. Versuch eine andere!'); return; } c.milkT = 30; c.wait = 3; S.farm.milk++; S.fridge = S.fridge || {}; S.fridge.milch = (S.fridge.milch || 0) + 1; addCandy(3); addXP(3); P.throwT = .35; sfx('pop'); tone(98, .7, 'sawtooth', .05); FX.emit(c.m.position.clone().setY(c.m.position.y + .5), 10, { speed: 1, life: .6, size: .2, color: 0xffffff, grav: 4 }); toast('🥛 Frische Milch! (' + S.farm.milk + '/3 heute) – ab in den Kühlschrank.', 2400); save(); }
 buildFarm();
 
+// Schnee sammelt sich bei Schneefall auf Mütze und Schultern, drinnen oder beim Rennen fällt er ab
+const SNOWF = { k: 0, t: 0 };
+function snowOnFigures(dt) {
+  const out = P.scene === village && P.mode !== 'inside' && !IN, kind = WX.kind, rate = kind === 'sturm' ? 1 / 25 : kind === 'schnee' ? 1 / 50 : kind === 'leicht' ? 1 / 110 : 0;
+  if (out && rate) SNOWF.k = Math.min(1, SNOWF.k + dt * rate * (P.speed > 7 ? .3 : 1)); else SNOWF.k = Math.max(0, SNOWF.k - dt * (IN || P.mode === 'inside' ? .25 : .03));
+  if (P.vy > 5 && SNOWF.k > .3) { SNOWF.k *= .6; FX.emit(P.pos.clone().setY(P.pos.y + 1.6), 14, { speed: 1.5, life: .7, size: .25, grav: 4 }); }
+  if (P.mode !== 'fly') CH.setSnow(player, SNOWF.k);
+  SNOWF.t -= dt; if (SNOWF.t > 0) return; SNOWF.t = .5; const nk = out && rate ? Math.min(1, .25 + SNOWF.k * .8) : 0;
+  for (const n of npcs) if (n.m.visible && n.m.position.distanceTo(P.pos) < 35) CH.setSnow(n.m, n.d.stay || !rate ? nk * .6 : nk);
+}
 // ================= Schneeballschlacht im Team (Dorfplatz) =================
 const SB = { on: false, bots: [], balls: [], t: 0, php: 5, el: null };
 function sbStart() {
@@ -2057,7 +2067,7 @@ function frame(now) {
   if (P.scene === village) { updateFauna(dt); updateSkate(dt); }
   if (P.scene === village) { for (const o of EXPL.objs) if (o.parent && o.userData.kind === 'cr') { o.rotation.y += dt * 1.5; o.position.y += Math.sin(T * 2 + o.userData.i) * .003; } if (P.mode === 'walk' && Math.random() < .2) viewCheck(); }
   // Sterne
-  updateBalls(dt); FX.update(dt); if (P.mode === 'walk' || P.mode === 'fly') updateQuest(dt); try { updateTeam(dt); } catch (e) { } try { updateThinIce(dt); } catch (e) { console.error(e); } try { updateWishes(dt); updateSB(dt); updateHide(dt); if (P.scene === village) { updateSecrets(); updateFarm(dt); } } catch (e) { console.error(e); } try { if (P.scene === village) { updateWood(dt); if (P.mode !== 'fly') mobEffects(dt, mobil); else mobEffects(dt, mobil); } } catch (e) { console.error(e); }
+  updateBalls(dt); FX.update(dt); if (P.mode === 'walk' || P.mode === 'fly') updateQuest(dt); try { updateTeam(dt); } catch (e) { } try { snowOnFigures(dt); } catch (e) { } try { updateThinIce(dt); } catch (e) { console.error(e); } try { updateWishes(dt); updateSB(dt); updateHide(dt); if (P.scene === village) { updateSecrets(); updateFarm(dt); } } catch (e) { console.error(e); } try { if (P.scene === village) { updateWood(dt); if (P.mode !== 'fly') mobEffects(dt, mobil); else mobEffects(dt, mobil); } } catch (e) { console.error(e); }
   for (const s of starMeshes) if (s.visible) { s.rotation.y += dt * 2; s.position.y += Math.sin(T * 2 + s.userData.i) * .004; if (P.mode === 'walk' && s.position.distanceTo(player.position.clone().setY(player.position.y + .8)) < 1.4) collectStar(s); }
   // NPC
   { const ph = day > .3 ? 'tag' : day > .02 ? 'abend' : 'nacht'; if (ph !== PHASE) { PHASE = ph; npcs.forEach(n => { if (!n.d.stay) { n.target = null; n.wait = Math.random() * 3; } }); if (inVillage && P.mode === 'walk') toast(ph === 'tag' ? '☀️ Der Wichtel-Tag beginnt: Alle gehen an die Arbeit.' : ph === 'abend' ? '🌆 Feierabend! Die Wichtel bummeln durchs Dorf.' : '🌙 Nacht im Dorf: Die meisten Wichtel gehen schlafen. Zeit für Streiche bei den Menschen!', 3500); } }
@@ -2145,7 +2155,7 @@ function frame(now) {
 }
 ensureDay(); hud(); needs(); festivals(); renderTool(); $('#mission').addEventListener('click', () => $('#mission').classList.toggle('mini')); title();
 requestAnimationFrame(frame);
-window.__dbg = { FA, milkCow, HIDE, hideStart, SECRETS, SECM, useSecret, MUS, musicKind, SB, sbStart, wishes, wishTalk, giveGift, camera, sky, WX, SUNDIR, THIN, CLIMB, pollPad, WOOD, CRASH, mobDamage, mobRepair, woodNear, chopTree, chopLog, holzShop, F, mobil, K0, placeStory, TEAM, SCN, STP, colliders, circles, W, setDay2: v => { dayT = v; }, getDay: () => dayT, TR, travelTo, getTOWN: () => TOWN, worldMap, waitExpress, enterBuilding, exitBuilding, REG, getIN: () => IN, Q, qState, setupStep, stepDone, questEvent, questTalk, QS, targets, npcs, throwBall, renderer, village, S, P, V, MS, startMission, endMission, useTool, S, setDay: v => { dayT = v; }, get TOWN() { return TOWN; }, getTRV: () => TRV, startFly, land, JOBS, toggleMap, CAM, interact, findNear: () => near };
+window.__dbg = { THREE, FA, milkCow, HIDE, hideStart, SECRETS, SECM, useSecret, MUS, musicKind, SB, sbStart, wishes, wishTalk, giveGift, camera, sky, WX, SUNDIR, THIN, CLIMB, pollPad, WOOD, CRASH, mobDamage, mobRepair, woodNear, chopTree, chopLog, holzShop, F, mobil, K0, placeStory, TEAM, SCN, STP, colliders, circles, W, setDay2: v => { dayT = v; }, getDay: () => dayT, TR, travelTo, getTOWN: () => TOWN, worldMap, waitExpress, enterBuilding, exitBuilding, REG, getIN: () => IN, Q, qState, setupStep, stepDone, questEvent, questTalk, QS, targets, npcs, throwBall, renderer, village, S, P, V, MS, startMission, endMission, useTool, S, setDay: v => { dayT = v; }, get TOWN() { return TOWN; }, getTRV: () => TRV, startFly, land, JOBS, toggleMap, CAM, interact, findNear: () => near };
 
 // ================= Freier Flug über echten Städten + Wichtel-Bus =================
 const TF = { m: null, speed: 0, yaw: 0, pitch: 0, roll: 0 }; window.__tf = { start: a => startTownFly(a), land: () => landTownFly(), upd: dt => updateTownFly(dt), TF };

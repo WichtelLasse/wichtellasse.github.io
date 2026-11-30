@@ -2,7 +2,7 @@
 import * as THREE from './three.min.js';
 import { GLTFLoader } from './pp-GLTFLoader.js';
 import * as SU from './pp-SkeletonUtils.js';
-import * as MD from './w3d-models.js?v=51';
+import * as MD from './w3d-models.js?v=52';
 
 const A = { man: null, woman: null, anims: null, fox: null };
 export let ready = false;
@@ -133,15 +133,28 @@ export function makeWichtel(o = {}) {
   // spitze Ohren
   const skin = new THREE.MeshStandardMaterial({ color: 0xe9b392, roughness: .6 });
   for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.ConeGeometry(.022, .07, 8), skin); attach(r.model, head, e, new THREE.Vector3(s * .085 * S, (H - .12) * S, -.005 * S)); e.scale.multiplyScalar(S); e.rotateZ(-s * 1.1); }
+  // Gesicht: Augenlider zum Blinzeln, Mund zum Reden und Lachen
+  let face = null;
+  { let eyesM = null; r.model.traverse(m => { if (!eyesM && m.isMesh && /^Eyes/i.test(m.name)) eyesM = m; });
+    if (eyesM) { r.model.updateMatrixWorld(true); const bx = new THREE.Box3().setFromObject(eyesM, true); if (isFinite(bx.min.x)) { const c = bx.getCenter(new THREE.Vector3()), sz = bx.getSize(new THREE.Vector3()), rad = Math.max(sz.y * .62, sz.x * .17);
+      const lidM = new THREE.MeshStandardMaterial({ color: o.female ? 0xb87858 : 0xb07050, roughness: .8 }), lids = [];
+      for (const s of [-1, 1]) { const l = new THREE.Mesh(new THREE.SphereGeometry(rad, 12, 8), lidM); const p = new THREE.Vector3(c.x + s * sz.x * .27, c.y + rad * .1, bx.max.z - rad * .35); attach(r.model, head, l, p); l.userData.s0 = l.scale.clone(); l.scale.y *= .02; l.visible = false; lids.push(l); }
+      const mo = new THREE.Mesh(new THREE.SphereGeometry(sz.x * .16, 14, 8), new THREE.MeshStandardMaterial({ color: 0x5a1a1a, roughness: .5 })); attach(r.model, head, mo, new THREE.Vector3(c.x, c.y - sz.x * .6, bx.max.z + sz.x * .06)); mo.userData.s0 = mo.scale.clone(); mo.scale.set(mo.userData.s0.x, mo.userData.s0.y * .18, mo.userData.s0.z * .35);
+      face = { lids, mo, blink: 1 + Math.random() * 4, bt: 0, mt: 0 }; } } }
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body); body.add(r.model);
   play(r, 'Idle_Loop', 0);
   r.mixer.setTime(Math.random() * 3);
   const dummy = () => new THREE.Object3D();
-  root.userData = { rig: r, body, head, hat, legs: [dummy(), dummy()], arms: [dummy(), dummy()], t: 0 };
+  root.userData = { rig: r, body, head, hat, face, legs: [dummy(), dummy()], arms: [dummy(), dummy()], t: 0 };
   root.userData.rig.root = root; RIGS.add(r);
   return root;
 }
 
+// Schnee bleibt auf Mütze und Schultern liegen (k = 0 … 1)
+export function setSnow(w, k) { const u = w.userData; if (!u || !u.rig) return; if (!u.snow) { if (k < .02) return; const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }), r = u.rig.model, sp = bone(r, 'spine_03'); const parts = []; const cap = new THREE.Mesh(new THREE.SphereGeometry(.12, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), m); cap.position.set(0, .02, 0); cap.scale.set(1, .35, 1); u.hat.add(cap); parts.push(cap);
+  if (sp) { r.updateMatrixWorld(true); const p = new THREE.Vector3().setFromMatrixPosition(sp.matrixWorld); for (const s of [-1, 1]) { const sh = new THREE.Mesh(new THREE.SphereGeometry(.07, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), m); attach(r, sp, sh, new THREE.Vector3(p.x + s * .13 * r.scale.x, p.y + .17 * r.scale.y, p.z)); sh.scale.set(1.3, .35, 1); parts.push(sh); } }
+  u.snow = parts.map(p => ({ p, s: p.scale.clone() })); }
+  for (const { p, s } of u.snow) { p.visible = k > .03; p.scale.set(s.x * (.6 + k * .4), s.y * k, s.z * (.6 + k * .4)); } }
 export function animateWichtel(w, dt, speed, st = {}) {
   const u = w.userData, r = u.rig;
   let clip = 'Idle_Loop', ts = 1, once = false;
@@ -163,6 +176,10 @@ export function animateWichtel(w, dt, speed, st = {}) {
     else { clip = 'Sprint_Loop'; ts = Math.min(1.5, speed / 7.5); }
   }
   play(r, clip, st.air || st.land ? .1 : .22, ts, once);
+  if (u.face) { const f = u.face; f.blink -= dt; if (f.blink <= 0) { f.bt = .14; f.blink = 2 + Math.random() * 4.5; } f.bt = Math.max(0, f.bt - dt); const k = f.bt > 0 ? Math.sin((1 - f.bt / .14) * Math.PI) : (st.sleep ? 1 : 0);
+    for (const l of f.lids) { l.visible = k > .02; l.scale.y = l.userData.s0.y * Math.max(.02, k); }
+    f.mt += dt; const s0 = f.mo.userData.s0, open = st.talk ? .25 + Math.abs(Math.sin(f.mt * 11) * Math.sin(f.mt * 4.3)) * .9 : st.cheer > 0 ? .75 : st.hurt ? .6 : .18, wide = st.cheer > 0 ? 1.35 : 1;
+    f.mo.scale.y += (s0.y * open - f.mo.scale.y) * Math.min(1, dt * 18); f.mo.scale.x += (s0.x * wide - f.mo.scale.x) * Math.min(1, dt * 10); f.mo.scale.z = s0.z * .35; }
   // Saltos und Lande-Stauchung bleiben prozedural
   const L = (a, b, k) => a + (b - a) * Math.min(1, dt * k);
   if (st.flip > 0) { const th = (1 - st.flip) * Math.PI * 2; u.body.rotation.x = th; u.body.position.set(0, .6 - .6 * Math.cos(th), -.6 * Math.sin(th)); }
