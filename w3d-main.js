@@ -175,6 +175,7 @@ const NPCS = [
   { n: 'Marktfrau Nelli', female: 1, coat: 'coatGreen', hat: 0xd8a62a, beard: false, home: 'bib', stay: [80, 20], say: ['Willkommen auf dem Weihnachtsmarkt! Hier duftet es nach gebrannten Mandeln.', 'Hast du die Eishöhle im Norden schon gesehen? Dort glitzert es überall!', 'Die Lichterketten hier hat Flocki aufgehängt. Ganz allein!'] },
   { n: 'Höhlenforscher Ole', coat: 'coatBlue', hat: 0x2f8a4e, beard: true, home: 'bib', stay: [-50, -84], say: ['Die Eishöhle ist uralt. Die Kristalle leuchten seit tausend Jahren.', 'Irgendwo hier drin sollen Glitzersterne versteckt sein …', 'Pass auf, der Boden ist rutschig!'] },
   { n: 'Lotte', female: 1, coat: 'coatRed', hat: 0xff4fa8, beard: false, home: 'bib', say: ['In der Bibliothek gibt es Wichtel-Wissen. Lies alles, dann wirst du schlauer!', 'Auf dem gefrorenen See kann man rutschen. Juhuu!', 'Hast du schon alle Glitzersterne gefunden?'] },
+  { n: 'Graf Frostbart', coat: 'coatBlue', hat: 0x9fd8ff, beard: true, home: 'bib', stay: [108, -138], say: ['Geh weg, kleiner Wichtel. Hier oben ist es kalt.', 'Hmpf. Weihnachten. Brauche ich nicht.'] },
   { n: 'Kassiererin Mina', female: 1, coat: 'coatBlue', hat: 0xd8302a, beard: false, home: 'markt', say: ['Grüezi! Heute sind die Rüebli frisch vom Feld.', 'Für Milchreis brauchst du Milch, Reis, Zucker und Zimt.', 'Sammelst du auch Zuckerstangen-Pünktli?'] },
   { n: 'Herr Tannzapf', coat: 'coatGreen', hat: 0x5a3a22, beard: true, home: 'n0', say: ['Ich schaufle jeden Morgen Schnee. Und dann schneit es wieder.', 'Mein Rücken! Ich werde alt.'] },
   { n: 'Frieda', female: 1, coat: 'coatRed', hat: 0xffffff, beard: false, home: 'n3', say: ['Ich gehe gleich einkaufen. Brauchst du auch etwas?', 'Heute Abend gibt es bei uns Fondue!'] },
@@ -246,7 +247,9 @@ S.built.forEach(placeBuilt);
 
 // ================= UI-Helfer =================
 let toastT = 0;
-function toast(m, ms = 2600) { if (isTouch) ms = Math.min(ms, 2200); const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
+const TQ = []; let toastBusy = 0;
+function toast(m, ms = 2600) { if (TQ.some(q => q[0] === m) || $('#toast').textContent === m && toastBusy > performance.now()) return; if (toastBusy > performance.now()) { if (TQ.length < 2) TQ.push([m, ms]); else TQ[1] = [m, ms]; return; } showToast(m, ms); }
+function showToast(m, ms) { ms = Math.max(1800, Math.min(ms, isTouch ? 3400 : 4200)); const t = $('#toast'); t.textContent = m; t.classList.add('on'); toastBusy = performance.now() + ms; clearTimeout(toastT); toastT = setTimeout(() => { t.classList.remove('on'); toastBusy = 0; const n = TQ.shift(); if (n) setTimeout(() => showToast(n[0], n[1]), 250); }, ms); }
 function floatText(m) { const e = document.createElement('div'); e.className = 'float'; e.textContent = m; document.body.appendChild(e); setTimeout(() => e.remove(), 1400); }
 function needs() {
   let e = document.getElementById('needs');
@@ -502,7 +505,7 @@ JOBS.stall = () => {
 let kakaoT = 0;
 JOBS.cafe = () => {
   const p = panel(`<h2>☕ Kakao-Café</h2><p class="say">«Hereinspaziert! Was darf's sein?»</p><div class="shop"><button class="buy" data-b="kakao">☕ Heisser Kakao<br><small>Schneller laufen und fliegen (2 Min)</small><b>8 🍬</b></button><button class="buy" data-b="lebkuchen">🍪 Lebkuchen<br><small>+15 Erfahrung</small><b>6 🍬</b></button><button class="buy" data-b="milchreis">🍚 Milchreis mit Zimt<br><small>+40 Erfahrung</small><b>15 🍬</b></button></div><button class="btn ghost" data-close>Tschüss</button>`);
-  p.addEventListener('click', e => { const b = e.target.closest('.buy'); if (!b) return; const k = b.dataset.b, price = { kakao: 8, lebkuchen: 6, milchreis: 15 }[k]; if (S.candy < price) { sfx('fail'); toast('Zu wenig Zuckerstangen!'); return; } addCandy(-price); sfx('coin'); S.food = Math.min(100, S.food + (k === 'milchreis' ? 70 : 35)); if (k === 'kakao') { kakaoT = 120; toast('☕ Mmmh! Du bist jetzt superschnell.'); } else { addXP(k === 'lebkuchen' ? 15 : 40); toast('😋 Lecker! Dein Bauch ist wieder voller.'); } needs(); });
+  p.addEventListener('click', e => { const b = e.target.closest('.buy'); if (!b) return; const k = b.dataset.b, price = { kakao: 8, lebkuchen: 6, milchreis: 15 }[k]; if (S.candy < price) { sfx('fail'); toast('Zu wenig Zuckerstangen!'); return; } addCandy(-price); sfx('coin'); progress('cafe'); S.food = Math.min(100, S.food + (k === 'milchreis' ? 70 : 35)); if (k === 'kakao') { kakaoT = 120; toast('☕ Mmmh! Du bist jetzt superschnell.'); } else { addXP(k === 'lebkuchen' ? 15 : 40); toast('😋 Lecker! Dein Bauch ist wieder voller.'); } needs(); });
 };
 JOBS.rathaus = () => {
   ensureDay(); const all = S.tasks.every(taskDone);
@@ -866,7 +869,7 @@ function arrive() {
     if (!dest) { TOWN = null; village.add(player); P.scene = village; FX.move(village); P.mode = 'walk'; P.pos.set(W.PAD.x + 3, 0, W.PAD.z + 3); mobil.position.set(W.PAD.x, W.H(W.PAD.x, W.PAD.z) + .7, W.PAD.z); $('#quest').style.display = ''; toast('Willkommen zurück im Wichteldorf!'); return; }
     TOWN = TOWNS[dest.id] || (TOWNS[dest.id] = TR.buildTown(dest)); TOWN.scene.environment = ENV;
     TOWN.scene.add(player); P.scene = TOWN.scene; FX.move(TOWN.scene); P.mode = 'town'; P.pos.copy(TOWN.spawn); P.vel.set(0, 0, 0); CAM.yaw = 0; CAM.dist = 8; CAM.pitch = .35;
-    setupPass(dest);
+    setupPass(dest); try { questEvent('visit', dest.id); } catch (e) { }
     { const ex = TRV && TRV.express, self = TRV && TRV.self; parkTownMobil(); if (ex && TOWN.osm && startBus()) { } else if (self && TOWN.osm) setTimeout(() => { if (P.mode === 'town') startTownFly(true); }, 600); }
     if (!S.visited) S.visited = []; if (!S.visited.includes(dest.id)) { S.visited.push(dest.id); addXP(25); addCandy(15); save(); toast('🌍 Neuer Ort entdeckt: ' + dest.name + '! Leuchtende Ringe an den Türen = Kinderhäuser für Streiche.', 5000); } else toast('Willkommen in ' + dest.name + '!');
   });
@@ -992,14 +995,121 @@ const Q = [
     { k: 'talk', npc: 'Bürgermeister Bommel', say: 'Es ist wunderschön! Liebe Wichtel, ich ernenne unseren Freund zum DORFHELDEN! Feuerwerk los!', txt: 'Geh zum Fest bei Bürgermeister Bommel', reward: 100, fireworks: true }
   ] }
 ];
+
+// ================= Hauptgeschichte: Der Fall des verschwundenen Nordsterns =================
+const TOWER = new THREE.Vector3(118, 0, -150);
+const STORY = [
+  { t: 'Kapitel 10: Der Stern ist weg!', day: 0, steps: [
+    { k: 'scene', at: () => new THREE.Vector3(0, 0, 0), lines: [['Erzähler', 'Mitten in der Nacht. Das ganze Wichteldorf schläft …'], ['Erzähler', 'Plötzlich: ein eisiges Knistern. Ein Schatten huscht über den Dorfplatz.'], ['Bürgermeister Bommel', 'NEIN! Der Nordstern! Er ist weg! Ohne ihn findet der Weihnachtsmann den Weg nicht!'], ['Erzähler', 'Auf dem grossen Weihnachtsbaum leuchtet nichts mehr. Nur Eis glitzert im Schnee.']], txt: 'Was ist auf dem Dorfplatz passiert?' },
+    { k: 'talk', npc: 'Bürgermeister Bommel', say: 'Das ist eine Katastrophe! Ohne den Nordstern gibt es kein Weihnachten. Du bist unser bester Wichtel. Bitte finde heraus, wer das war! Schau dir zuerst den Platz genau an.', txt: 'Sprich mit Bürgermeister Bommel' },
+    { k: 'collect', n: 5, mesh: 'clue', spots: [[3, 5, 0], [-6, -4, 0], [9, -7, 0], [-11, 8, 0], [14, 2, 0]], txt: 'Suche Spuren rund um den Weihnachtsbaum' },
+    { k: 'talk', npc: 'Professor Knopf', say: 'Zeig her … Das sind keine normalen Eiskristalle. Die sind magisch! So etwas kann nur ein Eiszauberer machen. Ich habe da einen schlimmen Verdacht …', txt: 'Bring die Eiskristalle zu Professor Knopf', reward: 30 }
+  ] },
+  { t: 'Kapitel 11: Die Eisspur', day: 1, steps: [
+    { k: 'talk', npc: 'Professor Knopf', say: 'Vor langer Zeit lebte hier Graf Frostbart. Er hasst Weihnachten. Seit Jahren hat ihn niemand gesehen. Folge der Eisspur, vielleicht führt sie zu ihm.', txt: 'Hör Professor Knopf zu' },
+    { k: 'trail', from: [0, -18], to: () => [REG.cave.x + 6, REG.cave.z + 6], txt: 'Folge der glitzernden Eisspur' },
+    { k: 'talk', npc: 'Höhlenforscher Ole', say: 'Die Spur? Die geht hier vorbei und dann weiter in die Berge. Gestern Nacht hab ich ein blaues Licht gesehen. Ganz oben, beim alten Eisturm im Nordosten!', txt: 'Frag Höhlenforscher Ole', reward: 30 }
+  ] },
+  { t: 'Kapitel 12: Zeugen gesucht', day: 2, steps: [
+    { k: 'talk', npc: 'Frieda', say: 'Ja! Ich hab gestern Nacht jemanden gesehen. Klein, mit einer grauen Mütze. Er ist zum Markt gerannt!', txt: 'Frag Frieda in der Neustadt' },
+    { k: 'talk', npc: 'Pips', say: 'Ich hab gar nix gesehen. Aber Knut hat heute ganz komisch geschaut. Und seine Mütze ist grau!', txt: 'Frag Pips' },
+    { k: 'talk', npc: 'Opa Fichte', say: 'Frostbart … Den kenne ich noch von früher. Er war nicht immer böse. Er war einfach sehr allein. Pass gut auf dich auf.', txt: 'Frag Opa Fichte', reward: 35 }
+  ] },
+  { t: 'Kapitel 13: Proviant für die Suche', day: 3, steps: [
+    { k: 'talk', npc: 'Oma Zimt', say: 'Eine Suche in den Bergen? Nicht mit leerem Bauch! Kauf im Wichtel-Markt ein und back dir Zimtsterne. Mehl, Zucker, Zimt und ein Ei.', txt: 'Sprich mit Oma Zimt' },
+    { k: 'job', job: 'shop', txt: 'Kauf im Wichtel-Markt ein (Mehl, Zucker, Zimt, Eier)', at: () => doorPos('markt') },
+    { k: 'job', job: 'cook', txt: 'Koch zuhause etwas für die Reise', at: () => doorPos('home'), reward: 40 }
+  ] },
+  { t: 'Kapitel 14: Spur in der Menschenwelt', day: 4, steps: [
+    { k: 'talk', npc: 'Lotte', say: 'Hast du gehört? Ein Splitter vom Nordstern ist in die Menschenwelt gefallen, nach Volketswil! Flieg hin und schau dich um!', txt: 'Sprich mit Lotte' },
+    { k: 'visit', dest: 'volketswil', txt: 'Flieg nach Volketswil (über den Dorfrand hinaus)' },
+    { k: 'mission', txt: 'Mach einen Streich in einem Kinderhaus und such dort nach dem Splitter', reward: 50 }
+  ] },
+  { t: 'Kapitel 15: Der Verdächtige', day: 5, steps: [
+    { k: 'talk', npc: 'Knut', say: 'W-was? Ich? Nein! Ich war das nicht! Ich … ich muss jetzt dringend weg!', txt: 'Stell Knut zur Rede' },
+    { k: 'race', time: 75, txt: 'Knut rennt weg! Jag ihn um den Eissee (alle Tore)!' },
+    { k: 'talk', npc: 'Knut', say: 'Okay, okay … Ich war es. Aber Graf Frostbart hat mich gezwungen! Er hat gesagt, sonst friert er unser ganzes Dorf ein. Es tut mir so leid!', txt: 'Hör dir Knuts Geständnis an', reward: 50 }
+  ] },
+  { t: 'Kapitel 16: Frostbarts Eissoldaten', day: 6, steps: [
+    { k: 'scene', at: () => TOWER.clone(), lines: [['Erzähler', 'Hoch oben in den Bergen steht ein Turm aus blauem Eis.'], ['Graf Frostbart', 'Hahaha! Der Nordstern gehört jetzt MIR! Und niemand wird ihn je zurückholen!'], ['Graf Frostbart', 'Meine Eissoldaten bewachen den Weg. Kein Wichtel kommt hier vorbei!']], txt: 'Was passiert beim Eisturm?' },
+    { k: 'talk', npc: 'Flocki', say: 'Eissoldaten? Pah! Mit Schneebällen werden wir mit denen fertig. Üb zuerst an den Zielscheiben!', txt: 'Hol dir Hilfe bei Flocki' },
+    { k: 'targets', n: 12, time: 70, txt: 'Triff 12 Eissoldaten-Ziele mit Schneebällen', reward: 55 }
+  ] },
+  { t: 'Kapitel 17: Durch die Nordlichter', day: 7, steps: [
+    { k: 'talk', npc: 'Funki', say: 'Zum Eisturm kommst du nur von oben. Flieg durch die Nordlicht-Ringe, die geben dem Wichtelmobil Kraft für den hohen Berg!', txt: 'Sprich mit Funki' },
+    { k: 'rings', n: 8, txt: 'Flieg durch 8 Nordlicht-Ringe', reward: 55 }
+  ] },
+  { t: 'Kapitel 18: Das Rätsel am Tor', day: 8, steps: [
+    { k: 'goto', at: () => TOWER.clone(), r: 12, txt: 'Geh zum Eisturm im Nordosten' },
+    { k: 'riddle', q: 'Das Eistor spricht: «Was wird nasser, je mehr es trocknet?»', a: ['Ein Handtuch', 'Ein Schneemann', 'Ein Fisch', 'Eine Wolke'], ok: 0, txt: 'Löse das Rätsel am Eistor' },
+    { k: 'riddle', q: '«Ich habe Hände, aber kann nicht klatschen. Wer bin ich?»', a: ['Ein Handschuh', 'Eine Uhr', 'Ein Baum', 'Ein Wichtel'], ok: 1, txt: 'Löse das zweite Rätsel', reward: 60 }
+  ] },
+  { t: 'Kapitel 19: Geschenke in Gefahr', day: 9, steps: [
+    { k: 'talk', npc: 'Bürgermeister Bommel', say: 'Frostbart lässt Eis auf die Häuser regnen! Bring schnell die Geschenke in Sicherheit, zu den Wichtelhäusern!', txt: 'Sprich mit Bürgermeister Bommel' },
+    { k: 'deliver', n: 3, txt: 'Bring 3 Geschenke in Sicherheit', reward: 60 }
+  ] },
+  { t: 'Kapitel 20: Der Plan', day: 10, steps: [
+    { k: 'talk', npc: 'Professor Knopf', say: 'Ich habe es! Frostbarts Eis schmilzt bei Wärme. Ein Wichtel-Kakao mit extra Zimt, das ist unsere Geheimwaffe!', txt: 'Hör Professor Knopf zu' },
+    { k: 'job', job: 'cafe', txt: 'Hol Kakao im Kakao-Café', at: () => doorPos('cafe') },
+    { k: 'job', job: 'toy', txt: 'Bau in der Werkstatt eine Kakao-Kanone', at: () => doorPos('werkstatt'), reward: 60 }
+  ] },
+  { t: 'Kapitel 21: Showdown im Eisturm', day: 11, steps: [
+    { k: 'goto', at: () => TOWER.clone(), r: 10, txt: 'Zum Eisturm, jetzt gilt es!' },
+    { k: 'scene', at: () => TOWER.clone(), lines: [['Graf Frostbart', 'DU schon wieder! Du gibst wohl nie auf?'], [null, 'Niemals! Gib den Nordstern zurück!'], ['Graf Frostbart', 'Dann zeig mir, was du kannst, kleiner Wichtel!']], txt: 'Stell dich Graf Frostbart' },
+    { k: 'targets', n: 15, time: 75, txt: 'Triff Frostbarts Eisschilde (15 Ziele)!' },
+    { k: 'hitnpc', npc: 'Graf Frostbart', n: 3, txt: 'Triff Graf Frostbart 3-mal mit Schneebällen!', reward: 80 }
+  ] },
+  { t: 'Kapitel 22: Die Wahrheit', day: 12, steps: [
+    { k: 'scene', at: () => TOWER.clone(), lines: [['Graf Frostbart', '… Ich gebe auf. Hier, nimm den Stern.'], ['Graf Frostbart', 'Weisst du, warum ich ihn genommen habe? Jedes Jahr feiert ihr zusammen. Und ich sitze hier oben. Ganz allein.'], ['Erzähler', 'Eine kleine Eisträne läuft über Frostbarts Bart.']], txt: 'Was sagt Graf Frostbart?' },
+    { k: 'talk', npc: 'Graf Frostbart', say: 'Niemand hat mich je eingeladen. Nicht ein einziges Mal. Bring den Stern zurück. Ich bleibe hier.', txt: 'Sprich mit Graf Frostbart', reward: 60 }
+  ] },
+  { t: 'Kapitel 23: Eine Einladung', day: 13, steps: [
+    { k: 'talk', npc: 'Opa Fichte', say: 'Ich hab es doch gesagt. Er war nur allein. Wie wäre es, wenn wir ihn zum Dorffest einladen? Ein selbstgebackenes Geschenk wäre schön.', txt: 'Erzähl es Opa Fichte' },
+    { k: 'job', job: 'bake', txt: 'Back in der Bäckerei ein Geschenk für Frostbart', at: () => doorPos('baeckerei') },
+    { k: 'talk', npc: 'Graf Frostbart', say: 'Für … mich? Zimtsterne? Und eine Einladung? Ich … ich komme. Danke, kleiner Wichtel.', txt: 'Bring Frostbart das Geschenk und die Einladung', reward: 70 }
+  ] },
+  { t: 'Kapitel 24: Das schönste Fest', day: 14, steps: [
+    { k: 'build', n: 3, txt: 'Schmück das Dorf: Bau 3 Sachen für das Fest', at: () => doorPos('laden') },
+    { k: 'scene', at: () => new THREE.Vector3(0, 0, 0), fireworks: true, lines: [['Bürgermeister Bommel', 'Liebe Wichtel! Der Nordstern leuchtet wieder!'], ['Graf Frostbart', 'Und dieses Jahr … feiere ich mit euch. Wenn ihr mich lasst.'], ['Alle Wichtel', 'HURRA! Frohe Weihnachten, Frostbart!'], ['Erzähler', 'Und so wurde aus dem eisigsten Wichtel der Welt ein Freund. Ende.']], txt: 'Das grosse Fest!' },
+    { k: 'talk', npc: 'Bürgermeister Bommel', say: 'Du hast Weihnachten gerettet. Und einen Freund gefunden. Du bist der grösste Held, den das Wichteldorf je hatte!', txt: 'Lass dich feiern', reward: 150, fireworks: true }
+  ] },
+];
+Q.push(...STORY);
+function storyDayOk(ch) { if (!ch || ch.day === undefined || QP.has('alle')) return true; const now = new Date(), y = now.getMonth() === 11 || now.getMonth() === 10 ? now.getFullYear() : now.getFullYear() - 1; const open = new Date(y, 11, Math.max(1, ch.day), 0, 0, 0); return ch.day === 0 || now >= open; }
+function clueMesh() { const g = new THREE.Group(); const c = new THREE.Mesh(new THREE.OctahedronGeometry(.32, 0), new THREE.MeshStandardMaterial({ color: 0xbfeaff, emissive: 0x6fd6ff, emissiveIntensity: 1.6, roughness: .1, metalness: .3, transparent: true, opacity: .9 })); c.scale.y = 1.6; c.position.y = .5; g.add(c); g.userData.spin = true; return g; }
+function iceTower() { const g = new THREE.Group(), ice = new THREE.MeshStandardMaterial({ color: 0x9fd8ff, emissive: 0x2a6aaa, emissiveIntensity: .5, roughness: .15, metalness: .2, transparent: true, opacity: .92 });
+  const b = new THREE.Mesh(new THREE.CylinderGeometry(4, 6, 22, 7), ice); b.position.y = 11; g.add(b); const top = new THREE.Mesh(new THREE.ConeGeometry(5, 10, 7), ice); top.position.y = 27; g.add(top);
+  for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28, sp = new THREE.Mesh(new THREE.ConeGeometry(1.2, 9, 5), ice); sp.position.set(Math.cos(a) * 7, 4, Math.sin(a) * 7); sp.rotation.z = Math.cos(a) * .3; sp.rotation.x = -Math.sin(a) * .3; g.add(sp); }
+  const l = new THREE.PointLight(0x6fd6ff, 60, 50, 1.4); l.position.y = 24; g.add(l); return g; }
+{ const tw = iceTower(); tw.position.set(TOWER.x, W.H(TOWER.x, TOWER.z) - .5, TOWER.z); village.add(tw); colliders.push({ x: TOWER.x, z: TOWER.z, hw: 5, hd: 5, ry: 0, top: W.H(TOWER.x, TOWER.z) + 22 }); }
+// Zwischenszene: Kinobalken, Kamera kreist, Text Zeile für Zeile
+const SCN = { on: false };
+function playScene(s, done) {
+  let el = $('#scene'); if (!el) { el = document.createElement('div'); el.id = 'scene'; el.innerHTML = '<div class="bar top"></div><div class="bar bot"><div class="who"></div><div class="line"></div><small>Tippen = weiter</small></div>'; document.body.appendChild(el); }
+  const at = s.at ? s.at() : P.pos.clone(); SCN.on = true; SCN.at = at; SCN.prev = P.mode; P.mode = 'ui'; el.classList.add('on'); let i = 0;
+  const show = () => { const [w, t] = s.lines[i]; el.querySelector('.who').textContent = w || (S.name || 'Du'); el.querySelector('.line').textContent = t; sfx('click'); };
+  const next = e => { e && e.preventDefault(); i++; if (i >= s.lines.length) { el.classList.remove('on'); el.onclick = null; SCN.on = false; P.mode = SCN.prev === 'ui' ? 'walk' : SCN.prev; if (s.fireworks) fireworks(); done(); return; } show(); };
+  el.onclick = next; show();
+}
+function sceneCam(dt) { if (!SCN.on) return; CAM.yaw += dt * .25; CAM.pitch += (.32 - CAM.pitch) * dt; CAM.dist += (22 - CAM.dist) * dt; CAM.tgt.lerp(new THREE.Vector3(SCN.at.x, W.H(SCN.at.x, SCN.at.z) + 4, SCN.at.z), Math.min(1, dt * 1.5)); }
+function riddle(s) {
+  panel(`<h2>❄️ Das Eistor</h2><p class="say">${s.q}</p><div class="rlist">${s.a.map((a, i) => `<button class="btn" data-a="${i}">${a}</button>`).join('')}</div>`);
+  $('#panel').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; if (+b.dataset.a === s.ok) { closePanel(); toast('✅ Richtig! Das Eistor knackt …', 2500); stepDone(); } else { sfx('fail'); b.classList.add('off'); toast('❌ Falsch! Versuch es nochmal.'); } });
+}
+
 function qState() { if (!S.q) S.q = { ch: 0, st: 0, n: 0 }; return S.q; }
-function curStep() { const q = qState(); const ch = Q[q.ch]; return ch ? ch.steps[q.st] : null; }
+function curStep() { const q = qState(); const ch = Q[q.ch]; if (ch && !storyDayOk(ch)) return null; return ch ? ch.steps[q.st] : null; }
 const QS = { objs: [], blitzi: null, carry: null, timer: 0, gate: 0 };
 function clearQ() { QS.objs.forEach(o => qGroup.remove(o)); QS.objs = []; targets.length = 0; if (QS.carry) { player.remove(QS.carry); QS.carry = null; } }
 function setupStep() {
-  clearQ(); const s = curStep(); renderQuest(); if (!s) return;
-  if (s.k === 'collect') { const spots = [[12, 22, 0], [-18, 26, 0], [40, -4, 0], [-44, -8, 0], [22, -40, 0], [-30, 40, 0], [60, 34, 0], [-30, -20, 'roof']]; spots.slice(qState().n).forEach(([x, z, r]) => { const l = letterMesh(); let y = W.H(x, z) + .5; if (r === 'roof') { const c = colliders.find(c => Math.hypot(c.x - x, c.z - z) < 2); y = (c ? c.top + c.roof.rh + .6 : 8); } l.position.set(x, y, z); qGroup.add(l); QS.objs.push(l); }); }
-  if (s.k === 'trail') { const from = new THREE.Vector2(44, 8), to = new THREE.Vector2(96, -62); for (let i = 0; i <= 22; i++) { const t = i / 22, x = from.x + (to.x - from.x) * t + Math.sin(t * 9) * 4, z = from.y + (to.y - from.y) * t; const hp = new THREE.Mesh(new THREE.CircleGeometry(.22, 12), new THREE.MeshBasicMaterial({ color: 0x7affd0, transparent: true, opacity: .85, depthWrite: false })); hp.rotation.x = -Math.PI / 2; hp.position.set(x, W.H(x, z) + .05, z); qGroup.add(hp); QS.objs.push(hp); }
+  clearQ(); const s = curStep(); renderQuest(); { const q = qState(); const stolen = q.ch >= 9 && !(q.ch === 23 && q.st >= 1) && q.ch < 24; try { if (V.anim.tree) V.anim.tree.userData.star.visible = !stolen; } catch (e) { } }
+  if (!s) return;
+  if (s.k === 'scene') setTimeout(() => { if (curStep() === s) playScene(s, stepDone); }, 500);
+  if (s.k === 'riddle') setTimeout(() => { if (curStep() === s) riddle(s); }, 700);
+  if (s.k === 'goto') { const at = s.at(); const m = new THREE.Mesh(new THREE.CylinderGeometry(2, 2, 40, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0x9fd8ff, transparent: true, opacity: .22, side: THREE.DoubleSide, depthWrite: false })); m.position.set(at.x, W.H(at.x, at.z) + 20, at.z); qGroup.add(m); QS.objs.push(m); }
+  if (s.k === 'trail' && s.to) { const to = s.to(); for (let i = 0; i <= 26; i++) { const t = i / 26, x = s.from[0] + (to[0] - s.from[0]) * t + Math.sin(t * 11) * 3, z = s.from[1] + (to[1] - s.from[1]) * t; const c = clueMesh(); c.scale.setScalar(.6); c.position.set(x, W.H(x, z), z); qGroup.add(c); QS.objs.push(c); } QS.trailEnd = new THREE.Vector3(to[0], 0, to[1]); }
+  if (s.k === 'collect') { const spots = s.spots || [[12, 22, 0], [-18, 26, 0], [40, -4, 0], [-44, -8, 0], [22, -40, 0], [-30, 40, 0], [60, 34, 0], [-30, -20, 'roof']]; spots.slice(qState().n).forEach(([x, z, r]) => { const l = s.mesh === 'clue' ? clueMesh() : letterMesh(); let y = W.H(x, z) + .5; if (r === 'roof') { const c = colliders.find(c => Math.hypot(c.x - x, c.z - z) < 2); y = (c ? c.top + c.roof.rh + .6 : 8); } l.position.set(x, y, z); qGroup.add(l); QS.objs.push(l); }); }
+  if (s.k === 'trail' && !s.to) { const from = new THREE.Vector2(44, 8), to = new THREE.Vector2(96, -62); for (let i = 0; i <= 22; i++) { const t = i / 22, x = from.x + (to.x - from.x) * t + Math.sin(t * 9) * 4, z = from.y + (to.y - from.y) * t; const hp = new THREE.Mesh(new THREE.CircleGeometry(.22, 12), new THREE.MeshBasicMaterial({ color: 0x7affd0, transparent: true, opacity: .85, depthWrite: false })); hp.rotation.x = -Math.PI / 2; hp.position.set(x, W.H(x, z) + .05, z); qGroup.add(hp); QS.objs.push(hp); }
     if (!QS.blitzi) { QS.blitzi = MD.makeReindeer(); QS.blitzi.scale.setScalar(.85); village.add(QS.blitzi); } QS.blitzi.position.set(96, W.H(96, -62), -62); }
   if (s.k === 'lead' && !QS.blitzi) { QS.blitzi = MD.makeReindeer(); QS.blitzi.scale.setScalar(.85); village.add(QS.blitzi); QS.blitzi.position.set(P.pos.x + 3, 0, P.pos.z); }
   if (s.k === 'targets') { for (let i = 0; i < s.n; i++) { const a = i / s.n * Math.PI * 2 + .3, r = 20 + (i % 3) * 2.5, x = Math.cos(a) * r, z = Math.sin(a) * r; const t = targetMesh(); t.position.set(x, W.H(x, z), z); t.rotation.y = Math.atan2(-x, -z) + Math.PI; qGroup.add(t); QS.objs.push(t); t.userData.board = t.children[0]; targets.push(t.children[0]); t.children[0].userData.root = t; } QS.timer = s.time; }
@@ -1023,6 +1133,7 @@ function questEvent(type, data) {
   const s = curStep(), q = qState(); if (!s) return;
   if (s.k === 'job' && type === s.job) stepDone();
   else if (s.k === 'mission' && type === 'mission') stepDone();
+  else if (s.k === 'visit' && type === 'visit' && data === s.dest) stepDone();
   else if (s.k === 'build' && type === 'build') { q.n++; renderQuest(); if (q.n >= s.n) stepDone(); else save(); }
   else if (s.k === 'rings' && type === 'rings') { q.n++; renderQuest(); if (q.n >= s.n) stepDone(); else save(); }
   else if (s.k === 'target' + 's' && type === 'target') { const root = data.userData.root; if (!root.visible) return; root.visible = false; FX.emit(root.position.clone().setY(1.6), 25, { speed: 3, life: .8, size: .4, glow: 1, color: 0xff6a6a, grav: 2 }); targets.splice(targets.indexOf(data), 1); q.n++; sfx('coin'); renderQuest(); if (q.n >= s.n) stepDone(); }
@@ -1033,7 +1144,9 @@ function updateQuest(dt) {
   const s = curStep(), q = qState(); if (!s || P.scene !== village) return;
   for (const o of QS.objs) if (o.userData.spin) { o.rotation.y += dt * 2; o.position.y += Math.sin(T * 3 + o.position.x) * .003; }
   if (s.k === 'collect') for (const o of [...QS.objs]) { if (o.position.distanceTo(P.pos.clone().setY(P.pos.y + .6)) < 1.4) { qGroup.remove(o); QS.objs.splice(QS.objs.indexOf(o), 1); q.n++; sfx('star'); FX.emit(o.position, 20, { speed: 2.5, life: .8, size: .4, glow: 1, color: 0xfff0c0, grav: 1 }); toast('✉️ Wunschzettel ' + q.n + '/' + s.n); renderQuest(); save(); if (q.n >= s.n) stepDone(); break; } }
-  if (s.k === 'trail' && QS.blitzi && QS.blitzi.position.distanceTo(P.pos) < 4) { toast('🦌 Da ist Blitzi! Er versteckt sich hinter einer Tanne.'); stepDone(); }
+  if (s.k === 'goto') { const at = s.at(); if (Math.hypot(at.x - P.pos.x, at.z - P.pos.z) < (s.r || 8)) { stepDone(); return; } }
+  if (s.k === 'trail' && s.to && QS.trailEnd && Math.hypot(QS.trailEnd.x - P.pos.x, QS.trailEnd.z - P.pos.z) < 5) { toast('Die Spur endet hier …'); stepDone(); return; }
+  if (s.k === 'trail' && !s.to && QS.blitzi && QS.blitzi.position.distanceTo(P.pos) < 4) { toast('🦌 Da ist Blitzi! Er versteckt sich hinter einer Tanne.'); stepDone(); }
   if ((s.k === 'lead' || s.k === 'trail') && QS.blitzi) { const b = QS.blitzi; if (s.k === 'lead') { const to = P.pos.clone().sub(b.position); to.y = 0; const d = to.length(); if (d > 3) { to.normalize(); b.position.addScaledVector(to, Math.min(d - 3, dt * (d > 8 ? 9 : 5))); b.rotation.y = Math.atan2(-to.z, to.x); b.userData.legs.forEach((l, i) => l.rotation.z = Math.sin(T * 12 + i * 1.6) * .5); } b.position.y = W.H(b.position.x, b.position.z); if (b.position.distanceTo(new THREE.Vector3(42, b.position.y, 22)) < 6) { village.remove(b); QS.blitzi = null; stepDone(); } } else { b.userData.head.rotation.z = Math.sin(T * 2) * .2; } }
   if (s.k === 'targets') { QS.timer -= dt; for (const o of QS.objs) if (o.visible) o.rotation.y += Math.sin(T + o.position.x) * dt * .5; if (QS.timer <= 0) { toast('⏱ Zeit um! Nochmal von vorn.'); q.n = 0; setupStep(); } renderQuestTimer(); }
   if (s.k === 'race') { QS.timer -= dt; const g = QS.objs.find(o => o.userData.i === QS.gate); if (g && Math.hypot(g.position.x - P.pos.x, g.position.z - P.pos.z) < 2.8) { QS.gate++; sfx('coin'); FX.emit(g.position.clone().setY(2), 20, { speed: 3, life: .8, size: .4, glow: 1, color: 0x9fffd8, grav: 0 }); if (QS.gate >= 8) { stepDone(); return; } raceStyle(); } if (QS.timer <= 0) { toast('⏱ Zu langsam! Versuch es nochmal.'); QS.gate = 0; QS.timer = s.time; raceStyle(); } renderQuestTimer(); }
@@ -1052,7 +1165,7 @@ function questTarget() {
   if (s.k === 'hitnpc') { const n = npcBy(s.npc); return n ? { txt: s.txt + ' ' + q.n + '/' + s.n, pos: n.m.position } : null; }
   return { txt: s.txt, pos: null };
 }
-function renderQuest() { const s = curStep(), q = qState(), el = $('#quest'); if (!el) return; if (!s) { el.innerHTML = '<small>Dorfheld</small><b>Alle Kapitel geschafft! Tagesaufgaben gibt es im Rathaus.</b>'; return; } el.innerHTML = `<small>${Q[q.ch].t}</small><b>${s.txt}${s.n ? ' <span>' + q.n + '/' + s.n + '</span>' : ''}</b><i id="qtimer"></i>`; }
+function renderQuest() { const s = curStep(), q = qState(), el = $('#quest'); if (!el) return; if (!s) { const ch = Q[q.ch]; el.innerHTML = ch ? `<small>${ch.t}</small><b>🔒 Geht weiter am ${ch.day}. Dezember. Bis dann: Alltag, Tagesaufgaben und Streiche!</b>` : '<small>Dorfheld</small><b>Alle Kapitel geschafft! Tagesaufgaben gibt es im Rathaus.</b>'; return; } el.innerHTML = `<small>${Q[q.ch].t}</small><b>${s.txt}${s.n ? ' <span>' + q.n + '/' + s.n + '</span>' : ''}</b><i id="qtimer"></i>`; }
 function renderQuestTimer() { const e = $('#qtimer'); if (e) e.textContent = Math.max(0, Math.ceil(QS.timer)) + ' s'; }
 // ================= Wetter =================
 const WX = { kind: 'schnee', t: 90, fog: .0075, snowMul: 1, wind: 0, tgt: { fog: .0075, snowMul: 1, wind: 0 } };
@@ -1232,6 +1345,7 @@ function frame(now) {
   // Kamera
   const tgt = P.mode === 'tfly' ? TF.m.position : P.mode === 'bus' ? BUS.m.position : P.mode === 'fly' || P.mode === 'express' ? mobil.position : P.mode === 'travel' ? FL.mobil.position : (P.mode === 'title' ? new THREE.Vector3(0, 6, 0) : P.pos);
   CAM.tgt.lerp(new THREE.Vector3(tgt.x, tgt.y + (P.mode === 'fly' ? 2 : 1.5), tgt.z), P.mode === 'title' ? 1 : Math.min(1, dt * 10));
+  if (SCN.on) sceneCam(dt);
   let dist = CAM.dist, yaw = CAM.yaw, pitch = CAM.pitch;
   if (P.mode === 'tfly') { dist = 14; yaw = TF.yaw + Math.PI; pitch = .3 - TF.pitch * .4; CAM.yaw += (yaw - CAM.yaw) * .05; }
   if (P.mode === 'bus') { dist = 20; pitch = .42; yaw = BUS.m.rotation.y + Math.PI / 2 + Math.PI + .5; CAM.yaw += (yaw - CAM.yaw) * .03; yaw = CAM.yaw; }
