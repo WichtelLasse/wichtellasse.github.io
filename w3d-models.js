@@ -1,6 +1,6 @@
 // Realistische, prozedurale 3D-Modelle für Wichtel 3D
 import * as THREE from './three.min.js';
-import { signTexture, windowTexture } from './w3d-tex.js?v=33';
+import { signTexture, windowTexture } from './w3d-tex.js?v=37';
 
 export let T = null;
 // Foto-Oberflächen (Poly Haven, CC0), 512 px
@@ -208,21 +208,37 @@ export function makeBuilding(o) {
   const tri = new THREE.Shape(); tri.moveTo(-w / 2, 0); tri.lineTo(w / 2, 0); tri.lineTo(0, rh); tri.closePath();
   const gab = uvs(new THREE.ExtrudeGeometry(tri, { depth: .02, bevelEnabled: false }), 1 / 3, 1 / 3);
   for (const s of [-1, 1]) { const m = new THREE.Mesh(gab, wallMat); m.position.set(0, .7 + h, s * d / 2 - (s > 0 ? .02 : 0)); g.add(m); }
-  // Dach mit Überstand, Schnee und Eiszapfen
-  const slope = Math.atan2(rh, w / 2), len = Math.hypot(w / 2, rh) + .55, ov = d + 1;
+  // Dach: Platten liegen AUF der Dachlinie (kein Durchschneiden der Fassade), gleichmässiger Überstand, Stirnbretter
+  const slope = Math.atan2(rh, w / 2), T = .16, eave = .45, len = Math.hypot(w / 2, rh) + eave, ov = d + .7;
   const roofMat = tmat(o.roof || 'roofRed', 'roofN', .8, 1);
   const snowMat = std('roofsnow', { color: 0xf7faff, roughness: .92 });
+  const fascia = std('fascia', { color: 0x4a2e1a, roughness: .8 });
+  const rnd = k => { const v = Math.sin((o.seed || 1) * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
+  const steep = slope > .75, cover = steep ? .45 + rnd(1) * .25 : .62 + rnd(1) * .3; // Anteil Schnee (steil = weniger)
+  const chim = o.chimney !== false ? { s: 1, z: -d * .2 } : null;
   for (const s of [-1, 1]) {
-    const pl = new THREE.Group(); pl.position.set(0, .7 + h + rh, 0); pl.rotation.z = s * -(Math.PI / 2 - slope) * -1;
-    pl.rotation.z = s > 0 ? -slope : slope;
-    const r = new THREE.Mesh(uvs(new THREE.BoxGeometry(len, .18, ov), len / 2, ov / 3), roofMat); r.position.x = s * len / 2; pl.add(r);
-    const sn = new THREE.Mesh(roundBox(len * .97, .22, ov * .98, .1), snowMat); sn.position.set(s * len / 2, .17, 0); pl.add(sn);
+    const pl = new THREE.Group(); pl.position.set(0, .7 + h + rh, 0); pl.rotation.z = s > 0 ? -slope : slope;
+    const r = new THREE.Mesh(uvs(new THREE.BoxGeometry(len, T, ov), len / 2, ov / 3), roofMat); r.position.set(s * len / 2, T / 2, 0); r.castShadow = true; r.receiveShadow = true; pl.add(r);
+    // Stirnbrett an der Traufe und an den Giebelkanten
+    const fb = new THREE.Mesh(new THREE.BoxGeometry(.08, T + .14, ov + .04), fascia); fb.position.set(s * (len - .02), T / 2 - .05, 0); pl.add(fb);
+    for (const e of [-1, 1]) { const gb = new THREE.Mesh(new THREE.BoxGeometry(len, .1, .07), fascia); gb.position.set(s * len / 2, T / 2 - .02, e * (ov / 2 + .02)); pl.add(gb); }
+    // Schnee: nicht ganz bis zum First, ungleichmässig, Loch um den Kamin, Ziegel bleiben sichtbar
+    const sLen = len * cover, sOff = len - sLen - .04 - rnd(s + 3) * .25, cz = chim && chim.s === s ? chim.z : null;
+    const parts = cz === null ? [[-ov / 2 + .1, ov / 2 - .1]] : [[-ov / 2 + .1, cz - .75], [cz + .75, ov / 2 - .1]];
+    for (const [z0, z1] of parts) { const zl = z1 - z0; if (zl < .4) continue; const th = .12 + rnd(z0 + s) * .1;
+      const sn = new THREE.Mesh(roundBox(sLen, th, zl, .05), snowMat); sn.position.set(s * (sOff + sLen / 2), T + th / 2 - .02, (z0 + z1) / 2); pl.add(sn);
+      // Schneeverwehung an der Traufe
+      const lip = new THREE.Mesh(new THREE.CylinderGeometry(th * .7, th * .7, zl, 8), snowMat); lip.rotation.x = Math.PI / 2; lip.position.set(s * (len - .06), T + th * .3, (z0 + z1) / 2); pl.add(lip); }
     // Eiszapfen an der Traufe
     const ice = std('icicle', { color: 0xdff4ff, roughness: .1, metalness: .1, transparent: true, opacity: .85 });
-    for (let k = -ov / 2 + .3; k < ov / 2; k += .45 + Math.abs(Math.sin(k * 7)) * .3) { const ic = new THREE.Mesh(new THREE.ConeGeometry(.05, .25 + Math.abs(Math.sin(k * 13)) * .35, 6), ice); ic.rotation.x = Math.PI; ic.position.set(s * (len - .05), -.25, k); ic.rotation.z = s > 0 ? slope : -slope; pl.add(ic); }
+    for (let k = -ov / 2 + .3; k < ov / 2; k += .45 + Math.abs(Math.sin(k * 7)) * .35) { if (rnd(k) < .35) continue; const ic = new THREE.Mesh(new THREE.ConeGeometry(.045, .2 + Math.abs(Math.sin(k * 13)) * .35, 6), ice); ic.rotation.x = Math.PI; ic.position.set(s * (len - .05), -.12, k); ic.rotation.z = s > 0 ? slope : -slope; pl.add(ic); }
+    if (o.lights) { const cols = [0xff4a3a, 0xffd23a, 0x4aff7a, 0x4ab0ff]; for (let k = -ov / 2 + .2, j = 0; k < ov / 2; k += .5, j++) { const b = new THREE.Mesh(new THREE.SphereGeometry(.07, 6, 5), std('bulb' + (j % 4), { color: cols[j % 4], emissive: cols[j % 4], emissiveIntensity: 2.6 })); b.position.set(s * (len - .02), -.16, k); pl.add(b); } }
     g.add(pl);
   }
-  const ridge = new THREE.Mesh(new THREE.CylinderGeometry(.16, .16, ov, 10), snowMat); ridge.rotation.x = Math.PI / 2; ridge.position.y = .7 + h + rh + .12; g.add(ridge);
+  if (o.lights) { const gl = new THREE.PointLight(0xffc070, 8, 14, 2); gl.position.set(0, .7 + h + rh + 1.5, 0); g.add(gl); }
+  // Firstbrett (Ziegel bleiben am First sichtbar, nur etwas Schnee obendrauf)
+  const rb = new THREE.Mesh(new THREE.BoxGeometry(.28, .16, ov + .04), roofMat); rb.position.y = .7 + h + rh + T * .9; g.add(rb);
+  if (cover > .8) { const ridge = new THREE.Mesh(new THREE.CylinderGeometry(.11, .11, ov * .9, 8), snowMat); ridge.rotation.x = Math.PI / 2; ridge.position.y = .7 + h + rh + T + .1; g.add(ridge); }
   // Tür + Vordach + Lampe
   const door = new THREE.Group(); door.position.set(0, .7, d / 2 + .02);
   const dm = new THREE.Mesh(roundBox(1.3, 2.2, .14, .05), std('door' + (o.door || 0), { color: [0x5a2e18, 0x8a1e1e, 0x234a34, 0x2a3e6a][o.door || 0], roughness: .6 })); dm.position.y = 1.1; door.add(dm);

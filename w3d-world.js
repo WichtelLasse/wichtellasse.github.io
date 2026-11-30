@@ -1,6 +1,6 @@
 // Welt: Gelände, Himmel, Dorf, Wald, Kollisionen, Kinderhaus
 import * as THREE from './three.min.js';
-import * as MD from './w3d-models.js?v=33';
+import * as MD from './w3d-models.js?v=37';
 
 // ---------- Rauschen & Gelände ----------
 function hash(x, z) { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); }
@@ -124,7 +124,7 @@ export function buildVillage(scene) {
   const props = new THREE.Group(), town = new THREE.Group();
   const addBox = (x, z, w, d, ry, top = 999, roof = null) => colliders.push({ x, z, hw: w / 2 + .2, hd: d / 2 + .2, ry: ry || 0, top, roof });
   function place(def) {
-    let g = MD.makeBuilding({ w: def.w, d: def.d, h: def.h, wall: def.wall, roof: def.roof, sign: def.name, floors: def.floors || 1, door: def.door || 0, seed: def.x * 3 + def.z });
+    let g = MD.makeBuilding({ w: def.w, d: def.d, h: def.h, wall: def.wall, roof: def.roof, sign: def.name, floors: def.floors || 1, door: def.door || 0, seed: def.x * 3 + def.z, lights: def.id === 'werkstatt' || def.id === 'markt' || def.id === 'cafe' });
     const ch = g.userData.chimney;
     const ry = def.ry !== undefined ? def.ry : Math.atan2(-def.x, -def.z);
     g.position.set(def.x, H(def.x, def.z) - .2, def.z); g.rotation.y = ry; town.add(g);
@@ -225,6 +225,10 @@ export function buildVillage(scene) {
   const pr = new THREE.Mesh(new THREE.TorusGeometry(9, .6, 16, 80), new THREE.MeshStandardMaterial({ color: 0xa6ffe0, emissive: 0x3cffb0, emissiveIntensity: 2.5 })); portal.add(pr);
   const pf = new THREE.Mesh(new THREE.CircleGeometry(8.6, 60), new THREE.MeshBasicMaterial({ color: 0x7affd0, transparent: true, opacity: .25, side: THREE.DoubleSide, depthWrite: false })); portal.add(pf);
   scene.add(portal); anim.portal = portal;
+  // Wegweiser-Turm beim Nordlicht-Tor: aus der Luft gut zu sehen, mit leuchtender Laterne
+  { const tw = MD.makeTower(16, 'roofGreen', false); const tx = PORTAL.x + 14, tz = PORTAL.z + 4; tw.position.set(tx, H(tx, tz) - .3, tz); scene.add(tw); colliders.push({ x: tx, z: tz, hw: 1.5, hd: 1.5, ry: 0, top: tw.position.y + 18 });
+    const lan = new THREE.Mesh(new THREE.OctahedronGeometry(.9, 0), new THREE.MeshStandardMaterial({ color: 0xa6ffe0, emissive: 0x3cffb0, emissiveIntensity: 3 })); lan.position.set(tx, tw.position.y + 23.5, tz); scene.add(lan); anim.beacon = lan;
+    const bl = new THREE.PointLight(0x5affc0, 40, 40, 1.6); bl.position.copy(lan.position); scene.add(bl); }
   return { colliders, circles, doors, chimneys, anim };
 }
 

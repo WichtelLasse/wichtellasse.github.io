@@ -1,11 +1,11 @@
 // Wichtel 3D – Das Leben im Wichteldorf
 import * as THREE from './three.min.js';
-import { makeTextures } from './w3d-tex.js?v=33';
-import * as MD from './w3d-models.js?v=33';
-import * as W from './w3d-world.js?v=33';
-import { Particles, Footprints, candyFly } from './w3d-fx.js?v=33';
-import * as TR from './w3d-travel.js?v=33';
-import * as CH from './w3d-chars.js?v=33';
+import { makeTextures } from './w3d-tex.js?v=37';
+import * as MD from './w3d-models.js?v=37';
+import * as W from './w3d-world.js?v=37';
+import { Particles, Footprints, candyFly } from './w3d-fx.js?v=37';
+import * as TR from './w3d-travel.js?v=37';
+import * as CH from './w3d-chars.js?v=37';
 
 const $ = s => document.querySelector(s);
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -94,8 +94,8 @@ function music() { let t = AC.currentTime + 1; const beat = .42; const loop = ()
 
 // ================= Grafik =================
 const renderer = new THREE.WebGLRenderer({ antialias: GFX !== 'fast', powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, GFX === 'fast' ? 1.25 : isTouch ? 1.75 : 2));
-const PRMIN = GFX === 'fast' ? .75 : Math.min(devicePixelRatio || 1, isTouch ? 1.15 : 1);
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, GFX === 'fast' ? 1.25 : 2));
+const PRMIN = GFX === 'fast' ? .75 : Math.min(devicePixelRatio || 1, isTouch ? 1.3 : 1);
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = !QP.has('ns') && GFX !== 'fast'; renderer.shadowMap.type = LOW ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 // Umgebungslicht für echte Spiegelungen (Autos, Fenster, Eis)
@@ -1267,7 +1267,7 @@ function frame(now) {
   updateNeeds(dt); updateWeather(dt); updateFest(dt); updateGear(dt); updatePass(dt); updateAmb(dt);
   { const ws = (P.mode === 'town' || P.mode === 'mission') ? .72 : 1; if (P.mode !== 'express' && P.mode !== 'travel' && player.scale.x !== ws) player.scale.setScalar(ws); }
   // Tag/Nacht (Polarnacht mit kurzer Dämmerung)
-  fpsAcc += now - (PREVF || now); PREVF = now; fpsN++; if (fpsAcc > 2500 && !TEST) { const fps = fpsN * 1000 / fpsAcc; fpsAcc = 0; fpsN = 0; const np = fps < 42 ? Math.max(PRMIN, PR - .15) : fps > 56 ? Math.min(PRMAX, PR + .05) : PR; if (Math.abs(np - PR) > .01) { PR = np; renderer.setPixelRatio(PR); fit(); } }
+  fpsAcc += now - (PREVF || now); PREVF = now; fpsN++; if (fpsAcc > 2500 && !TEST) { const fps = fpsN * 1000 / fpsAcc; fpsAcc = 0; fpsN = 0; const np = fps < 45 ? Math.max(PRMIN, PR - .2) : fps > 56 ? Math.min(PRMAX, PR + .05) : PR; if (Math.abs(np - PR) > .01) { PR = np; renderer.setPixelRatio(PR); fit(); } }
   dayT = (dayT + dt / 1440) % 1; S.dayT = dayT; const day = Math.pow(Math.max(0, Math.sin(dayT * Math.PI * 2)), 1.2) * .8; DAYV = day;
   sky.material.uniforms.uTime.value = T; sky.material.uniforms.uNight.value = 1 - day; { const u = sky.material.uniforms.uAur; if (u) { const tg = WX.kind === 'nordlicht' ? 2.6 : WX.kind === 'klar' ? 1.1 : WX.kind === 'sturm' || WX.kind === 'nebel' ? 0 : .5; u.value += (tg - u.value) * Math.min(1, dt * .3); } }
   hemi.intensity = .75 + day * .9; sun.intensity = 1.2 + day * 1.4; sun.color.setRGB(.75 + day * .25, .82 + day * .1, 1 - day * .15);
@@ -1351,7 +1351,7 @@ function frame(now) {
   }
   // Animationen im Dorf
   if (inVillage) {
-    const A = V.anim; if (A.tree) A.tree.userData.star.rotation.y += dt; if (A.padRing) A.padRing.material.emissiveIntensity = 1.5 + Math.sin(T * 3) * .8; if (A.portal) { A.portal.rotation.z += dt * .3; A.portal.children[1].material.opacity = .2 + Math.sin(T * 2) * .08; }
+    const A = V.anim; if (A.tree) A.tree.userData.star.rotation.y += dt; if (A.padRing) A.padRing.material.emissiveIntensity = 1.5 + Math.sin(T * 3) * .8; if (A.beacon) { A.beacon.rotation.y += dt; A.beacon.material.emissiveIntensity = 2.5 + Math.sin(T * 2) * 1; } if (A.portal) { A.portal.rotation.z += dt * .3; A.portal.children[1].material.opacity = .2 + Math.sin(T * 2) * .08; }
     if (A.towers) A.towers.forEach(t => { const h = t.userData.hands; if (h) { const d = new Date(); h[0].rotation.z = -(d.getHours() % 12 + d.getMinutes() / 60) / 12 * Math.PI * 2; h[1].rotation.z = -d.getMinutes() / 60 * Math.PI * 2; } if (t.userData.bell) t.userData.bell.rotation.z = Math.sin(T * 1.2) * .08; });
     if (A.reindeer) A.reindeer.forEach((r, i) => { r.userData.head.rotation.z = Math.sin(T * .8 + i) * .15 - .1; });
     mobil.userData.glow.material.opacity = .2 + Math.sin(T * 4) * .08; if (P.mode !== 'fly') mobil.position.y = W.H(W.PAD.x, W.PAD.z) + .7 + Math.sin(T * 1.5) * .12;
