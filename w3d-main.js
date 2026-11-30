@@ -26,7 +26,7 @@ function addXP(n) { const r0 = rank(); S.xp += n; if (n >= 10) P.cheer = 1; if (
 function addCandy(n) { S.candy += n; if (n > 0) { try { candyFly(camera, player.getWorldPosition(new THREE.Vector3()).setY(player.getWorldPosition(new THREE.Vector3()).y + 1), Math.ceil(n / 3), $('#candy').parentNode); } catch (e) { } floatText('+' + n); } hud(); save(); }
 
 // ================= Tagesaufgaben =================
-const TASKS = { sled: ['Fahr das Schlittenrennen bis ins Ziel', 1], snowman: ['Bau einen Schneemann auf dem Dorfplatz', 1], fish: ['Fang einen Fisch im Eisloch am See', 1], shop: ['Kauf im Wichtel-Markt ein', 1], cook: ['Koch dir zuhause etwas Feines', 1], sleep: ['Schlaf dich in deinem Bett aus', 1], bake: ['Backe Plätzchen in der Bäckerei', 1], toy: ['Baue Spielzeug in der Werkstatt', 1], school: ['Mach den Unterricht in der Akademie', 1], post: ['Sortiere Wunschzettel in der Post', 1], stall: ['Füttere die Rentiere', 1], build: ['Bau etwas Neues ins Dorf', 1], mission: ['Mach einen Streich bei einem Kind', 1], rings: ['Flieg durch 5 Nordlicht-Ringe', 5], stars: ['Finde 2 Glitzersterne', 2], talk: ['Rede mit 3 Wichteln', 3] };
+const TASKS = { skate: ['Mach bei der Eislauf-Show mit', 1], pet: ['Streichle 3 Katzen im Dorf', 3], sled: ['Fahr das Schlittenrennen bis ins Ziel', 1], snowman: ['Bau einen Schneemann auf dem Dorfplatz', 1], fish: ['Fang einen Fisch im Eisloch am See', 1], shop: ['Kauf im Wichtel-Markt ein', 1], cook: ['Koch dir zuhause etwas Feines', 1], sleep: ['Schlaf dich in deinem Bett aus', 1], bake: ['Backe Plätzchen in der Bäckerei', 1], toy: ['Baue Spielzeug in der Werkstatt', 1], school: ['Mach den Unterricht in der Akademie', 1], post: ['Sortiere Wunschzettel in der Post', 1], stall: ['Füttere die Rentiere', 1], build: ['Bau etwas Neues ins Dorf', 1], mission: ['Mach einen Streich bei einem Kind', 1], rings: ['Flieg durch 5 Nordlicht-Ringe', 5], stars: ['Finde 2 Glitzersterne', 2], talk: ['Rede mit 3 Wichteln', 3] };
 function today() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
 function ensureDay() {
   const t = today(); if (S.day === t) return;
@@ -416,7 +416,7 @@ let near = null;
 function findNear() {
   if (P.mode === 'walk') {
     { const qn = questNpc(); let best = null, bd = 2.6; for (const n of npcs) { const dd = n.m.position.distanceTo(P.pos) - (n.d.n === qn ? 1.2 : 0); if (n.m.visible !== false && dd < bd) { bd = dd; best = n; } } if (best) return { t: 'npc', n: best, label: (best.d.n === qn ? '💬 ' : '') + 'Mit ' + best.d.n + ' reden' }; }
-    { const e = exploreNear() || sledNear() || snowmanNear(); if (e) return e; }
+    { const e = exploreNear() || sledNear() || snowmanNear() || skateNear() || catNear(); if (e) return e; }
     for (const d of V.doors) if (d.job && P.pos.distanceTo(d.pos) < 3.2) return { t: 'door', d, label: INSIDE_JOB[d.id] ? d.name + ' betreten' : (JOBLABEL[d.job] ? d.name + ': ' + JOBLABEL[d.job] : d.name) };
     for (const n of npcs) if (n.m.position.distanceTo(P.pos) < 2.4) return { t: 'npc', n, label: 'Mit ' + n.d.n + ' reden' };
     if (Math.hypot(P.pos.x - W.PAD.x, P.pos.z - W.PAD.z) < 5.5) return { t: 'mobil', label: 'Ins Wichtelmobil steigen' };
@@ -449,6 +449,8 @@ function interact(n) {
   else if (n.t === 'spot') spotAct(n.s);
   else if (n.t === 'cr' || n.t === 'di' || n.t === 'fish') exploreAct(n);
   else if (n.t === 'sled') startSled();
+  else if (n.t === 'skate') startSkate();
+  else if (n.t === 'cat') petCat(n.A);
   else if (n.t === 'snowman') snowmanGame();
   else if (n.t === 'station') JOBS[INSIDE_JOB[IN.door.id]](IN.door);
   else if (n.t === 'out') exitBuilding();
@@ -1328,6 +1330,7 @@ function frame(now) {
   else if (P.mode === 'tfly') updateTownFly(dt); else if (P.mode === 'sled') updateSled(dt); else if (P.mode === 'bus') updateBus(dt);
   else if (P.mode === 'title') { CAM.yaw += dt * .08; }
   busTick(dt);
+  if (P.scene === village) { updateFauna(dt); updateSkate(dt); }
   if (P.scene === village) { for (const o of EXPL.objs) if (o.parent && o.userData.kind === 'cr') { o.rotation.y += dt * 1.5; o.position.y += Math.sin(T * 2 + o.userData.i) * .003; } if (P.mode === 'walk' && Math.random() < .2) viewCheck(); }
   // Sterne
   updateBalls(dt); FX.update(dt); if (P.mode === 'walk' || P.mode === 'fly') updateQuest(dt);
@@ -1769,3 +1772,61 @@ function snowmanGame() {
 setupSled(); placeSnowmen();
 
 window.__sl = { startSled, updateSled, SL, snowmanGame };
+
+// ================= Tiere mit Spuren im Schnee =================
+const FAUNA = { list: [], birds: [], tracks: null, ti: 0 };
+function hareMesh() { const g = new THREE.Group(), fur = new THREE.MeshStandardMaterial({ color: 0xece6dc, roughness: 1 }), dark = new THREE.MeshStandardMaterial({ color: 0x222222 });
+  const b = new THREE.Mesh(new THREE.SphereGeometry(.32, 12, 10), fur); b.scale.set(1, .85, 1.25); b.position.y = .32; g.add(b); const h = new THREE.Mesh(new THREE.SphereGeometry(.2, 12, 10), fur); h.position.set(0, .55, .32); g.add(h);
+  for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.CapsuleGeometry(.05, .32, 4, 8), fur); e.position.set(s * .08, .85, .26); e.rotation.x = -.25; e.rotation.z = s * .15; g.add(e); const ey = new THREE.Mesh(new THREE.SphereGeometry(.03, 6, 5), dark); ey.position.set(s * .1, .6, .48); g.add(ey); }
+  const t = new THREE.Mesh(new THREE.SphereGeometry(.09, 8, 6), fur); t.position.set(0, .35, -.4); g.add(t); g.traverse(m => { if (m.isMesh) m.castShadow = true; }); return g; }
+function birdMesh() { const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0x2a2a30, roughness: .8, side: THREE.DoubleSide }), red = new THREE.MeshStandardMaterial({ color: 0xc8402a });
+  const b = new THREE.Mesh(new THREE.SphereGeometry(.12, 8, 6), m); b.scale.z = 1.6; g.add(b); const br = new THREE.Mesh(new THREE.SphereGeometry(.08, 6, 5), red); br.position.set(0, -.03, .1); g.add(br);
+  const wl = new THREE.Mesh(new THREE.PlaneGeometry(.45, .18), m); wl.position.x = -.22; const wr = wl.clone(); wr.position.x = .22; const pl = new THREE.Group(); pl.add(wl); const pr = new THREE.Group(); pr.add(wr); g.add(pl, pr); g.userData.w = [pl, pr]; return g; }
+function setupFauna() {
+  const N = 420; FAUNA.tracks = new THREE.InstancedMesh(new THREE.CircleGeometry(.09, 8).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x6a7a90, transparent: true, opacity: .45, depthWrite: false }), N); FAUNA.tracks.count = N; const hid = new THREE.Matrix4().makeTranslation(0, -999, 0); for (let i = 0; i < N; i++) FAUNA.tracks.setMatrixAt(i, hid); village.add(FAUNA.tracks);
+  const add = (kind, n, r0, r1) => { for (let i = 0; i < n; i++) { let m; if (kind === 'hare') m = hareMesh(); else if (CH.ready) { m = CH.makeAnimal(kind === 'cat' ? 'cat' : 'fox'); if (kind === 'fox') m.scale.setScalar(.6); } else continue; const a = Math.random() * 6.28, r = r0 + Math.random() * (r1 - r0); m.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); m.position.y = W.H(m.position.x, m.position.z); village.add(m); FAUNA.list.push({ m, kind, r0, r1, target: null, wait: Math.random() * 4, hop: 0, tT: 0, pet: 0 }); } };
+  add('hare', 7, 135, 225); const iv = setInterval(() => { if (!CH.ready) return; clearInterval(iv); add('fox', 4, 140, 225); add('cat', 5, 12, 70); }, 500);
+  for (let f = 0; f < 3; f++) { const c = { a: Math.random() * 6.28, r: 40 + f * 35, y: 25 + f * 8, s: .15 + f * .05, birds: [] }; for (let i = 0; i < 6; i++) { const b = birdMesh(); village.add(b); c.birds.push({ b, o: new THREE.Vector3((Math.random() - .5) * 6, (Math.random() - .5) * 3, (Math.random() - .5) * 6), ph: Math.random() * 6 }); } FAUNA.birds.push(c); }
+}
+function trackAt(x, z, ry, side) { const m = new THREE.Matrix4(), q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry); const ox = Math.cos(ry) * .09 * side, oz = -Math.sin(ry) * .09 * side; m.compose(new THREE.Vector3(x + ox, W.H(x, z) + .03, z + oz), q, new THREE.Vector3(1, 1, 1.4)); FAUNA.tracks.setMatrixAt(FAUNA.ti, m); FAUNA.ti = (FAUNA.ti + 1) % FAUNA.tracks.count; FAUNA.tracks.instanceMatrix.needsUpdate = true; }
+function updateFauna(dt) {
+  if (P.scene !== village) return;
+  for (const A of FAUNA.list) { const m = A.m, d = m.position.distanceTo(P.pos); if (d > 90) { m.visible = false; continue; } m.visible = true;
+    const scared = A.kind !== 'cat' && d < (P.speed > 5 ? 9 : 5);
+    if (scared && (!A.flee || Math.random() < dt)) { const aw = m.position.clone().sub(P.pos).setY(0).normalize(); A.target = m.position.clone().addScaledVector(aw, 14); A.flee = 2; A.wait = 0; }
+    A.flee = Math.max(0, (A.flee || 0) - dt);
+    if (A.wait > 0) { A.wait -= dt; if (A.kind === 'hare') m.position.y = W.H(m.position.x, m.position.z); continue; }
+    if (!A.target) { const a = Math.random() * 6.28, r = A.r0 + Math.random() * (A.r1 - A.r0); A.target = new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r); if (A.kind !== 'cat') A.target.lerp(m.position, .7); }
+    const to = A.target.clone().sub(m.position); to.y = 0; const L = to.length(); if (L < .6) { A.target = null; A.wait = 2 + Math.random() * 6; continue; }
+    to.normalize(); const sp = A.flee ? (A.kind === 'hare' ? 9 : 7) : (A.kind === 'hare' ? 2.6 : A.kind === 'fox' ? 2.2 : 1.4);
+    m.position.addScaledVector(to, sp * dt); collide(m.position, colliders, circles, .35); m.rotation.y = Math.atan2(to.x, to.z) + (A.kind === 'hare' ? 0 : -Math.PI / 2);
+    const gy = W.H(m.position.x, m.position.z); if (A.kind === 'hare') { A.hop += dt * sp * 2.2; m.position.y = gy + Math.abs(Math.sin(A.hop)) * .35; } else m.position.y = gy;
+    A.tT -= dt; if (A.tT <= 0 && !W.onIce(m.position.x, m.position.z)) { A.tT = A.kind === 'hare' ? .35 : .28; A.side = -(A.side || 1); trackAt(m.position.x, m.position.z, Math.atan2(to.x, to.z), A.side); }
+  }
+  for (const c of FAUNA.birds) { c.a += dt * c.s; const cx = Math.cos(c.a) * c.r, cz = Math.sin(c.a) * c.r; for (const B of c.birds) { B.ph += dt * 9; B.b.position.set(cx + B.o.x + Math.sin(B.ph * .2) * .8, W.H(cx, cz) + c.y + B.o.y + Math.sin(B.ph * .13), cz + B.o.z); B.b.rotation.y = -c.a; const fl = Math.sin(B.ph) * .7; B.b.userData.w[0].rotation.z = fl; B.b.userData.w[1].rotation.z = -fl; } }
+}
+function catNear() { for (const A of FAUNA.list) if (A.kind === 'cat' && A.m.visible && A.m.position.distanceTo(P.pos) < 1.8) return { t: 'cat', A, label: 'Katze streicheln' }; return null; }
+function petCat(A) { A.wait = 5; A.target = null; sfx('pop'); P.cheer = .8; FX.emit(A.m.position.clone().setY(A.m.position.y + .6), 6, { speed: .6, life: 1.2, size: .3, color: 0xff6a9a, glow: 1, grav: -1 }); S.pets = (S.pets || 0) + 1; toast(['Miau! 😺', 'Schnurrrr … 💕', 'Die Katze reibt sich an deinem Bein.', 'Miiiau!'][S.pets % 4], 1800); progress('pet'); if (S.pets % 10 === 0) { addCandy(5); toast('🐈 Die Katzen mögen dich! +5 🍬'); } }
+
+// ================= Eislauf-Show mit Tricks =================
+const SK = { on: false, t: 0, score: 0, stars: [], air: 0, offT: 0, sign: null };
+function setupSkate() { const L = W.LAKE; SK.sign = new THREE.Vector3(L.x + L.r + 2.5, 0, L.z + 3); const g = new THREE.Group(); const post = new THREE.Mesh(new THREE.CylinderGeometry(.1, .1, 2.2, 6), new THREE.MeshStandardMaterial({ color: 0x6a4a2a })); post.position.y = 1.1; g.add(post); const c = document.createElement('canvas'); c.width = 256; c.height = 86; const x = c.getContext('2d'); x.fillStyle = '#1a4a7a'; x.fillRect(0, 0, 256, 86); x.fillStyle = '#fff'; x.font = 'bold 30px system-ui'; x.textAlign = 'center'; x.fillText('⛸️ Eislauf-Show', 128, 55); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const sg = new THREE.Mesh(new THREE.PlaneGeometry(2.4, .8), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide })); sg.position.y = 2.2; g.add(sg); g.position.set(SK.sign.x, W.H(SK.sign.x, SK.sign.z), SK.sign.z); g.rotation.y = -Math.PI / 2; village.add(g); }
+function skateNear() { if (!SK.on && Math.hypot(SK.sign.x - P.pos.x, SK.sign.z - P.pos.z) < 2.5) return { t: 'skate', label: 'Eislauf-Show starten (45 s)' }; return null; }
+function startSkate() {
+  const L = W.LAKE; SK.on = true; SK.t = 45; SK.score = 0; SK.air = 0; SK.offT = 0; SK.combo = 0;
+  SK.stars.forEach(s => village.remove(s)); SK.stars = [];
+  const sm = new THREE.MeshStandardMaterial({ color: 0xffe27a, emissive: 0xffc030, emissiveIntensity: 2 }), sg = new THREE.OctahedronGeometry(.35, 0);
+  for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2, r = L.r * (.35 + (i % 2) * .45); const s = new THREE.Mesh(sg, sm); s.position.set(L.x + Math.cos(a) * r, W.H(L.x, L.z) + .8, L.z + Math.sin(a) * r); village.add(s); SK.stars.push(s); }
+  P.pos.set(L.x, W.H(L.x, L.z), L.z); P.vel.set(0, 0, 0); sfx('bell'); toast('⛸️ Sammle die Sterne auf dem Eis! Springen = Pirouette (Doppelsprung = Doppel-Axel!)', 4200);
+}
+function updateSkate(dt) {
+  if (!SK.on) return; SK.t -= dt; const L = W.LAKE, onI = W.onIce(P.pos.x, P.pos.z);
+  for (const s of SK.stars) { if (!s.parent) continue; s.rotation.y += dt * 3; if (s.position.distanceTo(P.pos.clone().setY(P.pos.y + .8)) < 1.3) { village.remove(s); SK.combo++; const pts = 100 + SK.combo * 20; SK.score += pts; sfx('coin'); toast(`⭐ +${pts}` + (SK.combo > 1 ? ` (Kombi ×${SK.combo})` : ''), 900); } }
+  if (!P.onG && onI) { SK.air += dt; player.rotation.y += dt * (P.jumps > 1 ? 22 : 13); } else if (SK.air > 0) { const a = SK.air; SK.air = 0; if (a > .35) { const dbl = P.jumps > 1 || a > .8; const pts = dbl ? 250 : 120; SK.score += pts; sfx(dbl ? 'rank' : 'star'); haptic(25); toast(dbl ? `🌀 Doppel-Axel! +${pts}` : `💫 Pirouette! +${pts}`, 1200); } }
+  if (!onI) { SK.offT += dt; if (SK.offT > 2.5) return endSkate(); } else SK.offT = 0;
+  if (SK.t <= 0 || SK.stars.every(s => !s.parent) && SK.t < 44) { if (SK.stars.every(s => !s.parent)) SK.score += Math.round(SK.t * 20); endSkate(); }
+}
+function endSkate() { SK.on = false; SK.stars.forEach(s => village.remove(s)); const sc = SK.score, best = S.skateBest || 0, prize = Math.min(40, Math.round(sc / 60)); if (prize) addCandy(prize); addXP(10); if (sc > best) S.skateBest = sc; progress('skate'); save(); sfx('rank');
+  panel(`<h2>⛸️ Eislauf-Show</h2><p class="say">Punkte: <b>${sc}</b>${sc > best ? '<br>🏆 Neuer Rekord!' : '<br>Rekord: ' + best}</p><p>+${prize} 🍬</p><button class="btn" id="skagain">Nochmal</button><button class="btn ghost" data-close>Fertig</button>`); $('#skagain').onclick = () => { closePanel(); startSkate(); }; }
+setupFauna(); setupSkate();
+window.__fa = { FAUNA, SK, startSkate, updateSkate, updateFauna };
