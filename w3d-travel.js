@@ -268,7 +268,7 @@ export function buildTown(dest) {
   if (moon) { moon.target = new THREE.Object3D(); scene.add(moon.target); }
   const anim = T0.anim.slice();
   const sky = scene.children.find(o => o.material && o.material.uniforms && o.material.uniforms.uNight);
-  anim.push(() => { const f = LIFE.focus, d = LIFE.day; if (sky) sky.position.set(f.x, 0, f.z); if (moon) { moon.position.set(f.x + 30, f.y + 60, f.z + 20); moon.target.position.copy(f); moon.intensity = 1.2 + d * 1.8; moon.color.setRGB(.8 + d * .2, .85 + d * .12, 1 - d * .1); } if (hemi) hemi.intensity = 1 + d * 1.2; if (sky) sky.material.uniforms.uNight.value = dest.style === 'polar' ? .8 : 1 - d; scene.fog.color.setRGB(.05 + d * .5, .1 + d * .5, .2 + d * .5); });
+  anim.push(() => { const f = LIFE.focus, d = LIFE.day; if (sky) sky.position.set(f.x, 0, f.z); if (moon) { const cam = moon.shadow.camera, tex = (cam.right - cam.left) / moon.shadow.mapSize.x, sx = Math.round(f.x / tex) * tex, sz = Math.round(f.z / tex) * tex; moon.shadow.normalBias = .06; moon.position.set(sx + 30, f.y + 60, sz + 20); moon.target.position.set(sx, f.y, sz); moon.intensity = 1.2 + d * 1.8; moon.color.setRGB(.8 + d * .2, .85 + d * .12, 1 - d * .1); } if (hemi) hemi.intensity = 1 + d * 1.2; if (sky) sky.material.uniforms.uNight.value = dest.style === 'polar' ? .8 : 1 - d; scene.fog.color.setRGB(.05 + d * .5, .1 + d * .5, .2 + d * .5); });
   // ---- Stadtleben: Menschen, Autos, Busse/Trams, Tauben – und sie reagieren auf den Wichtel ----
   const life = new THREE.Group(); scene.add(life);
   const peds = [], cars = [], birds = [], G = T0.city ? { P: T0.city.P * SC, ST: T0.city.ST * SC, N: T0.city.N, E: T0.city.EXT * SC, C: T0.city.C } : { P: 0, ST: 9 * SC, N: 0, E: 90 * SC, C: {} };
@@ -717,7 +717,7 @@ export function buildCityOSM(dest, D) {
 // ---------- Echte Details (Luftbild, Bäume, Hecken, Möbel) ----------
 function lv95(lat, lon) { const p = (lat * 3600 - 169028.66) / 10000, l = (lon * 3600 - 26782.5) / 10000; return [2600072.37 + 211455.93 * l - 10938.51 * l * p - .36 * l * p * p - 44.54 * l ** 3, 1200147.07 + 308807.95 * p + 3745.25 * l * l + 76.63 * p * p - 194.56 * l * l * p + 119.79 * p ** 3]; }
 function orthoGround(O, ground, snow) {
-  ground.material.color.setHex(snow ? 0xeef3f8 : 0x6a7a5a);
+  ground.material.color.setHex(snow ? 0xeef3f8 : 0x6a7a5a); ground.position.y = -.25;
   const big = !LOWD && (navigator.hardwareConcurrency || 4) >= 6, kx = 111320 * Math.cos(O.la * Math.PI / 180);
   const tiles = O.tiles || [{ n: '', x0: -540, x1: 540, z0: -540, z1: 540, E0: O.E - O.R, E1: O.E + O.R, N0: O.N - O.R, N1: O.N + O.R }];
   for (const T of tiles) {
@@ -727,7 +727,7 @@ function orthoGround(O, ground, snow) {
     new THREE.TextureLoader().load(O.img + (T.n ? '-' + T.n : '') + (snow ? '-w' : '') + ((big && !T.n) ? '-4096' : '-2048') + '.jpg', t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; og.material.map = t; og.material.needsUpdate = true; });
   }
 }
-function instS(geo, mat, list, shadow) { const im = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length)), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0); list.forEach((p, i) => { q.setFromAxisAngle(up, p[2] || 0); const s = p[3] || 1; m.compose(new THREE.Vector3(p[0], p[4] || 0, p[1]), q, new THREE.Vector3(s, s * (p[5] || 1), s)); im.setMatrixAt(i, m); }); im.count = list.length; im.castShadow = !!shadow; im.receiveShadow = true; return im; }
+function instS(geo, mat, list, shadow) { const im = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length)), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0); list.forEach((p, i) => { q.setFromAxisAngle(up, p[2] || 0); const s = p[3] || 1; m.compose(new THREE.Vector3(p[0], p[4] || 0, p[1]), q, new THREE.Vector3(s, s * (p[5] || 1), s)); im.setMatrixAt(i, m); }); im.count = list.length; im.castShadow = !!shadow && !LOWD; im.receiveShadow = true; return im; }
 function hsh(x, z, k = 0) { const v = Math.sin(x * 12.9898 + z * 78.233 + k * 37.7) * 43758.5453; return v - Math.floor(v); }
 function bareTreeGeo() {
   const parts = [[new THREE.CylinderGeometry(.16, .3, 4.2, 7), 0, 2.1, 0]];
@@ -760,7 +760,7 @@ function realDetails(D, scene0, colliders, circles, snow, CELLS) {
     else if (k === 2) { wall.push([cx, cz, ry, L]); colliders.push({ x: cx, z: cz, hw: .2, hd: L / 2, ry: -ry, top: .9 }); }
     else { rails.push([cx, cz, ry, L]); for (let d = 0; d < L; d += 2.2) posts.push([x1 + (x2 - x1) * d / L, z1 + (z2 - z1) * d / L, ry]); colliders.push({ x: cx, z: cz, hw: .1, hd: L / 2, ry: -ry, top: 1.1 }); }
   }
-  const seg = (list, geoF, mat) => { if (!list.length) return; const gs = new Map(); for (const [x, z, ry, L] of list) { const k = Math.floor(x / 120) + ',' + Math.floor(z / 120); if (!gs.has(k)) gs.set(k, new THREE.Group()); const m = new THREE.Mesh(geoF(L), mat); m.position.set(x, 0, z); m.rotation.y = ry; m.castShadow = true; m.receiveShadow = true; gs.get(k).add(m); } for (const g of gs.values()) scene.add(mergeStatic(g)); };
+  const seg = (list, geoF, mat) => { if (!list.length) return; const gs = new Map(); for (const [x, z, ry, L] of list) { const k = Math.floor(x / 120) + ',' + Math.floor(z / 120); if (!gs.has(k)) gs.set(k, new THREE.Group()); const m = new THREE.Mesh(geoF(L), mat); m.position.set(x, 0, z); m.rotation.y = ry; m.castShadow = !LOWD; m.receiveShadow = true; gs.get(k).add(m); } for (const g of gs.values()) scene.add(mergeStatic(g)); };
   seg(hedge, L => new THREE.BoxGeometry(1, 1.5, L).translate(0, .75, 0), hedgeM); if (snow) seg(hedge, L => new THREE.BoxGeometry(1.05, .12, L).translate(0, 1.55, 0), SNOWM);
   seg(wall, L => new THREE.BoxGeometry(.4, .9, L).translate(0, .45, 0), wallM);
   seg(rails, L => mergedGeo([[new THREE.BoxGeometry(.05, .08, L), 0, .45, 0], [new THREE.BoxGeometry(.05, .08, L), 0, .95, 0]]), fenceM);

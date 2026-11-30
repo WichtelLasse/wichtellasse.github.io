@@ -4,7 +4,7 @@ import { makeTextures } from './w3d-tex.js?v=14';
 import * as MD from './w3d-models.js?v=14';
 import * as W from './w3d-world.js?v=14';
 import { Particles, Footprints, candyFly } from './w3d-fx.js?v=14';
-import * as TR from './w3d-travel.js?v=20';
+import * as TR from './w3d-travel.js?v=21';
 import * as CH from './w3d-chars.js?v=14';
 
 const $ = s => document.querySelector(s);
@@ -93,8 +93,8 @@ function music() { let t = AC.currentTime + 1; const beat = .42; const loop = ()
 
 // ================= Grafik =================
 const renderer = new THREE.WebGLRenderer({ antialias: GFX !== 'fast', powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, GFX === 'fast' ? 1.25 : 2));
-const PRMIN = GFX === 'fast' ? .75 : Math.min(devicePixelRatio || 1, isTouch ? 1.5 : 1);
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, GFX === 'fast' ? 1.25 : isTouch ? 1.75 : 2));
+const PRMIN = GFX === 'fast' ? .75 : Math.min(devicePixelRatio || 1, isTouch ? 1.15 : 1);
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = !QP.has('ns') && GFX !== 'fast'; renderer.shadowMap.type = LOW ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 // Umgebungslicht für echte Spiegelungen (Autos, Fenster, Eis)
@@ -1106,7 +1106,7 @@ function frame(now) {
   updateNeeds(dt); updateWeather(dt); updateFest(dt); updateGear(dt); updatePass(dt); updateAmb(dt);
   { const ws = (P.mode === 'town' || P.mode === 'mission') ? .72 : 1; if (P.mode !== 'express' && P.mode !== 'travel' && player.scale.x !== ws) player.scale.setScalar(ws); }
   // Tag/Nacht (Polarnacht mit kurzer Dämmerung)
-  fpsAcc += now - (PREVF || now); PREVF = now; fpsN++; if (fpsAcc > 2500 && !TEST) { const fps = fpsN * 1000 / fpsAcc; fpsAcc = 0; fpsN = 0; const np = fps < 24 ? Math.max(PRMIN, PR - .1) : fps > 50 ? Math.min(PRMAX, PR + .1) : PR; if (Math.abs(np - PR) > .01) { PR = np; renderer.setPixelRatio(PR); fit(); } }
+  fpsAcc += now - (PREVF || now); PREVF = now; fpsN++; if (fpsAcc > 2500 && !TEST) { const fps = fpsN * 1000 / fpsAcc; fpsAcc = 0; fpsN = 0; const np = fps < 42 ? Math.max(PRMIN, PR - .15) : fps > 56 ? Math.min(PRMAX, PR + .05) : PR; if (Math.abs(np - PR) > .01) { PR = np; renderer.setPixelRatio(PR); fit(); } }
   dayT = (dayT + dt / 600) % 1; const day = Math.pow(Math.max(0, Math.sin(dayT * Math.PI * 2)), 1.2) * .8; DAYV = day;
   sky.material.uniforms.uTime.value = T; sky.material.uniforms.uNight.value = 1 - day;
   hemi.intensity = .75 + day * .9; sun.intensity = 1.2 + day * 1.4; sun.color.setRGB(.75 + day * .25, .82 + day * .1, 1 - day * .15);
@@ -1230,6 +1230,7 @@ function frame(now) {
   camera.position.lerp(cp, P.mode === 'title' ? 1 : Math.min(1, dt * 8));
   { const run = (P.mode === 'walk' || P.mode === 'town') ? Math.max(0, Math.min(1, (P.speed - 5) / 4)) : 0; const fov = 60 + run * 6; if (Math.abs(camera.fov - fov) > .05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); } }
   if (CAM.shake > 0) { CAM.shake = Math.max(0, CAM.shake - dt * 1.6); camera.position.y -= Math.sin(T * 60) * CAM.shake * .3; }
+  { const nr = (TOWN && P.scene === TOWN.scene && P.mode !== 'mission') ? (P.mode === 'tfly' || P.mode === 'bus' ? .8 : .3) : .1; if (camera.near !== nr) { camera.near = nr; camera.updateProjectionMatrix(); } }
   camera.lookAt(CAM.tgt);
   // Interaktionen
   near = (P.mode === 'walk' || P.mode === 'fly' || P.mode === 'mission' || P.mode === 'inside' || P.mode === 'town') ? findNear() : null;
