@@ -4,7 +4,7 @@ import { makeTextures } from './w3d-tex.js?v=14';
 import * as MD from './w3d-models.js?v=14';
 import * as W from './w3d-world.js?v=14';
 import { Particles, Footprints, candyFly } from './w3d-fx.js?v=14';
-import * as TR from './w3d-travel.js?v=14';
+import * as TR from './w3d-travel.js?v=16';
 import * as CH from './w3d-chars.js?v=14';
 
 const $ = s => document.querySelector(s);
