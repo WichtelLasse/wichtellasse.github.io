@@ -64,7 +64,7 @@ const VK_TASK=[
 /* Kleine Überraschungen (Nacht dieses Datums, 1–5 Uhr) */
 const SURP={
 '2026-11-30':{t:'holt sich zur Begrüssung einen Startsnack aus dem Süssigkeitenschrank',diy:'Ein paar Süssigkeiten aus dem Schrank nehmen, die Packung offen lassen und einen Mini-Zettel «Danke! Lasse» hinlegen'},
-'2026-12-01':{hint:'Deine Schuhe wurden versteckt! Folge den Zetteln, sie zeigen dir den Weg.',tease:'Ich habe schon eine Idee für meinen ersten Streich. Er hat mit Füssen zu tun.',t:'versteckt etwas und legt Zettel als Spur',diy:'Michas Schuhe (oder Hausschuhe) an einem Ort im Haus verstecken und eine Spur aus kleinen Zetteln («Warm… kalt…») bis dorthin legen'},
+'2026-12-02':{hint:'Deine Schuhe wurden versteckt! Folge den Zetteln, sie zeigen dir den Weg.',tease:'Ich habe schon eine Idee für meinen ersten Streich. Er hat mit Füssen zu tun.',t:'versteckt etwas und legt Zettel als Spur',diy:'Michas Schuhe (oder Hausschuhe) an einem Ort im Haus verstecken und eine Spur aus kleinen Zetteln («Warm… kalt…») bis dorthin legen'},
 '2026-12-03':{hint:'Geh mal aufs WC. Da hat jemand gebaut.',tease:'Nächste Nacht wird gebaut. Das Material ist weiss und weich.',t:'baut im WC etwas aus Klopapier',diy:'Aus Klopapier im WC etwas bauen (Tipi oder kleine Burg) und einen Zettel «Lasse war hier» dazulegen'},
 '2026-12-05':{hint:'Das Brünneli! Hat da jemand gebadet? Ich glaube, mit Enten.',tease:'Nächste Nacht gönne ich mir ein Bad. Mit Gesellschaft.',t:'nimmt ein Bad im Brünneli mit Enten',diy:'Im Brünneli oder in einer Schüssel Badeenten schwimmen lassen und ein Mini-Badetuch danebenlegen'},
 '2026-12-06':{hint:'Schau mal vor meine Wichteltür. Ich glaube, der Samichlaus war da!',tease:'',t:'stellt seine kleinen Wichtelstiefel vor die Tür und hofft auf den Samichlaus',diy:'Samichlaus: Lasses kleine Wichtelstiefel (oder zwei Mini-Socken) vor die Wichteltür stellen und mit Nüssen, kleinen Schoggistücken und einem Mandarinenschnitz füllen'},
@@ -191,7 +191,7 @@ function vkDay(day){ /* Volketswil: wach 1–5 Uhr */
     o.push([0,60,pick(VK_SLEEP,k+'n'),'Hinter der Wichteltür','sleep']);o.push([60,75,'wacht auf, alle im Haus schlafen','Hinter der Wichteltür']);
     o.push([75,105,'isst sein Nachtessen: '+F.zn,'Hinter der Wichteltür']);
     const sl=[[105,140],[140,175],[175,210],[210,245],[245,280]];
-    let si=0;sl.forEach((s,i)=>{if(sp&&i===2){o.push([s[0],s[1],sp.t,'Bei der Wichteltür','surp']);return;}const x=rot(VK_TASK,day,si++,5);o.push([s[0],s[1],x[0],x[1]==='s'?'Volketswil':'Hinter der Wichteltür']);});
+    let si=0;sl.forEach((s,i)=>{if(sp&&i===2){o.push([s[0],s[1],sp.t,'Bei der Wichteltür','surp']);return;}if(day==='2026-12-01'&&(i===1||i===2)){o.push([s[0],s[1],i===1?'baut sein kleines Labor hinter der Wichteltür auf':'experimentiert im Labor mit Zucker, Zimt und Glitzer','Hinter der Wichteltür']);return;}const x=rot(VK_TASK,day,si++,5);o.push([s[0],s[1],x[0],x[1]==='s'?'Volketswil':'Hinter der Wichteltür']);});
     o.push([280,300,'kriecht ins Bett hinter der Wichteltür','Hinter der Wichteltür']);}
   o.push([300,1440,pick(VK_SLEEP,k+'d'),'Hinter der Wichteltür','sleep']);
   return o.map(x=>({a:x[0],b:x[1],t:x[2],w:x[3],f:x[4]||''}));}
