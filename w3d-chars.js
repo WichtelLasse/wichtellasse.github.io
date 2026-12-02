@@ -2,7 +2,7 @@
 import * as THREE from './three.min.js';
 import { GLTFLoader } from './pp-GLTFLoader.js';
 import * as SU from './pp-SkeletonUtils.js';
-import * as MD from './w3d-models.js?v=61';
+import * as MD from './w3d-models.js?v=62';
 
 const A = { man: null, woman: null, anims: null, fox: null };
 export let ready = false;

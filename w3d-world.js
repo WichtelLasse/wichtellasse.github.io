@@ -1,6 +1,6 @@
 // Welt: Gelände, Himmel, Dorf, Wald, Kollisionen, Kinderhaus
 import * as THREE from './three.min.js';
-import * as MD from './w3d-models.js?v=61';
+import * as MD from './w3d-models.js?v=62';
 
 // ---------- Rauschen & Gelände ----------
 function hash(x, z) { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); }
@@ -433,7 +433,7 @@ export const HOUSE = { kind: 'normal' };
 export const HOUSE_SIZE = { schrott: [5, 4, 3], klein: [7, 5.5, 3.6], normal: [9, 7, 4.2], gross: [11, 8, 7.4], villa: [14, 10, 5] };
 export function buildInterior(type, name) {
   const HK = type === 'home' ? HOUSE.kind : null, HSZ = HK && HOUSE_SIZE[HK];
-  const scene = new THREE.Scene(), colliders = [], circles = [], W2 = HSZ ? HSZ[0] : type === 'mall' ? 14 : 9, D2 = HSZ ? HSZ[1] : type === 'mall' ? 10 : 7, HH = HSZ ? HSZ[2] : type === 'mall' ? 5.5 : 4.2;
+  const scene = new THREE.Scene(), colliders = [], circles = [], W2 = HSZ ? HSZ[0] : type === 'mall' ? 14 : type === 'bank' || type === 'polizei' ? 12 : 9, D2 = HSZ ? HSZ[1] : type === 'mall' ? 10 : type === 'bank' || type === 'polizei' ? 8 : 7, HH = HSZ ? HSZ[2] : type === 'mall' ? 5.5 : 4.2;
   scene.background = new THREE.Color(0x1a120c); scene.fog = new THREE.Fog(0x1a120c, 20, 40);
   const floorMat = new THREE.MeshStandardMaterial({ map: MD.T.wood.clone(), roughness: .6 }); floorMat.map.repeat.set(5, 4); floorMat.map.needsUpdate = true;
   const fl = new THREE.Mesh(new THREE.PlaneGeometry(W2 * 2, D2 * 2), floorMat); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; scene.add(fl);
@@ -543,7 +543,7 @@ export function buildInterior(type, name) {
   const poster = (txt, sub, col) => canvasTex(256, 320, g => { g.fillStyle = '#f2e6c8'; g.fillRect(0, 0, 256, 320); g.fillStyle = col || '#8a1a1a'; g.font = 'bold 40px Georgia'; g.textAlign = 'center'; g.fillText(txt, 128, 52); g.fillStyle = '#3a2a1a'; g.beginPath(); g.arc(128, 150, 52, 0, 7); g.fill(); g.fillRect(70, 190, 116, 60); g.fillStyle = '#111'; g.fillRect(84, 136, 88, 16); g.fillStyle = '#3a2a1a'; g.font = 'bold 22px Georgia'; g.fillText(sub, 128, 292); });
   if (type === 'bank') {
     const counter = box(10, 1.2, 1, wood); add(counter, 0, .6, -3.2, 0, true, 5.1, .6); for (const x of [-3, 0, 3]) { const gl = box(2.6, 1.3, .06, glass); gl.position.set(x, 1.85, -3.2); scene.add(gl); }
-    const vault = new THREE.Group(); const vd = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, .35, 32), metal); vd.rotation.x = Math.PI / 2; vault.add(vd); for (let i = 0; i < 6; i++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(.12, 1.2, .12), metal); sp.position.z = .3; sp.rotation.z = i / 6 * Math.PI; vault.add(sp); } const hub = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, .3, 16), goldM); hub.rotation.x = Math.PI / 2; hub.position.z = .35; vault.add(hub); add(vault, 5.5, 1.9, -D2 + .25, 0, false); anim.push(t2 => { vault.children[0].rotation.y = 0; });
+    const vault = new THREE.Group(); const vd = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, .5, 40), metal); vd.rotation.x = Math.PI / 2; vault.add(vd); for (let i = 0; i < 6; i++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(.12, 1.2, .12), metal); sp.position.z = .3; sp.rotation.z = i / 6 * Math.PI; vault.add(sp); } const hub = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, .3, 16), goldM); hub.rotation.x = Math.PI / 2; hub.position.z = .35; vault.add(hub); add(vault, 5.5, 1.9, -D2 + .25, 0, false); anim.push(t2 => { vault.children[0].rotation.y = 0; });
     const atm = box(1, 1.9, .7, new THREE.MeshStandardMaterial({ color: 0x2a4a7a, metalness: .4, roughness: .4 })); add(atm, -7.6, .95, 3.5, Math.PI / 2, true, .5, .5); const scr = new THREE.Mesh(new THREE.PlaneGeometry(.55, .4), new THREE.MeshBasicMaterial({ map: canvasTex(128, 96, g => { g.fillStyle = '#0a3a6a'; g.fillRect(0, 0, 128, 96); g.fillStyle = '#9fd8ff'; g.font = 'bold 22px system-ui'; g.fillText('BANKOMAT', 8, 40); g.fillText('🍬 ...', 8, 76); }) })); scr.position.set(-7.24, 1.35, 3.5); scr.rotation.y = Math.PI / 2; scene.add(scr);
     for (let i = 0; i < 5; i++) { const bag = new THREE.Mesh(new THREE.SphereGeometry(.28, 12, 8), new THREE.MeshStandardMaterial({ color: 0x8a6a3e, roughness: 1 })); bag.scale.y = 1.2; bag.position.set(3 + i * .55, .3, -D2 + .6); scene.add(bag); const coin = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, .04, 14), goldM); coin.position.set(3.2 + i * .5, .72, -D2 + .55); scene.add(coin); }
     station.set(0, 0, -2); stationLabel = '🏦 Am Schalter: Konto, Sparen, Kredit'; host.set(0, 0, -4.4);
@@ -571,6 +571,7 @@ export function buildInterior(type, name) {
     names.forEach(([a, b, c], i) => { const pp = new THREE.Mesh(new THREE.PlaneGeometry(1, 1.25), new THREE.MeshStandardMaterial({ map: poster(a, b, c), roughness: .9 })); pp.position.set(-1.5 + i * 1.3, 2.3, -D2 + .03); scene.add(pp); });
     station.set(2.5, 0, -2.1); stationLabel = '👮 Mit dem Polizeichef reden'; host.set(2.5, 0, -5);
     spots.push({ pos: new THREE.Vector3(-.2, 0, -5.4), label: '📋 Fahndungsplakate lesen', act: 'fahndung' });
+    spots.push({ pos: new THREE.Vector3(-5.7, 0, -3.4), label: '🪚 Gitterstab heimlich durchfeilen', act: 'feilen' }, { pos: new THREE.Vector3(-7.9, 0, -5.9), label: '🥄 Mit dem Löffel einen Tunnel graben', act: 'graben' });
   }
   if (type === 'mall') {
     const zone = (x, txt, col) => { const s = new THREE.Mesh(new THREE.PlaneGeometry(5, 1), new THREE.MeshBasicMaterial({ map: canvasTex(512, 102, g => { g.fillStyle = col; g.fillRect(0, 0, 512, 102); g.fillStyle = '#fff'; g.font = 'bold 56px Georgia'; g.textAlign = 'center'; g.fillText(txt, 256, 70); }) })); s.position.set(x, HH - .8, -D2 + .05); scene.add(s); };
