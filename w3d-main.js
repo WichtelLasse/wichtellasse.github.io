@@ -1,13 +1,13 @@
 // Wichtel 3D – Das Leben im Wichteldorf
 import * as THREE from './three.min.js';
-import { makeTextures } from './w3d-tex.js?v=78';
-import * as MD from './w3d-models.js?v=78';
-import * as W from './w3d-world.js?v=78';
-import { Particles, Footprints, candyFly } from './w3d-fx.js?v=78';
-import * as TR from './w3d-travel.js?v=78';
-import * as CH from './w3d-chars.js?v=78';
-import * as MALL from './w3d-mall.js?v=78';
-import * as TRE from './w3d-treasure.js?v=78';
+import { makeTextures } from './w3d-tex.js?v=79';
+import * as MD from './w3d-models.js?v=79';
+import * as W from './w3d-world.js?v=79';
+import { Particles, Footprints, candyFly } from './w3d-fx.js?v=79';
+import * as TR from './w3d-travel.js?v=79';
+import * as CH from './w3d-chars.js?v=79';
+import * as MALL from './w3d-mall.js?v=79';
+import * as TRE from './w3d-treasure.js?v=79';
 
 const $ = s => document.querySelector(s);
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -2353,7 +2353,7 @@ function updateVeh(dt) { for (const v of VEH.list) { const lb = v.m.userData.lb;
   VEH.sp += (iy * D.max - VEH.sp) * Math.min(1, dt * (iy ? D.acc / D.max : 1.2)); if (Math.abs(VEH.sp) > .5) VEH.yaw -= ix * D.turn * dt * Math.sign(VEH.sp) * Math.min(1, Math.abs(VEH.sp) / 6);
   const m = v.m, old = m.position.clone(); m.position.x += Math.sin(VEH.yaw) * VEH.sp * dt; m.position.z += Math.cos(VEH.yaw) * VEH.sp * dt; const pp = new THREE.Vector3(m.position.x, 0, m.position.z); collide(pp, colliders, circles, D.r); if (pp.distanceTo(new THREE.Vector3(m.position.x, 0, m.position.z)) > .05) { VEH.sp *= .5; if (Math.abs(VEH.sp) > 6) { CRASH.shake = .3; sfx('fail'); } } m.position.x = pp.x; m.position.z = pp.z; const r = Math.hypot(m.position.x, m.position.z); if (r > 362) { m.position.multiplyScalar(362 / r); VEH.sp = 0; }
   const h = W.H(m.position.x, m.position.z), hf = W.H(m.position.x + Math.sin(VEH.yaw) * 1.5, m.position.z + Math.cos(VEH.yaw) * 1.5); m.position.y += (h - m.position.y) * Math.min(1, dt * 12); m.rotation.set(0, 0, 0); m.rotateY(VEH.yaw); m.rotateX(-Math.atan2(hf - h, 1.5) * .8);
-  P.pos.copy(m.position); P.pos.y = h; player.position.copy(P.pos); if (Math.random() < dt * 10) tone(60 + Math.abs(VEH.sp) * 4, .06, 'sawtooth', .012);
+  P.pos.copy(m.position); P.pos.y = h; player.position.copy(P.pos);
   if (v.k === 'toef' || v.k === 'bully') { if (Math.abs(VEH.sp) > 3 && Math.random() < dt * 20) FX.emit(m.position.clone().add(new THREE.Vector3(-Math.sin(VEH.yaw) * 1.5, .3, -Math.cos(VEH.yaw) * 1.5)), 3, { speed: 2, life: .6, size: .3, color: 0xffffff, grav: 3 }); if (v.k === 'bully' && Math.random() < dt * 4) trackAt(m.position.x, m.position.z, VEH.yaw, 0); }
   if (VEH.sirenT > 0) { VEH.sirenT -= dt; if (((VEH.sirenT * 2.5) | 0) !== (((VEH.sirenT + dt) * 2.5) | 0)) tone((VEH.sirenT * 2.5 | 0) % 2 ? 880 : 660, .35, 'square', .02); if (v.k === 'polizei') for (const a of [GANG.boss, ...GANG.men]) if (a && !a.caught && a.m.position.distanceTo(m.position) < 4 && S.cop) { a.hp = 0; gangHit(a); } }
   if (VEH.spray > 0) { VEH.spray -= dt; const dir = new THREE.Vector3(Math.sin(VEH.yaw), .25, Math.cos(VEH.yaw)); FX.emit(m.position.clone().add(new THREE.Vector3(0, 2.8, 0)).addScaledVector(dir, 1.5), 8, { speed: 12, life: .8, size: .3, color: 0x9ad8ff, grav: 8, dir }); if (Math.random() < dt * 8) sfx('splash');
@@ -2362,8 +2362,8 @@ function updateVeh(dt) { for (const v of VEH.list) { const lb = v.m.userData.lb;
 const KAT = { t: 360, on: null };
 function updateKat(dt) { if (P.scene !== village) return; if (!KAT.on) { KAT.t -= dt; if (KAT.t <= 0) { KAT.t = window.__katS || 420; const r = Math.random(); if (r < .35 && isNight()) startBlackout(); else if (r < .7) startStorm(); else if (onPass()) startAvalanche(); } return; }
   const K0 = KAT.on; K0.t -= dt;
-  if (K0.k === 'sturm') { for (let i = 0; i < 6; i++) FX.emit(P.pos.clone().add(new THREE.Vector3((Math.random() - .5) * 30, 6 + Math.random() * 6, (Math.random() - .5) * 30)), 1, { speed: 8, life: 1.2, size: .18, color: 0xffffff, grav: 2, dir: new THREE.Vector3(1, -.3, .3) }); village.fog.far = Math.max(40, village.fog.far - dt * 60); if (Math.random() < dt * 3) noiseBurst(.4, 400, .06); }
-  if (K0.k === 'lawine') { for (const b of K0.balls) { b.position.addScaledVector(K0.dir, dt * 16); b.rotation.x += dt * 4; b.position.y = W.H(b.position.x, b.position.z) + b.scale.x * .6; if (!K0.hit && b.position.distanceTo(P.pos) < b.scale.x + .6) { K0.hit = 1; buried(); } } if (Math.random() < dt * 8) noiseBurst(.3, 200, .12); CRASH.shake = Math.max(CRASH.shake || 0, .15); }
+  if (K0.k === 'sturm') { for (let i = 0; i < 6; i++) FX.emit(P.pos.clone().add(new THREE.Vector3((Math.random() - .5) * 30, 6 + Math.random() * 6, (Math.random() - .5) * 30)), 1, { speed: 8, life: 1.2, size: .18, color: 0xffffff, grav: 2, dir: new THREE.Vector3(1, -.3, .3) }); village.fog.far = Math.max(40, village.fog.far - dt * 60);  }
+  if (K0.k === 'lawine') { for (const b of K0.balls) { b.position.addScaledVector(K0.dir, dt * 16); b.rotation.x += dt * 4; b.position.y = W.H(b.position.x, b.position.z) + b.scale.x * .6; if (!K0.hit && b.position.distanceTo(P.pos) < b.scale.x + .6) { K0.hit = 1; buried(); } } if (Math.random() < dt * 1.5) noiseBurst(.4, 200, .08); CRASH.shake = Math.max(CRASH.shake || 0, .15); }
   if (K0.t <= 0) endKat(); }
 function onPass() { for (const d of W.DORFER) { const al = P.pos.x * Math.cos(d.a) + P.pos.z * Math.sin(d.a), sd = Math.abs(-P.pos.x * Math.sin(d.a) + P.pos.z * Math.cos(d.a)); if (al > 170 && al < d.r - d.R && sd < 14) return d; } return null; }
 function startBlackout() { const ls = []; village.traverse(o => { if (o.isPointLight || (o.isMesh && o.material && o.material.emissiveIntensity > .5)) ls.push([o, o.isPointLight ? o.intensity : o.material.emissiveIntensity]); }); for (const [o] of ls) { if (o.isPointLight) o.intensity *= .05; else { o.material = o.material.clone(); o.material.emissiveIntensity = .05; } } KAT.on = { k: 'strom', t: 120, ls }; newsBanner('⚡ STROMAUSFALL im ganzen Dorf! Alles dunkel … die Räuber freut das.', 12); CR.heistT = Math.min(CR.heistT, 15); }
@@ -2464,7 +2464,7 @@ function updatePoliceCar(dt) { const need = CR.wanted >= 3 && P.scene === villag
   const p = m.position; p.x += Math.sin(PCAR.yaw) * PCAR.sp * dt; p.z += Math.cos(PCAR.yaw) * PCAR.sp * dt; const q = new THREE.Vector3(p.x, 0, p.z); collide(q, colliders, circles, 1.2); if (q.distanceTo(new THREE.Vector3(p.x, 0, p.z)) > .05) PCAR.sp *= .4; p.x = q.x; p.z = q.z; p.y = W.H(p.x, p.z); m.rotation.y = PCAR.yaw; const on = (T * 4 | 0) % 2; m.userData.lb[0].material.emissiveIntensity = on ? 3 : .3; m.userData.lb[1].material.emissiveIntensity = on ? .3 : 3;
   if (!hidden && P.mode === 'walk' && p.distanceTo(P.pos) < 2.2) { PCAR.sp = 0; arrest('Polizei im Auto'); } }
 // Spannungs-Musik bei Verfolgungen
-let chaseT = 0; function updateChaseMusic(dt) { if (!CR.wanted || S.sound === false) return; chaseT -= dt; if (chaseT > 0) return; chaseT = .42; const n = [110, 110, 131, 98][(T / .42 | 0) % 4]; tone(n, .32, 'sawtooth', .018); if ((T / .42 | 0) % 2) tone(n * 2, .1, 'square', .008); }
+let chaseT = 0; function updateChaseMusic(dt) { return; chaseT -= dt; if (chaseT > 0) return; chaseT = .42; const n = [110, 110, 131, 98][(T / .42 | 0) % 4]; tone(n, .32, 'sawtooth', .018); if ((T / .42 | 0) % 2) tone(n * 2, .1, 'square', .008); }
 
 setTimeout(quickBtn, 900);
 
@@ -2542,7 +2542,7 @@ function newsBanner(txt, dur = 12) { let e = $('#newsB'); if (!e) { e = document
 const HELI = { m: null };
 function updateHeli(dt) { if (HELI.cool > 0) HELI.cool -= dt; if (HELI.crash) { heliCrash(dt); return; } const need = CR.wanted >= 5 && P.scene === village && !(HELI.cool > 0); if (need && !HELI.m) { HELI.hp = 8; HELI.fuel = 75; HELI.m = makeHeli(0x1a3a8a); HELI.m.position.set(P.pos.x + 60, 40, P.pos.z); village.add(HELI.m); const cone = new THREE.Mesh(new THREE.ConeGeometry(4, 30, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff6c0, transparent: true, opacity: .12, depthWrite: false, side: THREE.DoubleSide })); cone.position.y = -14; HELI.m.add(cone); const spot = new THREE.Mesh(new THREE.CircleGeometry(4, 24), new THREE.MeshBasicMaterial({ color: 0xfff6c0, transparent: true, opacity: .35, depthWrite: false })); spot.rotation.x = -Math.PI / 2; village.add(spot); HELI.spot = spot; toast('🚁 Der Polizei-Helikopter sucht dich! Versteck dich, warte bis ihm das Benzin ausgeht, oder triff ihn 8-mal!', 4500); }
   if (!need && HELI.m) { village.remove(HELI.m); village.remove(HELI.spot); HELI.m = null; }
-  if (!HELI.m) return; const m = HELI.m, tgt = GEAR.invisT > 0 ? m.position.clone().add(new THREE.Vector3(Math.sin(T) * 10, 0, Math.cos(T) * 10)) : P.pos; const d = new THREE.Vector3(tgt.x - m.position.x, 0, tgt.z - m.position.z); const l = d.length(); if (l > 1) m.position.addScaledVector(d.normalize(), Math.min(l, 14 * dt)); m.position.y += (W.H(m.position.x, m.position.z) + 17 - m.position.y) * Math.min(1, dt); m.rotation.y = Math.atan2(d.x, d.z) - Math.PI / 2; m.userData.rot.rotation.y += dt * 30; m.userData.tr.rotation.x += dt * 30; HELI.spot.position.set(m.position.x, W.H(m.position.x, m.position.z) + .1, m.position.z); if (Math.random() < dt * 6) tone(70 + Math.random() * 20, .08, 'sawtooth', .015); HELI.fuel -= dt; if (HELI.fuel <= 0) { toast('🚁 Dem Helikopter ist das Benzin ausgegangen. Er fliegt zurück!', 3000); village.remove(HELI.m); village.remove(HELI.spot); HELI.m = null; HELI.cool = 90; CR.wanted = Math.min(CR.wanted, 4); return; }
+  if (!HELI.m) return; const m = HELI.m, tgt = GEAR.invisT > 0 ? m.position.clone().add(new THREE.Vector3(Math.sin(T) * 10, 0, Math.cos(T) * 10)) : P.pos; const d = new THREE.Vector3(tgt.x - m.position.x, 0, tgt.z - m.position.z); const l = d.length(); if (l > 1) m.position.addScaledVector(d.normalize(), Math.min(l, 14 * dt)); m.position.y += (W.H(m.position.x, m.position.z) + 17 - m.position.y) * Math.min(1, dt); m.rotation.y = Math.atan2(d.x, d.z) - Math.PI / 2; m.userData.rot.rotation.y += dt * 30; m.userData.tr.rotation.x += dt * 30; HELI.spot.position.set(m.position.x, W.H(m.position.x, m.position.z) + .1, m.position.z);  HELI.fuel -= dt; if (HELI.fuel <= 0) { toast('🚁 Dem Helikopter ist das Benzin ausgegangen. Er fliegt zurück!', 3000); village.remove(HELI.m); village.remove(HELI.spot); HELI.m = null; HELI.cool = 90; CR.wanted = Math.min(CR.wanted, 4); return; }
   const seen = !GEAR.invisT && Math.hypot(P.pos.x - m.position.x, P.pos.z - m.position.z) < 12 && !(P.mode === 'inside'); if (seen) CR.calmT = Math.max(0, CR.calmT - dt * .5);
   for (const b of balls) { if (b.userData.t > 0 && b.position.distanceTo(m.position.clone().setY(m.position.y + 1.3)) < 3.4) { b.userData.t = -1; HELI.hp--; FX.emit(b.position.clone(), 25, { speed: 4, life: .6, size: .25, glow: 1, color: 0xffd27a, grav: 4 }); sfx('fail'); if (HELI.hp > 0) toast('🚁 Treffer! Noch ' + HELI.hp, 1000); else { HELI.crash = 3; toast('💥 Helikopter getroffen! Er muss notlanden!', 3000); } } } }
 function heliCrash(dt) { const m = HELI.m; if (!m) { HELI.crash = 0; return; } HELI.crash -= dt; m.position.y -= dt * 6; m.rotation.y += dt * 5; FX.emit(m.position.clone().setY(m.position.y + 1), 3, { speed: 1.5, life: 1.5, size: 1, color: 0x333333, grav: -3 }); if (HELI.crash <= 0 || m.position.y < W.H(m.position.x, m.position.z) + 1) { FX.emit(m.position.clone(), 120, { speed: 10, life: 1.2, size: .6, glow: 1, color: 0xff6a20, grav: 3 }); noiseBurst(.9, 200, .5); CRASH.shake = .6; village.remove(m); village.remove(HELI.spot); HELI.m = null; HELI.crash = 0; HELI.cool = 150; CR.wanted = Math.min(CR.wanted, 3); addXP(30); toast('🔥 Der Helikopter ist notgelandet. Die Polizei hat nur noch ' + CR.wanted + ' Sterne. Jetzt weg hier!', 4000); } }

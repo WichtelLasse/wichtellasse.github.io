@@ -1,6 +1,6 @@
 // Realistische, prozedurale 3D-Modelle für Wichtel 3D
 import * as THREE from './three.min.js';
-import { signTexture, windowTexture } from './w3d-tex.js?v=78';
+import { signTexture, windowTexture } from './w3d-tex.js?v=79';
 
 export let T = null;
 // Foto-Oberflächen (Poly Haven, CC0), 512 px
