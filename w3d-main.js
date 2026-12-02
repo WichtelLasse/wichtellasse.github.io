@@ -1,13 +1,13 @@
 // Wichtel 3D – Das Leben im Wichteldorf
 import * as THREE from './three.min.js';
-import { makeTextures } from './w3d-tex.js?v=79';
-import * as MD from './w3d-models.js?v=79';
-import * as W from './w3d-world.js?v=79';
-import { Particles, Footprints, candyFly } from './w3d-fx.js?v=79';
-import * as TR from './w3d-travel.js?v=79';
-import * as CH from './w3d-chars.js?v=79';
-import * as MALL from './w3d-mall.js?v=79';
-import * as TRE from './w3d-treasure.js?v=79';
+import { makeTextures } from './w3d-tex.js?v=80';
+import * as MD from './w3d-models.js?v=80';
+import * as W from './w3d-world.js?v=80';
+import { Particles, Footprints, candyFly } from './w3d-fx.js?v=80';
+import * as TR from './w3d-travel.js?v=80';
+import * as CH from './w3d-chars.js?v=80';
+import * as MALL from './w3d-mall.js?v=80';
+import * as TRE from './w3d-treasure.js?v=80';
 
 const $ = s => document.querySelector(s);
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -456,7 +456,7 @@ let near = null;
 function findNear() {
   if (P.mode === 'walk') {
     { const qn = questNpc(); let best = null, bd = 2.6; for (const n of npcs) { const dd = n.m.position.distanceTo(P.pos) - (n.d.n === qn ? 1.2 : 0); if (n.m.visible !== false && dd < bd) { bd = dd; best = n; } } if (best) return { t: 'npc', n: best, label: (best.d.n === qn ? '💬 ' : '') + 'Mit ' + best.d.n + ' reden' }; }
-    { const e = gangNear() || gondelNear() || fwNear() || champNear() || vehNear() || clubNear() || castingNear() || jobNear() || boardNear() || petNear() || showNear() || dorfNear() || treasureNear() || palaceNear() || gangNear() || clueNear() || houseSpotNear() || exploreNear() || sledNear() || snowmanNear() || skateNear() || catNear(); if (e) return e; }
+    { const e = treasureNear() || gangNear() || gondelNear() || fwNear() || champNear() || vehNear() || clubNear() || castingNear() || jobNear() || boardNear() || petNear() || showNear() || dorfNear() || treasureNear() || palaceNear() || gangNear() || clueNear() || houseSpotNear() || exploreNear() || sledNear() || snowmanNear() || skateNear() || catNear(); if (e) return e; }
     for (const d of V.doors) if (d.job && P.pos.distanceTo(d.pos) < 3.2) return { t: 'door', d, label: INSIDE_JOB[d.id] ? d.name + ' betreten' : (JOBLABEL[d.job] ? d.name + ': ' + JOBLABEL[d.job] : d.name) };
     { let bd = null, bdd = 2.4; for (const d of V.doors) if (!d.job && /^[nh]x?\d/.test(d.id)) { const dd = P.pos.distanceTo(d.pos); if (dd < bdd) { bdd = dd; bd = d; } } if (bd) { const od = NPCS.find(x => x.home === bd.id && !x.stay); return { t: 'visit', d: bd, od, label: od ? '🚪 Bei ' + od.n + ' klopfen' : '🚪 Leeres Haus anschauen' }; } }
     if (S.mobWreck && (Math.hypot(P.pos.x - W.PAD.x, P.pos.z - W.PAD.z) < 5.5 || Math.hypot(P.pos.x - mobil.position.x, P.pos.z - mobil.position.z) < 4.5)) return { t: 'repair', label: '🔧 Wichtelmobil reparieren lassen (20 🍬)' };
@@ -2535,7 +2535,7 @@ function petSkill() { const k = S.pet; if (k === 'hund') { const tg = CR.heist &
 
 { const cd = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1, .2), new THREE.MeshStandardMaterial({ map: MD.T.wood, color: 0x5a4030, roughness: 1 })); cd.position.set(-38, W.H(-38, -24) + .3, -24); cd.rotation.x = -1.1; village.add(cd); }
 { const v = new THREE.Vector3(0, 0, 9).applyAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(-PALACE.x, -PALACE.z)); const pos = new THREE.Vector3(PALACE.x + v.x, 0, PALACE.z + v.z); pos.y = W.H(pos.x, pos.z); V.doors.push({ id: 'palast', name: 'Palast des Bürgermeisters', job: 'palast', x: PALACE.x, z: PALACE.z, ry: Math.atan2(-PALACE.x, -PALACE.z), far: 1, pos }); }
-{ const r = doorPos('rathaus'); const bx = r.x + 4.5, bz = r.z + 1; const bd = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.6, .15), new THREE.MeshStandardMaterial({ map: signTex('Jobbörse'), roughness: .8 })); bd.position.set(bx, W.H(bx, bz) + 1.6, bz); bd.lookAt(0, bd.position.y, 0); village.add(bd); JOB.board = new THREE.Vector3(bx, 0, bz); }
+{ const r = doorPos('rathaus'); const bx = r.x - 4.5, bz = r.z + 1; const bd = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.6, .15), new THREE.MeshStandardMaterial({ map: signTex('Jobbörse'), roughness: .8 })); bd.position.set(bx, W.H(bx, bz) + 1.6, bz); bd.lookAt(0, bd.position.y, 0); village.add(bd); JOB.board = new THREE.Vector3(bx, 0, bz); }
 function boardNear() { if (P.scene !== village || !JOB.board) return null; if (Math.hypot(P.pos.x - JOB.board.x, P.pos.z - JOB.board.z) < 2.2) return { t: 'hspot', s: { fn: jobPanel }, label: '💼 Jobbörse ansehen' }; return null; }
 function newsBanner(txt, dur = 12) { let e = $('#newsB'); if (!e) { e = document.createElement('div'); e.id = 'newsB'; e.style.cssText = 'position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:40;background:linear-gradient(90deg,#a8141a,#e0301a);color:#fff;padding:7px 16px;border-radius:10px;font:800 .9rem system-ui;box-shadow:0 4px 14px #0007;max-width:92vw;text-align:center;pointer-events:none'; document.body.appendChild(e); } e.textContent = txt; e.style.display = 'block'; clearTimeout(e._t); e._t = setTimeout(() => e.style.display = 'none', dur * 1000); sfx('fail'); S.news = (S.news || []).slice(-19).concat([[today(), txt]]); }
 // Polizei-Helikopter mit Suchscheinwerfer ab 5 Sternen
