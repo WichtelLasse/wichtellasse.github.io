@@ -2,7 +2,7 @@
 import * as THREE from './three.min.js';
 import { GLTFLoader } from './pp-GLTFLoader.js';
 import * as SU from './pp-SkeletonUtils.js';
-import * as MD from './w3d-models.js?v=59';
+import * as MD from './w3d-models.js?v=60';
 
 const A = { man: null, woman: null, anims: null, fox: null };
 export let ready = false;
@@ -93,7 +93,7 @@ const COAT = { coatRed: 0xa8161c, coatGreen: 0x2a6a3e, coatBlue: 0x2c4c8c };
 export const COSTUMES = [
   ['klaus', 'Samichlaus', 80, 0xb01018, 0xb01018, 0xc4161c], ['apfel', 'Apfel-Mütze', 25, null, null, 'none'], ['rentier', 'Rentier-Geweih', 30, 0x7a5232, null, 0x7a5232],
   ['eisbaer', 'Eisbär-Anzug', 60, 0xf4f4f0, 0xf4f4f0, 'none'], ['pinguin', 'Pinguin-Kostüm', 60, 0x16161a, 0x16161a, 'none'], ['pizza', 'Pizza-Mütze', 30, null, null, 'none'],
-  ['banane', 'Bananen-Anzug', 50, 0xf2d21a, 0xf2d21a, 'none'], ['dino', 'Dino-Kostüm', 70, 0x3a9a3a, 0x3a9a3a, 'none'], ['astronaut', 'Astronaut', 120, 0xeeeeee, 0xdddddd, 'none'],
+  ['banane', 'Bananen-Anzug', 50, 0xf2d21a, 0xf2d21a, 'none'], ['dino', 'Dino-Kostüm', 70, 0x3a9a3a, 0x3a9a3a, 'none'], ['astronaut', 'Astronaut', 120, 0xeeeeee, 0xdddddd, 'none'], ['koenig', 'Königsmantel von Nordbart', 0, 0x8a1a2a, 0x2a1a3a, 'none'],
   ['ritter', 'Ritter-Rüstung', 100, 0x9aa0a8, 0x7a8088, 'none'], ['pirat', 'Pirat', 60, 0x2a1a14, 0x5a3a24, 'none'], ['koch', 'Koch', 40, 0xf4f4f0, 0x2a2a2a, 'none'],
   ['detektiv', 'Detektiv wie Lasse', 50, 0x7a5a3a, 0x4a3a2a, 'none'], ['held', 'Superheld mit Umhang', 90, 0x2a4ad8, 0xc4161c, 0x2a4ad8], ['ninja', 'Ninja', 70, 0x111114, 0x111114, 'none'],
   ['clown', 'Clown', 45, 0xe83a8a, 0x2a8ad8, 0xf2d21a], ['kaese', 'Käse-Anzug', 55, 0xf2c84a, 0xf2c84a, 'none'], ['pyjama', 'Pyjama mit Bommel', 35, 0x9ac8f0, 0x9ac8f0, 0x9ac8f0], ['glitzer', 'Glitzer-Anzug', 150, 0xd8b030, 0xd8b030, 0xd8b030]];
@@ -117,6 +117,7 @@ function addCostume(r, head, hat, H, S, id) {
   if (id === 'detektiv') { const cp = new THREE.Mesh(new THREE.SphereGeometry(.13, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), M(0x8a6a4a)); on(cp, new THREE.Vector3(0, (H - .03) * S, 0)); for (const z of [-1, 1]) { const br = new THREE.Mesh(new THREE.SphereGeometry(.07, 10, 6), M(0x8a6a4a)); br.scale.set(1, .2, 1); on(br, new THREE.Vector3(0, (H - .03) * S, z * .12 * S)); } }
   if (id === 'held') { const mk = new THREE.Mesh(new THREE.CylinderGeometry(.128, .128, .05, 18, 1, true), M(0x111111, { side: THREE.DoubleSide })); on(mk, new THREE.Vector3(0, (H - .11) * S, 0)); if (sp) { const cp2 = new THREE.Mesh(new THREE.PlaneGeometry(.38, .6, 1, 4), M(0xc4161c, { side: THREE.DoubleSide })); cp2.rotation.x = .12; on(cp2, new THREE.Vector3(0, H * .55 * S, -.16 * S), sp); } }
   if (id === 'ninja') { const bd = new THREE.Mesh(new THREE.SphereGeometry(.135, 16, 12), M(0x111114)); on(bd, new THREE.Vector3(0, (H - .1) * S, -.005 * S)); const slit = new THREE.Mesh(new THREE.PlaneGeometry(.14, .035), M(0xd8a080)); on(slit, new THREE.Vector3(0, (H - .11) * S, .136 * S)); const bnd = new THREE.Mesh(new THREE.TorusGeometry(.137, .01, 6, 24), M(0xc4161c)); bnd.rotation.x = Math.PI / 2; on(bnd, new THREE.Vector3(0, (H - .05) * S, 0)); }
+  if (id === 'koenig') { const gm = M(0xffd24a, { metalness: 1, roughness: .15, side: THREE.DoubleSide }); const cr = new THREE.Mesh(new THREE.CylinderGeometry(.13, .12, .11, 16, 1, true), gm); on(cr, new THREE.Vector3(0, (H + .01) * S, 0)); for (let i = 0; i < 8; i++) { const p = new THREE.Mesh(new THREE.ConeGeometry(.025, .08, 6), gm); const a = i / 8 * 6.28; on(p, new THREE.Vector3(Math.cos(a) * .125 * S, (H + .09) * S, Math.sin(a) * .125 * S)); } if (sp) { const cape = new THREE.Mesh(new THREE.PlaneGeometry(.5, .8), M(0xa8141a, { side: THREE.DoubleSide })); on(cape, new THREE.Vector3(0, H * .55 * S, -.13 * S), sp); } }
   if (id === 'clown') { const n = new THREE.Mesh(new THREE.SphereGeometry(.035, 12, 10), M(0xff1010, { roughness: .3 })); on(n, new THREE.Vector3(0, (H - .14) * S, .13 * S)); }
   if (id === 'glitzer') r.model.traverse(m => { if (m.isMesh && m.material && m.material.color && !m.material.map) { m.material = m.material.clone(); m.material.metalness = .8; m.material.roughness = .25; } });
 }

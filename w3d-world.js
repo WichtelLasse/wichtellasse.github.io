@@ -1,6 +1,6 @@
 // Welt: Gelände, Himmel, Dorf, Wald, Kollisionen, Kinderhaus
 import * as THREE from './three.min.js';
-import * as MD from './w3d-models.js?v=59';
+import * as MD from './w3d-models.js?v=60';
 
 // ---------- Rauschen & Gelände ----------
 function hash(x, z) { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); }
@@ -8,11 +8,13 @@ function vnoise(x, z) { const ix = Math.floor(x), iz = Math.floor(z), fx = x - i
 function fbm(x, z) { let v = 0, a = .5, f = 1; for (let i = 0; i < 5; i++) { v += vnoise(x * f, z * f) * a; f *= 2; a *= .5; } return v; }
 function smooth(a, b, x) { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
 export const LAKE = { x: -46, z: 44, r: 13 };
+export const HIDE_V = { x: -182, z: 96, r: 20, y: 1 }; // verstecktes Tal der Räuber
 export function H(x, z) {
   const r = Math.hypot(x, z);
   const band = smooth(72, 80, r) * (1 - smooth(122, 132, r));
   let h = (fbm(x * .02, z * .02) - .5) * 1.2 * smooth(30, 70, r) * (1 - .9 * band);
   h += Math.pow(smooth(165, 330, r), 1.4) * (30 + fbm(x * .012 + 5, z * .012) * 55);
+  { const vd = Math.hypot(x - HIDE_V.x, z - HIDE_V.z); if (vd < HIDE_V.r + 16) { const k = smooth(HIDE_V.r, HIDE_V.r + 16, vd); h = HIDE_V.y * (1 - k) + h * k; } }
   const ld = Math.hypot(x - LAKE.x, z - LAKE.z); if (ld < LAKE.r + 4) h = h * smooth(LAKE.r, LAKE.r + 4, ld) - .25 * (1 - smooth(LAKE.r - 1, LAKE.r, ld));
   return h;
 }
@@ -217,6 +219,7 @@ export function buildVillage(scene) {
   for (let i = 0; i < 1400; i++) {
     const a = rr() * Math.PI * 2, d = 70 + Math.pow(rr(), .6) * 190, x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 4) continue;
+    if (Math.hypot(x - HIDE_V.x, z - HIDE_V.z) < HIDE_V.r - 4) continue;
     if (d > 74 && d < 140 && rr() > .1) continue; // Neustadt: nur wenige Bäume
     { const sa = 2.4; if (d > 125 && x * Math.cos(sa) + z * Math.sin(sa) > 0 && Math.abs(x * Math.sin(sa) - z * Math.cos(sa)) < 11) continue; } // Schlittenbahn frei
     if (HOMES2.some(([hx, hz]) => Math.hypot(x - hx, z - hz) < 9) || Math.hypot(x, z - 88) < 16) continue;
@@ -225,6 +228,7 @@ export function buildVillage(scene) {
     if (Math.abs(x - 41) < 5 && Math.hypot(x, z) < 100 && z > 30 && z < 34) continue;
     trees[i % 2].push([x, z, .7 + rr() * .7, rr() * 6.28]);
   }
+  for (let i = 0; i < 220; i++) { const a = rr() * Math.PI * 2, d = HIDE_V.r - 2 + rr() * 22, x = HIDE_V.x + Math.cos(a) * d, z = HIDE_V.z + Math.sin(a) * d; if (Math.abs(Math.atan2(Math.sin(a + .47), Math.cos(a + .47))) < .1) continue; trees[i % 2].push([x, z, 1 + rr() * .6, rr() * 6.28]); } // dichter Wald rund ums Räubertal
   // ein paar Tannen im Dorf
   [[-18, -14], [18, -12], [-44, 0], [46, 4], [-22, 46], [28, 46], [-6, -48], [8, -48], [-54, -2], [54, 12]].forEach(([x, z], i) => trees[i % 2].push([x, z, .8 + (i % 3) * .15, i]));
   const split = [], treeRefs = [];
