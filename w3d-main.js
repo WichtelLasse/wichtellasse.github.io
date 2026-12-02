@@ -1,13 +1,13 @@
 // Wichtel 3D – Das Leben im Wichteldorf
 import * as THREE from './three.min.js';
-import { makeTextures } from './w3d-tex.js?v=77';
-import * as MD from './w3d-models.js?v=77';
-import * as W from './w3d-world.js?v=77';
-import { Particles, Footprints, candyFly } from './w3d-fx.js?v=77';
-import * as TR from './w3d-travel.js?v=77';
-import * as CH from './w3d-chars.js?v=77';
-import * as MALL from './w3d-mall.js?v=77';
-import * as TRE from './w3d-treasure.js?v=77';
+import { makeTextures } from './w3d-tex.js?v=78';
+import * as MD from './w3d-models.js?v=78';
+import * as W from './w3d-world.js?v=78';
+import { Particles, Footprints, candyFly } from './w3d-fx.js?v=78';
+import * as TR from './w3d-travel.js?v=78';
+import * as CH from './w3d-chars.js?v=78';
+import * as MALL from './w3d-mall.js?v=78';
+import * as TRE from './w3d-treasure.js?v=78';
 
 const $ = s => document.querySelector(s);
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -2249,7 +2249,7 @@ function areaHit(b) { const k = b.userData.kind; if (!['eiskanone', 'netzbazooka
 
 { const p = new THREE.Vector3(-36, 0, 162); clearTreesAround(p, 7); const o = { w: 8, d: 6, h: 4, col: 0x3a3a3a, roof: 0x8a1a1a, sign: 'Waffenladen', door: 0x3a3a3a }; const m = fancyShop(o, 'stone'); placeProp(m, p, o.w, o.d, o.h); const fr = front(p, o.d / 2 + 1.3); V.doors.push({ id: 'waffen', name: 'Waffenladen Grimbart', job: 'waffen', x: p.x, z: p.z, ry: m.rotation.y, far: 1, pos: new THREE.Vector3(fr[0], W.H(fr[0], fr[1]), fr[1]) }); }
 if ((S.mayorBank || 0) > 0) setTimeout(() => growPalace(mayorLv()), 0);
-setTimeout(petRefresh, 600);
+setTimeout(petRefresh, 600); if (S.jailUntil > Date.now() + 240000) S.jailUntil = Date.now() + 240000;
 
 // ================= Sicherheitssysteme: Laser und Kameras (Bank, Juwelier, Palast) =================
 function addSecurity(I, lvl) { if (I.sec) return; const g = new THREE.Group(); I.scene.add(g); const sec = { g, lasers: [], cams: [], alarm: false };
