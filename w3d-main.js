@@ -1,11 +1,11 @@
 // Wichtel 3D – Das Leben im Wichteldorf
 import * as THREE from './three.min.js';
-import { makeTextures } from './w3d-tex.js?v=56';
-import * as MD from './w3d-models.js?v=56';
-import * as W from './w3d-world.js?v=56';
-import { Particles, Footprints, candyFly } from './w3d-fx.js?v=56';
-import * as TR from './w3d-travel.js?v=56';
-import * as CH from './w3d-chars.js?v=56';
+import { makeTextures } from './w3d-tex.js?v=57';
+import * as MD from './w3d-models.js?v=57';
+import * as W from './w3d-world.js?v=57';
+import { Particles, Footprints, candyFly } from './w3d-fx.js?v=57';
+import * as TR from './w3d-travel.js?v=57';
+import * as CH from './w3d-chars.js?v=57';
 
 const $ = s => document.querySelector(s);
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -77,7 +77,9 @@ function tone2() { tone(660, .12, 'triangle', .07); tone(990, .2, 'triangle', .0
 function haptic(ms) { if (navigator.vibrate) try { navigator.vibrate(ms); } catch (e) { } }
 function sfx(k) {
   if (!AC) return;
-  if (k === 'coin') { tone(988, .12, 'triangle', .1); tone(1319, .25, 'triangle', .1, .08); }
+  if (k === 'splash') { tone(330, .18, 'sawtooth', .04); tone(196, .35, 'triangle', .07, .05); tone(523, .12, 'sine', .04, .12); }
+  else if (k === 'chop') { tone(150, .05, 'square', .05); tone(90, .08, 'triangle', .06, .02); }
+  else if (k === 'coin') { tone(988, .12, 'triangle', .1); tone(1319, .25, 'triangle', .1, .08); }
   else if (k === 'star') { [784, 988, 1175, 1568].forEach((f, i) => tone(f, .3, 'triangle', .09, i * .06)); }
   else if (k === 'rank') { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, .5, 'triangle', .1, i * .1)); }
   else if (k === 'ok') { tone(659, .15, 'square', .05); tone(988, .3, 'square', .05, .1); }
@@ -230,6 +232,7 @@ const NPCS = [
   { n: 'Till', female: 1, coat: 'coatRed', hat: 0xb04aa0, beard: false, home: 'bib', stay: [72.6, 28.6], say: ['Wolle, Wolle, nichts als Wolle. Willst du einen Schal?', 'Von meinem Stand aus sehe ich alles, was im Dorf passiert.'] },
   { n: 'Herr Krümel', female: 1, coat: 'coatGreen', hat: 0xd86a20, beard: false, home: 'bib', stay: [82, 39.4], say: ['Zimtsterne! Frisch aus dem Ofen!', 'Probier mal. Aber nur einen. Oder zwei.'] },
   { n: 'Herr Kroll', coat: 'coatBlue', hat: 0xbfeaff, beard: true, home: 'bib', stay: [SKULPT.x - 2.4, SKULPT.z - 1.6], say: ['Eis ist wie Musik. Nur kälter.', 'Fass meine Skulptur nicht an! Sie ist noch nicht fertig.'] },
+  { n: 'Bauleiter Hammer', coat: 'coatGreen', hat: 0xf2c21a, beard: true, home: 'bib', works: 'baufirma', stay: front(new THREE.Vector3(86, 0, 138), 6, 2.4), say: ['Hammer & Söhne bauen alles, sogar Villen mit Pool!', 'Meine Söhne sind die schnellsten Bauarbeiter im Norden.'] },
   { n: 'Bankdirektor Gold', coat: 'coatBlue', hat: 0x1a1a1a, beard: true, home: 'bib', works: 'bank', stay: front(new THREE.Vector3(50, 0, 150), 6.2, 2.4), say: ['Sparen lohnt sich! 3 % Zins jeden Tag.', 'Unser Tresor ist der sicherste im ganzen Norden.'] },
   { n: 'Polizeichef Brummer', coat: 'coatBlue', hat: 0x1a2a5a, beard: true, home: 'bib', works: 'polizei', stay: front(new THREE.Vector3(-62, 0, 150), 6.2, 2.4), say: ['Ruhe und Ordnung im Wichteldorf!', 'Hast du verdächtige Gestalten im Wald gesehen?'] },
   { n: 'Juwelier Funkel', coat: 'coatRed', hat: 0xd8a62a, beard: true, home: 'bib', works: 'juwelier', stay: front(new THREE.Vector3(-90, 0, 146), 5.8, 2.2), say: ['Diamanten funkeln wie Schnee in der Sonne.', 'Ein Ring als Geschenk? Da freut sich jeder!'] },
@@ -359,6 +362,7 @@ function collide(p, cols, circs, r = .42) {
   for (const c of cols) {
     const dx = p.x - c.x, dz = p.z - c.z; if (Math.abs(dx) > c.hw + c.hd + 2 || Math.abs(dz) > c.hw + c.hd + 2) continue;
     if (c.top !== undefined && p.y !== undefined && p.y >= topAt(c, dx, dz) - .15) continue;
+    if (c.under !== undefined && p.y !== undefined && p.y < c.under) continue;
     const cs = Math.cos(c.ry), sn = Math.sin(c.ry), lx = dx * cs - dz * sn, lz = dx * sn + dz * cs, ex = c.hw + r, ez = c.hd + r;
     if (Math.abs(lx) < ex && Math.abs(lz) < ez) { let nx = lx, nz = lz; if (ex - Math.abs(lx) < ez - Math.abs(lz)) nx = Math.sign(lx) * ex; else nz = Math.sign(lz) * ez; p.x = c.x + nx * cs + nz * sn; p.z = c.z - nx * sn + nz * cs; }
   }
@@ -447,7 +451,7 @@ let near = null;
 function findNear() {
   if (P.mode === 'walk') {
     { const qn = questNpc(); let best = null, bd = 2.6; for (const n of npcs) { const dd = n.m.position.distanceTo(P.pos) - (n.d.n === qn ? 1.2 : 0); if (n.m.visible !== false && dd < bd) { bd = dd; best = n; } } if (best) return { t: 'npc', n: best, label: (best.d.n === qn ? '💬 ' : '') + 'Mit ' + best.d.n + ' reden' }; }
-    { const e = exploreNear() || sledNear() || snowmanNear() || skateNear() || catNear(); if (e) return e; }
+    { const e = houseSpotNear() || exploreNear() || sledNear() || snowmanNear() || skateNear() || catNear(); if (e) return e; }
     for (const d of V.doors) if (d.job && P.pos.distanceTo(d.pos) < 3.2) return { t: 'door', d, label: INSIDE_JOB[d.id] ? d.name + ' betreten' : (JOBLABEL[d.job] ? d.name + ': ' + JOBLABEL[d.job] : d.name) };
     { let bd = null, bdd = 2.4; for (const d of V.doors) if (!d.job && /^[nh]x?\d/.test(d.id)) { const dd = P.pos.distanceTo(d.pos); if (dd < bdd) { bdd = dd; bd = d; } } if (bd) { const od = NPCS.find(x => x.home === bd.id && !x.stay); return { t: 'visit', d: bd, od, label: od ? '🚪 Bei ' + od.n + ' klopfen' : '🚪 Leeres Haus anschauen' }; } }
     if (S.mobWreck && (Math.hypot(P.pos.x - W.PAD.x, P.pos.z - W.PAD.z) < 5.5 || Math.hypot(P.pos.x - mobil.position.x, P.pos.z - mobil.position.z) < 4.5)) return { t: 'repair', label: '🔧 Wichtelmobil reparieren lassen (20 🍬)' };
@@ -480,7 +484,8 @@ function findNear() {
 const JOBLABEL = { shop: 'Einkaufen', bake: 'Plätzchen backen', toy: 'Spielzeug bauen', school: 'Unterricht', post: 'Wunschzettel sortieren', stall: 'Rentiere füttern', cafe: 'Kakao kaufen', build: 'Bau-Laden', home: 'Kleiderschrank', rathaus: 'Tagesaufgaben', lib: 'Wichtel-Wissen lesen', talk: 'Besuchen' };
 function interact(n) {
   sfx('click');
-  if (n.t === 'door') { if (INSIDE_JOB[n.d.id]) enterBuilding(n.d); else JOBS[n.d.job] && JOBS[n.d.job](n.d); }
+  if (n.t === 'hspot') { n.s.fn(); return; }
+  if (n.t === 'door') { if (n.d.id === 'home' && S.build) { siteInfo(); return; } if (INSIDE_JOB[n.d.id]) enterBuilding(n.d); else JOBS[n.d.job] && JOBS[n.d.job](n.d); }
   else if (n.t === 'spot') spotAct(n.s);
   else if (n.t === 'cr' || n.t === 'di' || n.t === 'fish') exploreAct(n);
   else if (n.t === 'sled') startSled();
@@ -514,7 +519,7 @@ function interact(n) {
 }
 
 // ================= Begehbare Häuser =================
-const INSIDE_JOB = { bank: 'bank', juwelier: 'juwelier', polizei: 'polizei', mall: 'mall', markt: 'shop', baeckerei: 'bake', werkstatt: 'toy', schule: 'school', post: 'post', cafe: 'cafe', bib: 'lib', home: 'home' };
+const INSIDE_JOB = { baufirma: 'baufirma', bank: 'bank', juwelier: 'juwelier', polizei: 'polizei', mall: 'mall', markt: 'shop', baeckerei: 'bake', werkstatt: 'toy', schule: 'school', post: 'post', cafe: 'cafe', bib: 'lib', home: 'home' };
 const ROOMS = {}; let IN = null;
 function enterBuilding(d) {
   fade(() => {
@@ -539,7 +544,7 @@ function exitBuilding() {
 }
 
 // ================= Jobs / Minispiele =================
-const JOBS = { bank: () => bankPanel(), juwelier: () => jewelPanel(), polizei: () => policePanel(), mall: () => foodPanel() };
+const JOBS = { baufirma: () => baufirmaPanel(), bank: () => bankPanel(), juwelier: () => jewelPanel(), polizei: () => policePanel(), mall: () => foodPanel() };
 JOBS.bake = () => {
   let round = 0, total = 0, pos = 0, dir = 1, raf, zone = Math.max(.12, .26 - rank() * .025), z0 = .3 + Math.random() * .4, speed = 1 + rank() * .15;
   const p = panel(`<h2>🍪 Plätzchen backen</h2><p>Stopp die Nadel im goldenen Bereich, dann sind die Plätzchen perfekt!</p><div class="meter"><div class="zone" id="bz"></div><div class="needle" id="bn"></div></div><p id="bmsg" class="big">Blech 1/5</p><button class="btn" id="bgo">Jetzt aus dem Ofen!</button><button class="btn ghost" data-close>Abbrechen</button>`);
@@ -1841,6 +1846,106 @@ function weaponHitNpc(n, kind) { if (!kind || kind === 'snow') return false; con
   return true; }
 buildNeustadt();
 
+// ================= Eigenes Haus: Baufirma Hammer & Söhne, Baustelle, Villa =================
+const HTYPES = {
+  schrott: { n: '🏚️ Schrottbude', p: 0, min: 1, w: 5.4, d: 4.4, h: 2.8, wall: 'wood', roof: 'roofGreen', t: 'Gratis. Es zieht ein bisschen, aber sie gehört dir.' },
+  klein: { n: '🏡 Kleines Haus', p: 150, min: 2, w: 6.6, d: 5.6, h: 3.4, wall: 'woodRed', roof: 'roofRed', t: 'Gemütlich: Küche, Bett und Kamin.' },
+  normal: { n: '🏠 Normales Haus', p: 350, min: 3, w: 8, d: 7, h: 4.2, wall: 'wood', roof: 'roofGreen', t: 'Genug Platz für viele Möbel.' },
+  gross: { n: '🏘️ Grosses Haus', p: 700, min: 4, w: 9.5, d: 8, h: 3.6, floors: 2, wall: 'woodBlue', roof: 'roofRed', t: 'Zwei Stöcke mit Treppe und Kinderzimmer oben.' },
+  villa: { n: '🏰 Luxusvilla', p: 1500, min: 5, w: 12, d: 9, h: 4.4, wall: 'woodCream', roof: 'roofGreen', t: 'Pool mit Rutschbahn, Whirlpool, Garage, Kino und Garten!' },
+};
+const HK = Object.keys(HTYPES);
+const HX = { g: null, site: null, spots: [], pool: null };
+function homeDir() { const R = W.HOMEREF; return [Math.sin(R.ry), Math.cos(R.ry)]; }
+function homeDoor() { return V.doors.find(d => d.id === 'home'); }
+function houseMesh(k) { const T = HTYPES[k], g = MD.makeBuilding({ w: T.w, d: T.d, h: T.h, wall: T.wall, roof: T.roof, sign: k === 'schrott' ? '' : (S.name ? 'Haus ' + S.name : 'Dein Wichtelhaus'), floors: T.floors || 1, door: 1, seed: 11 });
+  if (k === 'schrott') { g.rotation.z = .035; g.traverse(o => { if (o.isMesh && o.material) { o.material = o.material.clone(); o.material.color.multiplyScalar(.6); } }); for (let i = 0; i < 4; i++) { const pl = new THREE.Mesh(new THREE.BoxGeometry(1.3, .18, .06), new THREE.MeshStandardMaterial({ color: 0x7a5a38, roughness: 1 })); pl.position.set(-1.6 + i * 1.1, 1.4 + (i % 2) * .5, T.d / 2 + .05); pl.rotation.z = (i % 2 ? -.3 : .25); g.add(pl); } }
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return g; }
+function clearHouseExtras() { if (HX.ext) { village.remove(HX.ext); HX.ext = null; } HX.spots = []; HX.pool = null; for (const c of HX.cols || []) { const i = colliders.indexOf(c); if (i >= 0) colliders.splice(i, 1); } HX.cols = []; for (const c of HX.circ || []) { const i = circles.indexOf(c); if (i >= 0) circles.splice(i, 1); } HX.circ = []; }
+function applyHouse(k) { const R = W.HOMEREF; if (!R.def) return; k = HTYPES[k] ? k : 'normal'; W.HOUSE.kind = k; delete ROOMS.home; clearHouseExtras();
+  if (R.g && R.g.parent) R.g.parent.remove(R.g); const T = HTYPES[k], g = houseMesh(k); g.position.set(R.def.x, W.H(R.def.x, R.def.z) - .2, R.def.z); g.rotation.y = R.ry; R.parent.add(g); R.g = g;
+  R.col.hw = T.w / 2 + .35; R.col.hd = T.d / 2 + .35; R.col.top = g.position.y + .7 + T.h * (T.floors || 1); if (R.col.roof) { R.col.roof.rh = Math.min(T.w, T.d) * .45; R.col.roof.half = T.w / 2 + .35; }
+  const [dx, dz] = homeDir(), dd = homeDoor(); if (dd) dd.pos.set(R.def.x + dx * (T.d / 2 + 1.8), 0, R.def.z + dz * (T.d / 2 + 1.8));
+  const sz = W.HOUSE_SIZE[k]; for (const f of S.furn || []) { f.x = Math.max(-sz[0] + .8, Math.min(sz[0] - .8, f.x)); f.z = Math.max(-sz[1] + .8, Math.min(sz[1] - .8, f.z)); }
+  if (k === 'villa') buildVillaGarden(); }
+// Garten der Villa: Pool mit Rutschbahn, Whirlpool, Garage mit Wichtelmobil, Hecken, Blumen
+function buildVillaGarden() { const R = W.HOMEREF, T = HTYPES.villa, [fx, fz] = homeDir(), sx = fz, sz = -fx, ext = new THREE.Group(); HX.ext = ext; village.add(ext); HX.cols = []; HX.circ = [];
+  const at = (f, s) => [R.def.x + fx * f + sx * s, R.def.z + fz * f + sz * s], put = (m, f, s, y = 0) => { const [x, z] = at(f, s); m.position.set(x, W.H(x, z) + y, z); m.rotation.y = R.ry; ext.add(m); m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return m; };
+  const Mt = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .6, ...o });
+  // Pool seitlich vom Haus
+  const PF = -10.5, PS = 0, PW = 3.2, PL = 5.5; const water = new THREE.Mesh(new THREE.BoxGeometry(PW * 2, .1, PL), Mt(0x2aa8e8, { roughness: .05, metalness: .3, emissive: 0x0a4a7a, emissiveIntensity: .45, transparent: true, opacity: .9 })); put(water, PF, PS, .02);
+  for (const [a, b, w, d] of [[PL / 2 + .2, 0, PW * 2 + .8, .4], [-PL / 2 - .2, 0, PW * 2 + .8, .4], [0, PW + .2, .4, PL], [0, -PW - .2, .4, PL]]) { const r = new THREE.Mesh(new THREE.BoxGeometry(w, .2, d), Mt(0xf2f0ea)); put(r, PF + a, PS + b, .1); }
+  const [px, pz] = at(PF, PS); HX.pool = { x: px, z: pz, ry: R.ry, hw: PW, hd: PL / 2 };
+  // Rutschbahn: Turm mit Leiter, gelbe Kurve ins Wasser
+  const tw = new THREE.Mesh(new THREE.BoxGeometry(1.2, 3.2, 1.2), Mt(0xd84a2a)); put(tw, PF - PL / 2 - 1.6, PS - PW + .6, 1.6); { const [x, z] = at(PF - PL / 2 - 1.6, PS - PW + .6); HX.cols.push({ x, z, hw: .7, hd: .7, ry: R.ry }); }
+  const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 3.2, 0), new THREE.Vector3(.8, 2.6, -1.2), new THREE.Vector3(-.2, 1.6, -2.4), new THREE.Vector3(.6, .6, -3.6), new THREE.Vector3(.4, .15, -4.6)]);
+  const slide = new THREE.Mesh(new THREE.TubeGeometry(curve, 40, .38, 10, false), Mt(0xf2c21a, { roughness: .3, side: THREE.DoubleSide })); const sg = new THREE.Group(); sg.add(slide); put(sg, PF - PL / 2 - 1.6, PS - PW + .6, 0); sg.rotation.y += Math.PI; HX.slide = { g: sg, curve };
+  // Whirlpool
+  const wp = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, .7, 28), Mt(0xe8e4dc)); put(wp, -7.5, 6, .35); const ww = new THREE.Mesh(new THREE.CircleGeometry(1.15, 28), Mt(0x5ad0f0, { emissive: 0x2a8aaa, emissiveIntensity: .6, roughness: .05 })); ww.rotation.x = -Math.PI / 2; put(new THREE.Group().add(ww), -7.5, 6, .71); { const [x, z] = at(-7.5, 6); HX.circ.push({ x, z, r: 1.3 }); HX.whirl = { x, z, b: [] }; for (let i = 0; i < 14; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(.06, 6, 4), Mt(0xffffff, { transparent: true, opacity: .7 })); ext.add(b); HX.whirl.b.push(b); } }
+  // Garage mit Tor und Wichtelmobil
+  const gar = hutMesh({ w: 5, d: 5, h: 3, col: 0xe8e4dc, roof: 0x3a3a3a, sign: 'Garage', door: 0x9aa0a8 }); put(gar, -8.5, -6.8, 0); gar.rotation.y = R.ry + Math.PI / 2; { const [x, z] = at(-8.5, -6.8); HX.cols.push({ x, z, hw: 2.6, hd: 2.6, ry: R.ry, top: W.H(x, z) + 3.4 }); }
+  const car = MD.makeWichtelmobil(); car.scale.setScalar(.8); put(car, -14.5, -7, .05).rotation.y = R.ry;
+  // Hecken und Blumen
+  for (let i = -5; i <= 5; i++) { if (Math.abs(i) < 2) continue; const h = new THREE.Mesh(MD.roundBox ? MD.roundBox(1.9, 1, .8, .3) : new THREE.BoxGeometry(1.9, 1, .8), Mt(0x2a6a2a, { roughness: 1 })); put(h, -18, i * 1.6, .5); }
+  for (let i = 0; i < 26; i++) { const fl = new THREE.Mesh(new THREE.SphereGeometry(.14, 8, 6), Mt([0xff4a6a, 0xffd24a, 0xffffff, 0xb04aff][i % 4], { emissive: 0x222222 })); put(fl, -16.8, -8 + i * .62, .2 + (i % 3) * .05); }
+  const [lx, lz] = at(PF - PL / 2 - 1.6, PS - PW + 1.9); HX.spots.push({ x: lx, z: lz, label: '🛝 Die Rutschbahn runter!', fn: doSlide });
+  HX.spots.push({ x: HX.whirl.x - Math.sin(R.ry) * 1.9, z: HX.whirl.z - Math.cos(R.ry) * 1.9, label: '🛁 In den Whirlpool sitzen', fn: () => whirlNow() });
+  const [gx, gz] = at(-14.5, -7); HX.spots.push({ x: gx, z: gz, label: '🚗 Mit dem Wichtelmobil fahren', fn: () => { const m = V.doors.find(d => d.id === 'werkstatt'); toast('🚗 Das Wichtelmobil aus der Garage ist bereit! Steig ein mit [E] beim Wichtelmobil.', 3000); if (typeof mobil !== 'undefined' && mobil && mobil.position) { mobil.position.set(gx + Math.sin(R.ry) * 4, W.H(gx, gz), gz + Math.cos(R.ry) * 4); } } });
+  for (const c of HX.cols) colliders.push(c); for (const c of HX.circ) circles.push(c); }
+function inPool(p) { const Pl = HX.pool; if (!Pl) return false; const dx = p.x - Pl.x, dz = p.z - Pl.z, c = Math.cos(Pl.ry), s = Math.sin(Pl.ry), lx = dx * c - dz * s, lz = dx * s + dz * c; return Math.abs(lx) < Pl.hw && Math.abs(lz) < Pl.hd; }
+function splash(p, n = 30) { FX.emit(p.clone().setY(p.y + .3), n, { speed: 3, life: .9, size: .22, glow: .4, color: 0xbfeaff, grav: 6 }); sfx('splash'); }
+function doSlide() { if (!HX.slide || P.mode !== 'walk') return; P.mode = 'ui'; const { g, curve } = HX.slide; let u = 0, last = performance.now(); const v = new THREE.Vector3(); sfx('jump'); toast('🛝 Juhuuuu!', 1500);
+  const step = () => { const now = performance.now(); u += Math.min(.1, (now - last) / 1000) / 2.2; last = now; if (u >= 1) { curve.getPoint(1, v); g.localToWorld(v); P.pos.set(v.x, W.H(v.x, v.z), v.z); P.mode = 'walk'; splash(P.pos, 50); P.cheer = 1.5; progress && progress('slide'); return; } curve.getPoint(u, v); g.localToWorld(v); P.pos.copy(v); player.position.copy(v); const tg = curve.getTangent(u); player.rotation.y = R0(g) + Math.atan2(tg.x, tg.z); requestAnimationFrame(step); }; step(); }
+function R0(g) { return g.rotation.y; }
+function whirlNow() { S.energy = Math.min(100, (S.energy || 0) + 25); P.cheer = 1.2; needs(); sfx('ok'); toast('🛁 Blubb blubb … herrlich warm! Energie +25', 2600); if (HX.whirl) FX.emit(new THREE.Vector3(HX.whirl.x, W.H(HX.whirl.x, HX.whirl.z) + 1, HX.whirl.z), 30, { speed: 1, life: 1.2, size: .2, color: 0xffffff, grav: -2 }); save(); }
+function houseSpotNear() { if (P.scene !== village) return null; for (const s of HX.spots) if (Math.hypot(P.pos.x - s.x, P.pos.z - s.z) < 1.8) return { t: 'hspot', s, label: s.label }; if (S.build && SITEPOS() && Math.hypot(P.pos.x - SITEPOS()[0], P.pos.z - SITEPOS()[1]) < 4) return { t: 'hspot', s: { fn: siteInfo }, label: '🚧 Baustelle ansehen' }; return null; }
+// ---- Baustelle ----
+function SITEPOS() { const d = homeDoor(); return d ? [d.pos.x, d.pos.z] : null; }
+function buildLeft() { return S.build ? Math.max(0, S.build.t0 + S.build.dur - Date.now()) : 0; }
+function siteInfo() { const k = S.build.kind, l = Math.ceil(buildLeft() / 1000); panel(`<h2>🚧 Baustelle Hammer & Söhne</h2><p class="say">«Wir bauen an deinem neuen Zuhause: ${HTYPES[k].n.slice(3)}! Noch ${Math.floor(l / 60)} min ${l % 60} s. Schlaf solange bei einem Kollegen auf dem Sofa, zum Beispiel bei Franz.»</p><div class="bar"><i style="width:${Math.round(100 - 100 * buildLeft() / S.build.dur)}%"></i></div><button class="btn" data-close>OK</button>`); }
+function makeSite() { const R = W.HOMEREF, T = HTYPES[S.build.kind], g = new THREE.Group(); g.position.set(R.def.x, W.H(R.def.x, R.def.z), R.def.z); g.rotation.y = R.ry; village.add(g); HX.site = g;
+  if (R.g && R.g.parent) R.g.parent.remove(R.g);
+  const Mt = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .7, ...o }); const fnd = new THREE.Mesh(new THREE.BoxGeometry(T.w + .6, .5, T.d + .6), Mt(0x9a9690)); fnd.position.y = .25; g.add(fnd);
+  const ghost = houseMesh(S.build.kind); ghost.position.y = .1; g.add(ghost); HX.ghost = ghost;
+  const pipe = Mt(0xc8c8d0, { metalness: .7, roughness: .3 }); for (const a of [-1, 1]) for (const b of [-1, 1]) for (let lv = 0; lv < 3; lv++) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 2.2, 6), pipe); p.position.set(a * (T.w / 2 + .8), 1.1 + lv * 2.2, b * (T.d / 2 + .8)); g.add(p); } for (let lv = 1; lv < 4; lv++) for (const b of [-1, 1]) { const pl = new THREE.Mesh(new THREE.BoxGeometry(T.w + 1.6, .08, .6), Mt(0x9a6a3a)); pl.position.set(0, lv * 2.2, b * (T.d / 2 + .8)); g.add(pl); }
+  // Kran
+  const yel = Mt(0xf2b21a, { roughness: .5 }); const mast = new THREE.Mesh(new THREE.BoxGeometry(.6, 12, .6), yel); mast.position.set(-(T.w / 2 + 3), 6, -(T.d / 2 + 2)); g.add(mast); const jib = new THREE.Group(); jib.position.set(mast.position.x, 12, mast.position.z); g.add(jib); const arm = new THREE.Mesh(new THREE.BoxGeometry(.4, .4, 12), yel); arm.position.z = 4; jib.add(arm); const cw = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1.4), Mt(0x5a5a5a)); cw.position.z = -2.5; jib.add(cw); const cab = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), Mt(0x2a6ad8)); cab.position.y = -.7; jib.add(cab);
+  const rope = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, 6, 4), Mt(0x222222)); rope.position.set(0, -3, 8); jib.add(rope); const load = new THREE.Mesh(new THREE.BoxGeometry(1.6, .5, .8), Mt(0xa8302a)); load.position.set(0, -6.2, 8); jib.add(load); HX.jib = jib;
+  // Bauarbeiter (die Söhne)
+  HX.workers = []; for (let i = 0; i < 2; i++) { const w = MD.makeWichtel({ coat: i ? 'coatBlue' : 'coatGreen', hat: 0xf2c21a, beard: !i }); w.position.set((i ? 1 : -1) * (T.w / 2 + .9), 0, T.d / 2 + 1.6); g.add(w); const hm = new THREE.Mesh(new THREE.BoxGeometry(.08, .45, .08), Mt(0x6a4a2a)); const hh = new THREE.Mesh(new THREE.BoxGeometry(.25, .12, .12), Mt(0x888888, { metalness: .8 })); hh.position.y = .22; hm.add(hh); hm.position.set(.3, 1, .25); w.add(hm); HX.workers.push({ w, hm, ph: i * 1.7 }); }
+  const sg = new THREE.Mesh(new THREE.PlaneGeometry(3, 1.4), new THREE.MeshStandardMaterial({ map: signTex('Hammer & Söhne'), roughness: .8 })); sg.position.set(0, 1.4, T.d / 2 + 3.2); g.add(sg); const sp = new THREE.Mesh(new THREE.BoxGeometry(.1, 1.4, .1), Mt(0x5a3a24)); sp.position.set(0, .7, T.d / 2 + 3.15); g.add(sp);
+  for (let i = -3; i <= 3; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(1.2, .7, .15), Mt(i % 2 ? 0xffffff : 0xe8301a)); b.position.set(i * 1.5, .45, T.d / 2 + 2.6); g.add(b); }
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; }); }
+function endSite() { if (HX.site) { village.remove(HX.site); HX.site = null; } }
+let hammerT = 0;
+function updateHouse(dt) {
+  if (S.build) { if (!HX.site) makeSite(); const pr = 1 - buildLeft() / S.build.dur; HX.ghost.scale.y = Math.max(.05, pr); HX.ghost.position.y = .1; HX.jib.rotation.y = Math.sin(T * .25) * 1.4;
+    for (const w of HX.workers) w.hm.rotation.x = -Math.abs(Math.sin(T * 5 + w.ph)) * 1.6; hammerT -= dt; if (hammerT <= 0) { hammerT = .4; const sp = SITEPOS(); if (sp && Math.hypot(P.pos.x - sp[0], P.pos.z - sp[1]) < 25 && P.scene === village) sfx('chop'); }
+    if (buildLeft() <= 0) { const k = S.build.kind; S.build = null; endSite(); S.house = k; applyHouse(k); save(); if (P.scene === village) fireworks(); sfx('rank'); toast('🏠 Fertig! ' + ({ schrott: 'Deine Schrottbude', klein: 'Dein kleines Haus', normal: 'Dein Haus', gross: 'Dein grosses Haus', villa: 'Deine Luxusvilla' })[k] + ' steht. Geh rein und schau es an!', 5000); questEvent && questEvent('house'); } }
+  if (HX.whirl) for (let i = 0; i < HX.whirl.b.length; i++) { const b = HX.whirl.b[i], a = i * 2.4 + T * .4, r = (i * .37) % 1.05; b.position.set(HX.whirl.x + Math.cos(a) * r, W.H(HX.whirl.x, HX.whirl.z) + .72 + ((T * .7 + i * .13) % .3), HX.whirl.z + Math.sin(a) * r); }
+  if (P.scene === village && inPool(P.pos) && P.mode === 'walk') { player.position.y -= .65; if (!HX.swim) { HX.swim = 1; splash(P.pos); toast('🏊 Platsch! Du schwimmst im Pool.', 1800); } if (P.vel && Math.hypot(P.vel.x, P.vel.z) > 1 && Math.random() < .3) FX.emit(P.pos.clone().setY(P.pos.y + .1), 2, { speed: 1, life: .5, size: .15, color: 0xffffff, grav: 3 }); } else HX.swim = 0; }
+function startHouse(k, loan) { const T = HTYPES[k], cost = houseCost(k); if (S.build) { toast('Es wird schon gebaut!'); return; }
+  if (S.candy < cost) { if (!loan) { toast('Zu wenig Zuckerstangen.'); return; } const miss = cost - S.candy; bankTick(); S.bank.loan += Math.ceil(miss * 1.1); addCandy(-S.candy); toast('📄 Kredit für den Bau: ' + miss + ' 🍬. Zurückzahlen bei der Bank: ' + Math.ceil(miss * 1.1) + ' 🍬.', 4200); } else addCandy(-cost);
+  S.build = { kind: k, t0: Date.now(), dur: (window.__buildMs || T.min * 60000) }; sfx('rank'); save(); makeSite(); toast('🚧 Hammer & Söhne fangen an! In ' + T.min + ' min ist dein Haus fertig. Schlaf solange bei einem Kollegen auf dem Sofa.', 5200); }
+function houseCost(k) { const cur = HTYPES[S.house || 'normal']; return Math.max(0, HTYPES[k].p - Math.floor(cur.p * .3)); }
+function baufirmaPanel(only) { const cur = S.house || 'normal'; const list = only !== undefined ? [HK[only]] : HK;
+  const p = panel(`<h2>👷 Hammer & Söhne · Baufirma</h2><p class="say">«${S.build ? 'Meine Söhne bauen gerade an deinem Haus. Noch ' + Math.ceil(buildLeft() / 60000) + ' min!' : 'Grüezi! Wir bauen dir jedes Haus, von der Schrottbude bis zur Villa. Dein altes Haus nehmen wir zurück, das gibt 30 % Rabatt.'}»</p><div class="shop">${list.map(k => { const T = HTYPES[k], c = houseCost(k); return `<button class="buy ${k === cur ? 'on' : ''}" data-h="${k}" ${k === cur || S.build ? 'disabled' : ''}>${T.n} · ${k === cur ? 'wohnst du' : c ? c + ' 🍬' : 'gratis'}<small>${T.t} Bauzeit ${T.min} min.</small></button>${k !== cur && !S.build && c > S.candy ? `<button class="buy" data-l="${k}">📄 ${T.n.slice(3)} mit Kredit bauen<small>Dir fehlen ${c - S.candy} 🍬, zurück +10 %</small></button>` : ''}`; }).join('')}
+  <button class="buy" data-bed>🛏️ Sofort ein Bett dazustellen · 20 🍬<small>Kommt gleich in dein Haus</small></button></div><button class="btn ghost" data-close>Tschüss</button>`, 'wide');
+  p.addEventListener('click', e => { const h = e.target.closest('[data-h]'), l = e.target.closest('[data-l]'); if (h && !h.disabled) { startHouse(h.dataset.h); baufirmaPanel(only); } if (l) { startHouse(l.dataset.l, true); baufirmaPanel(only); }
+    if (e.target.closest('[data-bed]')) { if (S.candy < 20) { toast('Zu wenig Zuckerstangen.'); return; } addCandy(-20); S.furn = S.furn || []; const sz = W.HOUSE_SIZE[S.house || 'normal']; S.furn.push({ id: 'bett', x: +(sz[0] - 2).toFixed(1), z: +(1 - (S.furn.filter(f => f.id === 'bett').length * 2.4)).toFixed(1), r: 0 }); sfx('rank'); toast('🛏️ Ein neues Bett steht in deinem Haus!', 2600); save(); } }); }
+// ---- Schlafen (bis 2 Minuten) ----
+function sleepLong(where) { if (P.mode === 'ui') return; const prev = P.mode; P.mode = 'ui'; const dur = (window.__sleepS || 120); const e0 = S.energy || 0; let t = 0;
+  const ov = document.createElement('div'); ov.id = 'sleepov'; ov.style.cssText = 'position:fixed;inset:0;z-index:60;background:radial-gradient(circle at 70% 25%,#2a3a6a,#05070f 70%);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font:600 1.1rem system-ui;text-align:center';
+  ov.innerHTML = `<div style="font-size:3.2rem">🌙</div><div>${where ? 'Du schläfst ' + where + '.' : 'Gute Nacht, ' + (S.name || 'Wichtel') + '!'}</div><div id="zzz" style="font-size:2rem">💤</div><div style="width:min(70vw,360px);height:14px;border-radius:9px;background:#ffffff22;overflow:hidden"><i id="slbar" style="display:block;height:100%;width:0;background:linear-gradient(90deg,#6ad0ff,#ffd27a)"></i></div><div id="sltxt" style="font-size:.85rem;opacity:.8"></div><button class="btn" id="slwake">☀️ Aufwachen</button>`;
+  document.body.appendChild(ov); sfx('bell');
+  const fin = () => { clearInterval(iv); ov.remove(); S.food = Math.max(0, S.food - 15 * t / dur); needs(); progress('sleep'); dayT = (dayT + .3 * t / dur) % 1; P.mode = prev; save(); toast(S.energy >= 99 ? '☀️ Ausgeschlafen! Energie voll.' : '🥱 Schon wach? Energie ' + Math.round(S.energy) + ' %', 3200); };
+  const iv = setInterval(() => { t += .25; S.energy = Math.min(100, e0 + (100 - e0) * t / dur); const b = $('#slbar'), x = $('#sltxt'), z = $('#zzz'); if (b) b.style.width = (100 * t / dur) + '%'; if (x) x.textContent = '⚡ Energie ' + Math.round(S.energy) + ' % · noch ' + Math.ceil(dur - t) + ' s'; if (z) z.textContent = '💤'.repeat(1 + ((t * 2) | 0) % 3); if (t >= dur) fin(); }, 250);
+  $('#slwake').onclick = fin; }
+
+{ const p = new THREE.Vector3(86, 0, 138); clearTreesAround(p, 10); const o = { w: 9, d: 7, h: 4.6, col: 0xf2c21a, roof: 0x3a3a3a, sign: 'Hammer & Söhne', door: 0x2a2a2a }; const m = hutMesh(o); placeProp(m, p, o.w, o.d, o.h); const fr = front(p, o.d / 2 + 1.3); V.doors.push({ id: 'baufirma', name: 'Baufirma Hammer & Söhne', job: 'baufirma', x: p.x, z: p.z, ry: m.rotation.y, far: 1, pos: new THREE.Vector3(fr[0], W.H(fr[0], fr[1]), fr[1]) });
+  for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(2.4, .5, 1.2), new THREE.MeshStandardMaterial({ map: MD.T.wood, roughness: .8 })); const q = front(p, -1, -6 - i * .1); b.position.set(q[0], W.H(q[0], q[1]) + .25 + i * .5, q[1]); b.rotation.y = m.rotation.y + i * .2; b.castShadow = true; village.add(b); } colliders.push({ x: front(p, -1, -6)[0], z: front(p, -1, -6)[1], hw: 1.4, hd: 1.4, ry: 0, top: W.H(p.x, p.z) + 1.5 }); }
+if (S.house && S.house !== 'normal') applyHouse(S.house);
+
 // ================= Schneeballschlacht im Team (Dorfplatz) =================
 const SB = { on: false, bots: [], balls: [], t: 0, php: 5, el: null };
 function sbStart() {
@@ -2124,7 +2229,7 @@ function frame(now) {
   if (P.scene === village) { updateFauna(dt); updateSkate(dt); }
   if (P.scene === village) { for (const o of EXPL.objs) if (o.parent && o.userData.kind === 'cr') { o.rotation.y += dt * 1.5; o.position.y += Math.sin(T * 2 + o.userData.i) * .003; } if (P.mode === 'walk' && Math.random() < .2) viewCheck(); }
   // Sterne
-  updateBalls(dt); FX.update(dt); if (P.mode === 'walk' || P.mode === 'fly') updateQuest(dt); try { updateTeam(dt); } catch (e) { } try { snowOnFigures(dt); } catch (e) { } try { updateThinIce(dt); } catch (e) { console.error(e); } try { updateWishes(dt); updateSB(dt); updateHide(dt); if (P.scene === village) { updateSecrets(); updateFarm(dt); if (NEU.blue) NEU.blue.material.emissiveIntensity = Math.sin(T * 7) > 0 ? 3 : .2; } } catch (e) { console.error(e); } try { if (P.scene === village) { updateWood(dt); if (P.mode !== 'fly') mobEffects(dt, mobil); else mobEffects(dt, mobil); } } catch (e) { console.error(e); }
+  updateBalls(dt); FX.update(dt); if (P.mode === 'walk' || P.mode === 'fly') updateQuest(dt); try { updateTeam(dt); } catch (e) { } try { snowOnFigures(dt); } catch (e) { } try { updateThinIce(dt); } catch (e) { console.error(e); } try { updateWishes(dt); updateSB(dt); updateHide(dt); if (P.scene === village) { updateSecrets(); updateFarm(dt); updateHouse(dt); if (NEU.blue) NEU.blue.material.emissiveIntensity = Math.sin(T * 7) > 0 ? 3 : .2; } } catch (e) { console.error(e); } try { if (P.scene === village) { updateWood(dt); if (P.mode !== 'fly') mobEffects(dt, mobil); else mobEffects(dt, mobil); } } catch (e) { console.error(e); }
   for (const s of starMeshes) if (s.visible) { s.rotation.y += dt * 2; s.position.y += Math.sin(T * 2 + s.userData.i) * .004; if (P.mode === 'walk' && s.position.distanceTo(player.position.clone().setY(player.position.y + .8)) < 1.4) collectStar(s); }
   // NPC
   { const ph = day > .3 ? 'tag' : day > .02 ? 'abend' : 'nacht'; if (ph !== PHASE) { PHASE = ph; npcs.forEach(n => { if (!n.d.stay) { n.target = null; n.wait = Math.random() * 3; } }); if (inVillage && P.mode === 'walk') toast(ph === 'tag' ? '☀️ Der Wichtel-Tag beginnt: Alle gehen an die Arbeit.' : ph === 'abend' ? '🌆 Feierabend! Die Wichtel bummeln durchs Dorf.' : '🌙 Nacht im Dorf: Die meisten Wichtel gehen schlafen. Zeit für Streiche bei den Menschen!', 3500); } }
@@ -2212,7 +2317,7 @@ function frame(now) {
 }
 ensureDay(); hud(); needs(); festivals(); renderTool(); $('#mission').addEventListener('click', () => $('#mission').classList.toggle('mini')); title();
 requestAnimationFrame(frame);
-window.__dbg = { get player() { return player; }, save, spotAct, NEU, eatNow, bankPanel, THREE, FA, milkCow, HIDE, hideStart, SECRETS, SECM, useSecret, MUS, musicKind, SB, sbStart, wishes, wishTalk, giveGift, camera, sky, WX, SUNDIR, THIN, CLIMB, pollPad, WOOD, CRASH, mobDamage, mobRepair, woodNear, chopTree, chopLog, holzShop, F, mobil, K0, placeStory, TEAM, SCN, STP, colliders, circles, W, setDay2: v => { dayT = v; }, getDay: () => dayT, TR, travelTo, getTOWN: () => TOWN, worldMap, waitExpress, enterBuilding, exitBuilding, REG, getIN: () => IN, Q, qState, setupStep, stepDone, questEvent, questTalk, QS, targets, npcs, throwBall, renderer, village, S, P, V, MS, startMission, endMission, useTool, S, setDay: v => { dayT = v; }, get TOWN() { return TOWN; }, getTRV: () => TRV, startFly, land, JOBS, toggleMap, CAM, interact, findNear: () => near };
+window.__dbg = { applyHouse, HTYPES, HX, startHouse, baufirmaPanel, sleepLong, inPool, doSlide, get player() { return player; }, save, spotAct, NEU, eatNow, bankPanel, THREE, FA, milkCow, HIDE, hideStart, SECRETS, SECM, useSecret, MUS, musicKind, SB, sbStart, wishes, wishTalk, giveGift, camera, sky, WX, SUNDIR, THIN, CLIMB, pollPad, WOOD, CRASH, mobDamage, mobRepair, woodNear, chopTree, chopLog, holzShop, F, mobil, K0, placeStory, TEAM, SCN, STP, colliders, circles, W, setDay2: v => { dayT = v; }, getDay: () => dayT, TR, travelTo, getTOWN: () => TOWN, worldMap, waitExpress, enterBuilding, exitBuilding, REG, getIN: () => IN, Q, qState, setupStep, stepDone, questEvent, questTalk, QS, targets, npcs, throwBall, renderer, village, S, P, V, MS, startMission, endMission, useTool, S, setDay: v => { dayT = v; }, get TOWN() { return TOWN; }, getTRV: () => TRV, startFly, land, JOBS, toggleMap, CAM, interact, findNear: () => near };
 
 // ================= Freier Flug über echten Städten + Wichtel-Bus =================
 const TF = { m: null, speed: 0, yaw: 0, pitch: 0, roll: 0 }; window.__tf = { start: a => startTownFly(a), land: () => landTownFly(), upd: dt => updateTownFly(dt), TF };
@@ -2393,7 +2498,12 @@ function spotAct(s) {
       toast(`🍳 ${r.n} ist fertig! ${r.t} Setz dich an den Tisch zum Essen.`, 4200); S.plate = r.id; progress('cook'); save(); });
     return; }
   if (s.act === 'eat') { if (!S.plate) { toast('Der Teller ist leer. Koch zuerst etwas am Herd!'); return; } const r = RECIPES.find(x => x.id === S.plate); S.food = Math.min(100, S.food + r.food); S.energy = Math.min(100, S.energy + r.en); S.plate = null; needs(); sfx('ok'); P.cheer = 1.2; toast(`😋 Mmmh, ${r.n}! Bauch +${r.food}`, 3000); save(); return; }
-  if (s.act === 'sleep') { const f = $('#fade'); f.style.transition = 'opacity 1s'; f.style.opacity = 1; P.mode = 'ui'; toast('😴 Zzz … Gute Nacht, ' + (S.name || 'Wichtel') + '!', 2000);
+  if (s.act === 'sleep') { sleepLong(); return; }
+  if (s.act === 'sofasleep') { const ow = IN && IN.owner && IN.owner.d.n; if (ow) say(IN.owner, 'Klar, mach es dir bequem! Ich hole dir eine Decke.'); sleepLong(ow ? 'bei ' + ow + ' auf dem Sofa' : 'auf dem Sofa'); return; }
+  if (s.act === 'kino') { s.scr.userData.on = !s.scr.userData.on; toast(s.scr.userData.on ? '🎬 Film läuft: «Der fliegende Wichtel». Popcorn!' : '🎬 Film aus.', 2500); if (s.scr.userData.on) { S.energy = Math.min(100, (S.energy || 0) + 10); needs(); } return; }
+  if (s.act === 'whirl') { whirlNow(); return; }
+  if (s.act === 'hausplan') { baufirmaPanel(s.k); return; }
+  if (s.act === 'sleepOLD') { const f = $('#fade'); f.style.transition = 'opacity 1s'; f.style.opacity = 1; P.mode = 'ui'; toast('😴 Zzz … Gute Nacht, ' + (S.name || 'Wichtel') + '!', 2000);
     setTimeout(() => { S.energy = 100; S.food = Math.max(0, S.food - 15); needs(); progress('sleep'); save(); f.style.opacity = 0; P.mode = 'inside'; toast('☀️ Ausgeschlafen! Energie voll. Zeit fürs Frühstück?', 3500); sfx('bell'); }, 2600); return; }
 }
 
@@ -2636,12 +2746,13 @@ const FURN = [
   { id: 'teppich', n: 'Runder Teppich', p: 8, r: 1.3 }, { id: 'sessel', n: 'Ohrensessel', p: 14, r: .7 }, { id: 'sofa', n: 'Sofa', p: 25, r: 1.2 },
   { id: 'regal', n: 'Bücherregal', p: 18, r: .8 }, { id: 'lampe', n: 'Stehlampe', p: 10, r: .4 }, { id: 'pflanze', n: 'Zimmerpflanze', p: 6, r: .4 },
   { id: 'baum', n: 'Weihnachtsbaum', p: 30, r: .9 }, { id: 'kommode', n: 'Kommode', p: 16, r: .7 }, { id: 'klavier', n: 'Klavier', p: 40, r: 1 },
-  { id: 'aquarium', n: 'Aquarium', p: 35, r: .8 }, { id: 'zug', n: 'Spielzeug-Eisenbahn', p: 22, r: 1.1 }, { id: 'kissen', n: 'Sitzkissen', p: 5, r: .5 },
+  { id: 'aquarium', n: 'Aquarium', p: 35, r: .8 }, { id: 'zug', n: 'Spielzeug-Eisenbahn', p: 22, r: 1.1 }, { id: 'kissen', n: 'Sitzkissen', p: 5, r: .5 }, { id: 'bett', n: 'Bett', p: 20, r: 1.3 }, { id: 'kinderbett', n: 'Kinderbett', p: 15, r: 1 },
 ];
 function makeFurn(id) {
   const g = new THREE.Group(), M = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .7 }, o)), B = (w, h, d, m, x = 0, y = 0, z = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); g.add(b); return b; };
   const wood = M(0x8a5a34), dark = M(0x3a2a20), red = M(0xa8302a), green = M(0x2f6a3a), cream = M(0xe8dcc4);
   if (id === 'teppich') { const t = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, .03, 32), M(0xa8302a, { roughness: 1 })); t.position.y = .02; g.add(t); const t2 = new THREE.Mesh(new THREE.TorusGeometry(1.05, .05, 6, 40), M(0xf2d8a8)); t2.rotation.x = Math.PI / 2; t2.position.y = .05; g.add(t2); }
+  else if (id === 'bett' || id === 'kinderbett') { const k = id === 'bett' ? 1 : .75; B(1.8 * k, .45, 2.8 * k, wood, 0, .25, 0); B(1.7 * k, .25, 2.7 * k, M(0xf2f2f2), 0, .58, 0); B(1.75 * k, .12, 1.8 * k, M(id === 'bett' ? 0xa8302a : 0x2a6ad8), 0, .72, .4 * k); B(1.1 * k, .2, .45 * k, M(0xffffff), 0, .78, -1.05 * k); B(1.8 * k, 1, .12, wood, 0, .6, -1.4 * k); }
   else if (id === 'sessel') { B(1, .45, .9, red, 0, .3, 0); B(1, .9, .2, red, 0, .7, -.38); for (const s of [-1, 1]) B(.18, .55, .9, red, s * .42, .55, 0); }
   else if (id === 'sofa') { B(2.2, .45, .9, green, 0, .3, 0); B(2.2, .8, .22, green, 0, .65, -.36); for (const s of [-1, 1]) B(.22, .55, .9, green, s * 1, .5, 0); for (const s of [-.5, .5]) B(.9, .12, .7, M(0x3a8a4a), s, .58, .05); }
   else if (id === 'regal') { B(1.6, 2.2, .4, wood, 0, 1.1, 0); const cols = [0xa8302a, 0x2a6ad8, 0xd8a62a, 0x2f6a3a, 0x7a2a8a]; for (let r = 0; r < 4; r++) for (let k = 0; k < 6; k++) B(.16, .38, .28, M(cols[(r * 3 + k) % 5]), -.6 + k * .24, .35 + r * .5, .04); }
