@@ -1,6 +1,6 @@
 // Wichtel 3D – Die Schatzkammer von König Nordbart (1000 Jahre alt): Fallen-Gang und Schatzhalle
 import * as THREE from './three.min.js';
-import * as MD from './w3d-models.js?v=70';
+import * as MD from './w3d-models.js?v=71';
 
 const W = 5, D = 42, HH = 5;
 export function buildVault() {
