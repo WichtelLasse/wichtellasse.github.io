@@ -1,6 +1,6 @@
 // Welt: Gelände, Himmel, Dorf, Wald, Kollisionen, Kinderhaus
 import * as THREE from './three.min.js';
-import * as MD from './w3d-models.js?v=62';
+import * as MD from './w3d-models.js?v=63';
 
 // ---------- Rauschen & Gelände ----------
 function hash(x, z) { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); }
@@ -38,17 +38,18 @@ export function H(x, z) {
 export function onIce(x, z) { return Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r; }
 
 // Statische Gruppen nach Material zusammenführen (weniger Draw-Calls, flüssiger auf dem Handy)
+function matKey(m) { const c = x => x ? x.getHexString() : '-'; return [m.type, c(m.color), c(m.emissive), m.emissiveIntensity, m.map ? m.map.uuid : '-', m.normalMap ? m.normalMap.uuid : '-', m.emissiveMap ? m.emissiveMap.uuid : '-', m.roughness, m.metalness, m.transparent, m.opacity, m.side, m.vertexColors, m.flatShading, m.wireframe, m.depthWrite].join('|'); }
 export function mergeStatic(group) {
   group.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(group.matrixWorld).invert(), buckets = new Map(), keep = [];
   group.traverse(o => {
     if (!o.isMesh || o.isInstancedMesh || o.userData.keep) return;
     const mat = o.material; if (Array.isArray(mat)) return;
-    if (!buckets.has(mat)) buckets.set(mat, []);
-    buckets.get(mat).push(o);
+    const key = matKey(mat); let b = buckets.get(key); if (!b) { b = [mat]; buckets.set(key, b); }
+    b.push(o);
   });
   const out = new THREE.Group();
-  for (const [mat, meshes] of buckets) {
+  for (const [, arr] of buckets) { const mat = arr[0], meshes = arr.slice(1);
     const pos = [], nor = [], uv = [], col = [], vc = !!mat.vertexColors;
     for (const m of meshes) {
       const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
