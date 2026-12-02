@@ -1,13 +1,13 @@
 // Wichtel 3D – Das Leben im Wichteldorf
 import * as THREE from './three.min.js';
-import { makeTextures } from './w3d-tex.js?v=80';
-import * as MD from './w3d-models.js?v=80';
-import * as W from './w3d-world.js?v=80';
-import { Particles, Footprints, candyFly } from './w3d-fx.js?v=80';
-import * as TR from './w3d-travel.js?v=80';
-import * as CH from './w3d-chars.js?v=80';
-import * as MALL from './w3d-mall.js?v=80';
-import * as TRE from './w3d-treasure.js?v=80';
+import { makeTextures } from './w3d-tex.js?v=81';
+import * as MD from './w3d-models.js?v=81';
+import * as W from './w3d-world.js?v=81';
+import { Particles, Footprints, candyFly } from './w3d-fx.js?v=81';
+import * as TR from './w3d-travel.js?v=81';
+import * as CH from './w3d-chars.js?v=81';
+import * as MALL from './w3d-mall.js?v=81';
+import * as TRE from './w3d-treasure.js?v=81';
 
 const $ = s => document.querySelector(s);
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -2424,9 +2424,11 @@ buildGondel(); setTimeout(fwBtn, 800);
 
 // ================= Übersicht: ein Menü-Knopf statt vieler =================
 function quickBtn() { if ($('#quickBtn')) return; const b = document.createElement('button'); b.id = 'quickBtn'; b.className = 'card icon'; b.textContent = '⭐'; b.setAttribute('aria-label', 'Mehr'); b.style.cssText = 'position:fixed;right:14px;bottom:150px;z-index:25;width:54px;height:54px;border-radius:50%;font-size:1.5rem'; document.body.appendChild(b); b.onclick = quickMenu; }
-function quickMenu() { if (P.mode === 'ui') return; const it = [['map', '🗺️ Karte'], ['ideen', '🧭 Was kann ich machen?']]; if (S.phone) it.push(['phone', '📱 Handy']); if (S.pw && POWERS.some(w => w[4] && S.pw[w[0]])) it.push(['pow', '⚡ Superkräfte']); if (Object.values(S.fw || {}).some(n => n > 0)) it.push(['fw', '🎆 Feuerwerk zünden']); if (S.pet) it.push(['pet', '🐾 Haustier-Fähigkeit']); it.push(['ach', '🏆 Erfolge'], ['save', '💾 Spielstand sichern']);
+function quickMenu() { if (P.mode === 'ui') return; const it = [['map', '🗺️ Karte'], ['ideen', '🧭 Was kann ich machen?']]; if (S.phone) it.push(['phone', '📱 Handy']); if (S.pw && POWERS.some(w => w[4] && S.pw[w[0]])) it.push(['pow', '⚡ Superkräfte']); if (Object.values(S.fw || {}).some(n => n > 0)) it.push(['fw', '🎆 Feuerwerk zünden']); if (S.pet) it.push(['pet', '🐾 Haustier-Fähigkeit']); it.push(['zeit', '⏩ Zeit vorspulen'], ['ach', '🏆 Erfolge'], ['save', '💾 Spielstand sichern']);
   const p = panel(`<h2>⭐ Menü</h2><div class="shop">${it.map(([k, n]) => `<button class="buy" data-q="${k}">${n}</button>`).join('')}</div><button class="btn ghost" data-close>Zu</button>`);
-  p.addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; const k = b.dataset.q; if (k !== 'ideen' && k !== 'ach' && k !== 'phone' && k !== 'pow') closePanel(); ({ map: () => toggleMap(), ideen: ideasPanel, phone: () => { closePanel(); phoneOpen(); }, pow: () => { closePanel(); powMenu(); }, fw: fwLaunch, pet: petSkill, ach: achPanel, save: exportSave })[k](); }); }
+  p.addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; const k = b.dataset.q; if (k !== 'ideen' && k !== 'ach' && k !== 'phone' && k !== 'pow' && k !== 'zeit') closePanel(); ({ zeit: timePanel, map: () => toggleMap(), ideen: ideasPanel, phone: () => { closePanel(); phoneOpen(); }, pow: () => { closePanel(); powMenu(); }, fw: fwLaunch, pet: petSkill, ach: achPanel, save: exportSave })[k](); }); }
+function timePanel() { const p = panel(`<h2>⏩ Zeit vorspulen</h2><p>Jetzt ist es ${String(Math.floor(gameHour())).padStart(2, '0')}:${String(Math.floor(gameHour() % 1 * 60)).padStart(2, '0')} Uhr.</p><div class="shop">${[[7, '🌅 Morgen (7:00)'], [12, '☀️ Mittag (12:00)'], [17, '🌇 Abend (17:00)'], [22, '🌙 Nacht (22:00)'], [1, '🌌 Mitternacht (1:00)']].map(([h, n]) => `<button class="buy" data-h="${h}">${n}</button>`).join('')}</div><button class="btn ghost" data-close>Zu</button>`);
+  p.addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (!b) return; const h = +b.dataset.h; closePanel(); fade(() => { dayT = (((h - 6) % 24 + 24) % 24) / 24 + .001; S.dayT = dayT; }); toast('⏩ Die Zeit fliegt … jetzt ist es ' + h + ':00 Uhr.', 2500); save(); }); }
 function exportSave() { const blob = new Blob([JSON.stringify(S)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'wichtel3d-spielstand-' + today() + '.json'; a.click(); toast('💾 Spielstand als Datei gespeichert.', 2500); }
 // ================= Was kann ich als Nächstes machen? =================
 function ideas() { const L = [], add = (ok, t) => { if (ok) L.push(t); };
@@ -2912,7 +2914,7 @@ function frame(now) {
   // Tag/Nacht (Polarnacht mit kurzer Dämmerung)
   fpsAcc += now - (PREVF || now); PREVF = now; fpsN++; if (fpsAcc > 2000 && !TEST) { const fps = fpsN * 1000 / fpsAcc; fpsAcc = 0; fpsN = 0; QUAL.fps = fps; const np = fps < 48 ? Math.max(PRMIN, PR - .15) : fps > 57 ? Math.min(PRMAX, PR + .1) : PR; if (Math.abs(np - PR) > .01) { PR = np; renderer.setPixelRatio(PR); fit(); if (composer) { composer.setPixelRatio(PR); composer.setSize(innerWidth, innerHeight); } } QUAL.slow = PR <= PRMIN + .01 && fps < 40 ? Math.min(3, QUAL.slow + 1) : fps > 52 ? Math.max(0, QUAL.slow - 1) : QUAL.slow; renderer.shadowMap.autoUpdate = QUAL.slow < 2; }
   if (!renderer.shadowMap.autoUpdate) { QUAL.f = (QUAL.f || 0) + 1; if (QUAL.f % 3 === 0) renderer.shadowMap.needsUpdate = true; }
-  dayT = (dayT + dt / 1440) % 1; S.dayT = dayT; const day = Math.pow(Math.max(0, Math.sin(dayT * Math.PI * 2)), 1.2) * .8; DAYV = day;
+  dayT = (dayT + dt / 720) % 1; S.dayT = dayT; const day = Math.pow(Math.max(0, Math.sin(dayT * Math.PI * 2)), 1.2) * .8; DAYV = day;
   sky.material.uniforms.uTime.value = T; sky.material.uniforms.uNight.value = 1 - day; { const u = sky.material.uniforms.uAur; if (u) { const tg = WX.kind === 'nordlicht' ? 2.6 : WX.kind === 'klar' ? 1.1 : WX.kind === 'sturm' || WX.kind === 'nebel' ? 0 : .5; u.value += (tg - u.value) * Math.min(1, dt * .3); } }
   const SEL = Math.sin(dayT * Math.PI * 2) * .55, SAZ = dayT * Math.PI * 2 + 1.1; SUNDIR.set(Math.cos(SAZ) * Math.cos(SEL), Math.sin(SEL), Math.sin(SAZ) * Math.cos(SEL));
   { const U = sky.material.uniforms; if (U.uSun) { U.uSun.value.copy(SUNDIR); const ct = { klar: 0, nordlicht: .05, leicht: .55, schnee: .8, sturm: 1, nebel: .95 }[WX.kind] ?? .5; U.uCloud.value += (ct - U.uCloud.value) * Math.min(1, dt * .2); } }
