@@ -2,7 +2,7 @@
 import * as THREE from './three.min.js';
 import { GLTFLoader } from './pp-GLTFLoader.js';
 import * as SU from './pp-SkeletonUtils.js';
-import * as MD from './w3d-models.js?v=55';
+import * as MD from './w3d-models.js?v=56';
 
 const A = { man: null, woman: null, anims: null, fox: null };
 export let ready = false;
@@ -85,10 +85,44 @@ function attach(model, b, obj, wp) {
   b.add(obj);
 }
 
+// wie attach, behält aber Drehung und Grösse des Objekts (für Kostüm-Teile)
+function attachKeep(model, b, obj, wp) { model.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(b.matrixWorld).invert(); const m = new THREE.Matrix4().compose(wp, obj.quaternion.clone(), obj.scale.clone()); m.premultiply(inv); m.decompose(obj.position, obj.quaternion, obj.scale); b.add(obj); }
 const COAT = { coatRed: 0xa8161c, coatGreen: 0x2a6a3e, coatBlue: 0x2c4c8c };
 // ---------- Wichtel ----------
+// Lustige Kostüme aus dem Kleiderladen
+export const COSTUMES = [
+  ['klaus', 'Samichlaus', 80, 0xb01018, 0xb01018, 0xc4161c], ['apfel', 'Apfel-Mütze', 25, null, null, 'none'], ['rentier', 'Rentier-Geweih', 30, 0x7a5232, null, 0x7a5232],
+  ['eisbaer', 'Eisbär-Anzug', 60, 0xf4f4f0, 0xf4f4f0, 'none'], ['pinguin', 'Pinguin-Kostüm', 60, 0x16161a, 0x16161a, 'none'], ['pizza', 'Pizza-Mütze', 30, null, null, 'none'],
+  ['banane', 'Bananen-Anzug', 50, 0xf2d21a, 0xf2d21a, 'none'], ['dino', 'Dino-Kostüm', 70, 0x3a9a3a, 0x3a9a3a, 'none'], ['astronaut', 'Astronaut', 120, 0xeeeeee, 0xdddddd, 'none'],
+  ['ritter', 'Ritter-Rüstung', 100, 0x9aa0a8, 0x7a8088, 'none'], ['pirat', 'Pirat', 60, 0x2a1a14, 0x5a3a24, 'none'], ['koch', 'Koch', 40, 0xf4f4f0, 0x2a2a2a, 'none'],
+  ['detektiv', 'Detektiv wie Lasse', 50, 0x7a5a3a, 0x4a3a2a, 'none'], ['held', 'Superheld mit Umhang', 90, 0x2a4ad8, 0xc4161c, 0x2a4ad8], ['ninja', 'Ninja', 70, 0x111114, 0x111114, 'none'],
+  ['clown', 'Clown', 45, 0xe83a8a, 0x2a8ad8, 0xf2d21a], ['kaese', 'Käse-Anzug', 55, 0xf2c84a, 0xf2c84a, 'none'], ['pyjama', 'Pyjama mit Bommel', 35, 0x9ac8f0, 0x9ac8f0, 0x9ac8f0], ['glitzer', 'Glitzer-Anzug', 150, 0xd8b030, 0xd8b030, 0xd8b030]];
+function addCostume(r, head, hat, H, S, id) {
+  const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .8, ...o }), on = (obj, p, b = head) => { obj.scale.multiplyScalar(S); attachKeep(r.model, b, obj, p); obj.traverse(m => { if (m.isMesh) m.castShadow = true; }); return obj; };
+  const top = new THREE.Vector3(0, (H - .02) * S, 0), sp = bone(r.model, 'spine_03'), pel = bone(r.model, 'pelvis');
+  if (id === 'klaus') { const b = new THREE.Mesh(new THREE.SphereGeometry(.1, 16, 12), M(0xffffff, { roughness: 1 })); b.scale.set(1.2, 1.7, .8); on(b, new THREE.Vector3(0, (H - .26) * S, .1 * S)); }
+  if (id === 'apfel') { const a = new THREE.Mesh(new THREE.SphereGeometry(.13, 18, 14), M(0xd8202a, { roughness: .4 })); a.scale.y = .85; on(a, new THREE.Vector3(0, (H + .03) * S, 0)); const st = new THREE.Mesh(new THREE.CylinderGeometry(.008, .01, .06, 6), M(0x5a3a1a)); on(st, new THREE.Vector3(0, (H + .16) * S, 0)); const lf = new THREE.Mesh(new THREE.SphereGeometry(.035, 8, 6), M(0x3a9a3a)); lf.scale.set(1.6, .3, .8); on(lf, new THREE.Vector3(.04 * S, (H + .17) * S, 0)); }
+  if (id === 'rentier') { for (const s of [-1, 1]) { const g = new THREE.Group(), am = M(0x8a6a3a); const m1 = new THREE.Mesh(new THREE.CylinderGeometry(.008, .012, .2, 6), am); m1.position.y = .1; g.add(m1); for (const [y, a] of [[.1, .9], [.16, -.8]]) { const br = new THREE.Mesh(new THREE.CylinderGeometry(.006, .008, .09, 6), am); br.position.set(Math.sin(a) * .04, y + .03, 0); br.rotation.z = -a; g.add(br); } g.rotation.z = -s * .4; on(g, new THREE.Vector3(s * .07 * S, (H + .02) * S, 0)); } const n = new THREE.Mesh(new THREE.SphereGeometry(.025, 10, 8), M(0xff2020, { emissive: 0xff0000, emissiveIntensity: .6 })); on(n, new THREE.Vector3(0, (H - .15) * S, .12 * S)); }
+  if (id === 'eisbaer' || id === 'pinguin' || id === 'dino' || id === 'kaese' || id === 'banane') { const hood = new THREE.Mesh(new THREE.SphereGeometry(.15, 16, 12, 0, Math.PI * 2, 0, Math.PI * .66), M(id === 'eisbaer' ? 0xf4f4f0 : id === 'pinguin' ? 0x16161a : id === 'dino' ? 0x3a9a3a : id === 'kaese' ? 0xf2c84a : 0xf2d21a, { roughness: 1 })); on(hood, new THREE.Vector3(0, (H - .07) * S, -.01 * S)); }
+  if (id === 'eisbaer') for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(.04, 10, 8), M(0xf4f4f0)); on(e, new THREE.Vector3(s * .1 * S, (H + .03) * S, 0)); }
+  if (id === 'pinguin') { const bk = new THREE.Mesh(new THREE.ConeGeometry(.03, .08, 8), M(0xf0a020)); bk.rotation.x = Math.PI / 2; on(bk, new THREE.Vector3(0, (H - .02) * S, .13 * S)); if (sp) { const bel = new THREE.Mesh(new THREE.SphereGeometry(.12, 14, 10), M(0xffffff)); bel.scale.set(1, 1.4, .4); on(bel, new THREE.Vector3(0, H * .72 * S, .1 * S), sp); } }
+  if (id === 'dino' && sp) { for (let i = 0; i < 5; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(.05, .14, 6), M(0xf0a020)); c.rotation.x = -.9; on(c, new THREE.Vector3(0, (H - .05 - i * .12) * S, (-.15 - i * .015) * S), i < 1 ? head : sp); } if (pel) { const tl = new THREE.Mesh(new THREE.ConeGeometry(.1, .55, 10), M(0x3a9a3a)); tl.rotation.x = -Math.PI / 2 - .35; on(tl, new THREE.Vector3(0, H * .47 * S, -.36 * S), pel); } }
+  if (id === 'kaese' && sp) for (let i = 0; i < 5; i++) { const h = new THREE.Mesh(new THREE.CircleGeometry(.03 + (i % 2) * .015, 10), M(0xc89a2a)); on(h, new THREE.Vector3(((i % 3) - 1) * .07 * S, (H * .62 + (i % 2) * .1) * S, .135 * S), sp); }
+  if (id === 'banane') { const tip = new THREE.Mesh(MD.bentCone(.05, .2, .08), M(0x5a4a1a)); on(tip, new THREE.Vector3(0, (H + .04) * S, 0)); }
+  if (id === 'pizza') { const sh = new THREE.Shape(); sh.moveTo(-.14, 0); sh.lineTo(.14, 0); sh.lineTo(0, .3); sh.closePath(); const sl = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: .025, bevelEnabled: false }), M(0xf2c04a)); for (const [x, y] of [[-.05, .06], [.05, .07], [0, .15]]) { const pp = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, .01, 10), M(0xb02a1a)); pp.rotation.x = Math.PI / 2; pp.position.set(x, y, .028); sl.add(pp); } const cr = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, .3, 8), M(0xc8803a)); cr.rotation.z = Math.PI / 2; cr.position.y = .0; sl.add(cr); sl.rotation.x = -.3; on(sl, new THREE.Vector3(0, (H + .01) * S, -.02 * S)); }
+  if (id === 'astronaut') { const hl = new THREE.Mesh(new THREE.SphereGeometry(.2, 20, 16), M(0xcfeaff, { transparent: true, opacity: .42, roughness: .05, metalness: .5, depthWrite: false })); on(hl, new THREE.Vector3(0, (H - .13) * S, .01 * S)); if (sp) { const bp = new THREE.Mesh(MD.roundBox(.24, .3, .12, .03), M(0xdddddd)); on(bp, new THREE.Vector3(0, H * .7 * S, -.16 * S), sp); } }
+  if (id === 'ritter') { const hm = new THREE.Mesh(new THREE.CylinderGeometry(.14, .14, .24, 18, 1, true), M(0xb8c0c8, { metalness: .9, roughness: .3, side: THREE.DoubleSide })); on(hm, new THREE.Vector3(0, (H - .1) * S, 0)); const tp = new THREE.Mesh(new THREE.SphereGeometry(.14, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), M(0xb8c0c8, { metalness: .9, roughness: .3 })); on(tp, new THREE.Vector3(0, (H + .02) * S, 0)); const pl = new THREE.Mesh(new THREE.SphereGeometry(.03, 8, 6), M(0xc4161c)); on(pl, new THREE.Vector3(0, (H + .17) * S, 0)); }
+  if (id === 'pirat') { const ph = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, .07, 3), M(0x111111)); on(ph, new THREE.Vector3(0, (H + .03) * S, 0)); const sk = new THREE.Mesh(new THREE.CircleGeometry(.03, 10), M(0xffffff)); on(sk, new THREE.Vector3(0, (H + .04) * S, .12 * S)); const pt = new THREE.Mesh(new THREE.CircleGeometry(.03, 10), M(0x111111)); on(pt, new THREE.Vector3(.04 * S, (H - .12) * S, .125 * S)); }
+  if (id === 'koch') { const c1 = new THREE.Mesh(new THREE.CylinderGeometry(.11, .1, .14, 16), M(0xffffff, { roughness: 1 })); on(c1, new THREE.Vector3(0, (H + .04) * S, 0)); const c2 = new THREE.Mesh(new THREE.SphereGeometry(.15, 16, 10), M(0xffffff, { roughness: 1 })); c2.scale.y = .7; on(c2, new THREE.Vector3(0, (H + .15) * S, 0)); }
+  if (id === 'detektiv') { const cp = new THREE.Mesh(new THREE.SphereGeometry(.13, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), M(0x8a6a4a)); on(cp, new THREE.Vector3(0, (H - .03) * S, 0)); for (const z of [-1, 1]) { const br = new THREE.Mesh(new THREE.SphereGeometry(.07, 10, 6), M(0x8a6a4a)); br.scale.set(1, .2, 1); on(br, new THREE.Vector3(0, (H - .03) * S, z * .12 * S)); } }
+  if (id === 'held') { const mk = new THREE.Mesh(new THREE.CylinderGeometry(.128, .128, .05, 18, 1, true), M(0x111111, { side: THREE.DoubleSide })); on(mk, new THREE.Vector3(0, (H - .11) * S, 0)); if (sp) { const cp2 = new THREE.Mesh(new THREE.PlaneGeometry(.38, .6, 1, 4), M(0xc4161c, { side: THREE.DoubleSide })); cp2.rotation.x = .12; on(cp2, new THREE.Vector3(0, H * .55 * S, -.16 * S), sp); } }
+  if (id === 'ninja') { const bd = new THREE.Mesh(new THREE.SphereGeometry(.135, 16, 12), M(0x111114)); on(bd, new THREE.Vector3(0, (H - .1) * S, -.005 * S)); const slit = new THREE.Mesh(new THREE.PlaneGeometry(.14, .035), M(0xd8a080)); on(slit, new THREE.Vector3(0, (H - .11) * S, .136 * S)); const bnd = new THREE.Mesh(new THREE.TorusGeometry(.137, .01, 6, 24), M(0xc4161c)); bnd.rotation.x = Math.PI / 2; on(bnd, new THREE.Vector3(0, (H - .05) * S, 0)); }
+  if (id === 'clown') { const n = new THREE.Mesh(new THREE.SphereGeometry(.035, 12, 10), M(0xff1010, { roughness: .3 })); on(n, new THREE.Vector3(0, (H - .14) * S, .13 * S)); }
+  if (id === 'glitzer') r.model.traverse(m => { if (m.isMesh && m.material && m.material.color && !m.material.map) { m.material = m.material.clone(); m.material.metalness = .8; m.material.roughness = .25; } });
+}
 export function makeWichtel(o = {}) {
   o = Object.assign({}, o, { female: false }); // alle Wichtel sind Männer
+  const CO = o.costume && COSTUMES.find(c => c[0] === o.costume); if (CO) { if (CO[3] != null) o.coat = CO[3]; if (CO[4] != null) o.pants = CO[4]; if (typeof CO[5] === 'number') o.hat = CO[5]; if (CO[0] === 'klaus') o.beard = false; }
   const src = o.female ? A.woman : A.man, S = .74;
   const r = rig(src, A.clips, S);
   const H = o.female ? 1.767 : 1.81, X = o.female ? .834 : .929;
@@ -139,6 +173,7 @@ export function makeWichtel(o = {}) {
   play(r, 'Idle_Loop', 0);
   r.mixer.setTime(Math.random() * 3);
   const dummy = () => new THREE.Object3D();
+  if (CO) { if (CO[5] === 'none') hat.visible = false; try { addCostume(r, head, hat, H, S, CO[0]); } catch (e) { console.warn(e); } }
   root.userData = { rig: r, body, head, hat, face, legs: [dummy(), dummy()], arms: [dummy(), dummy()], t: 0 };
   root.userData.rig.root = root; RIGS.add(r);
   return root;

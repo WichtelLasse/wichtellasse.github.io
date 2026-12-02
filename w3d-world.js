@@ -1,6 +1,6 @@
 // Welt: Gelände, Himmel, Dorf, Wald, Kollisionen, Kinderhaus
 import * as THREE from './three.min.js';
-import * as MD from './w3d-models.js?v=55';
+import * as MD from './w3d-models.js?v=56';
 
 // ---------- Rauschen & Gelände ----------
 function hash(x, z) { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); }
@@ -374,12 +374,12 @@ export function buildKidHouse(v = 0) {
 // ---------- Begehbare Häuser (Innenräume) ----------
 function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
 export function buildInterior(type, name) {
-  const scene = new THREE.Scene(), colliders = [], circles = [], W2 = 9, D2 = 7, HH = 4.2;
+  const scene = new THREE.Scene(), colliders = [], circles = [], W2 = type === 'mall' ? 14 : 9, D2 = type === 'mall' ? 10 : 7, HH = type === 'mall' ? 5.5 : 4.2;
   scene.background = new THREE.Color(0x1a120c); scene.fog = new THREE.Fog(0x1a120c, 20, 40);
   const floorMat = new THREE.MeshStandardMaterial({ map: MD.T.wood.clone(), roughness: .6 }); floorMat.map.repeat.set(5, 4); floorMat.map.needsUpdate = true;
   const fl = new THREE.Mesh(new THREE.PlaneGeometry(W2 * 2, D2 * 2), floorMat); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; scene.add(fl);
   const HS = /^[nh]x?\d/.test(type) ? [...type].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) : 0;
-  const wallKey = { markt: 'woodCream', baeckerei: 'brick', werkstatt: 'wood', schule: 'woodCream', post: 'woodBlue', cafe: 'woodCream', bib: 'wood', home: 'woodRed' }[type] || (HS ? ['woodCream', 'woodBlue', 'woodRed', 'wood', 'brick'][HS % 5] : 'wood');
+  const wallKey = { bank: 'woodCream', juwelier: 'woodBlue', polizei: 'woodBlue', mall: 'woodCream', markt: 'woodCream', baeckerei: 'brick', werkstatt: 'wood', schule: 'woodCream', post: 'woodBlue', cafe: 'woodCream', bib: 'wood', home: 'woodRed' }[type] || (HS ? ['woodCream', 'woodBlue', 'woodRed', 'wood', 'brick'][HS % 5] : 'wood');
   const wm = new THREE.MeshStandardMaterial({ map: MD.T[wallKey].clone(), roughness: .85 }); wm.map.repeat.set(4, 1.4); wm.map.needsUpdate = true;
   const wall = (x, z, w, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, HH), wm); m.position.set(x, HH / 2, z); m.rotation.y = ry; m.receiveShadow = true; scene.add(m); };
   wall(0, -D2, W2 * 2, 0); wall(0, D2, W2 * 2, Math.PI); wall(-W2, 0, D2 * 2, Math.PI / 2); wall(W2, 0, D2 * 2, -Math.PI / 2);
@@ -475,6 +475,44 @@ export function buildInterior(type, name) {
     const bed = new THREE.Group(); const fr = box(2, .5, 3, wd); fr.position.y = .25; bed.add(fr); const mt = box(1.8, .3, 2.8, new THREE.MeshStandardMaterial({ map: MD.T.knit, roughness: 1 })); mt.position.y = .6; bed.add(mt); add(bed, 6.8, 0, 3.6, 0, true, 1.1, 1.6);
     const rug = new THREE.Mesh(new THREE.CircleGeometry(2.2, 32), new THREE.MeshStandardMaterial({ color: pal[(HS + 2) % 5], roughness: 1 })); rug.rotation.x = -Math.PI / 2; rug.position.set(-2, .02, 1); scene.add(rug);
     station.set(-2, 0, 2.6); stationLabel = '☕ Plaudern und Kakao trinken'; host.set(-2, 0, -.4);
+  }
+  const metal = new THREE.MeshStandardMaterial({ color: 0xb8c0c8, metalness: .85, roughness: .3 }), glass = new THREE.MeshStandardMaterial({ color: 0xcfeaff, transparent: true, opacity: .28, roughness: .05, metalness: .1 }), goldM = new THREE.MeshStandardMaterial({ color: 0xffc83a, metalness: 1, roughness: .25, emissive: 0x3a2400 });
+  const poster = (txt, sub, col) => canvasTex(256, 320, g => { g.fillStyle = '#f2e6c8'; g.fillRect(0, 0, 256, 320); g.fillStyle = col || '#8a1a1a'; g.font = 'bold 40px Georgia'; g.textAlign = 'center'; g.fillText(txt, 128, 52); g.fillStyle = '#3a2a1a'; g.beginPath(); g.arc(128, 150, 52, 0, 7); g.fill(); g.fillRect(70, 190, 116, 60); g.fillStyle = '#111'; g.fillRect(84, 136, 88, 16); g.fillStyle = '#3a2a1a'; g.font = 'bold 22px Georgia'; g.fillText(sub, 128, 292); });
+  if (type === 'bank') {
+    const counter = box(10, 1.2, 1, wood); add(counter, 0, .6, -3.2, 0, true, 5.1, .6); for (const x of [-3, 0, 3]) { const gl = box(2.6, 1.3, .06, glass); gl.position.set(x, 1.85, -3.2); scene.add(gl); }
+    const vault = new THREE.Group(); const vd = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, .35, 32), metal); vd.rotation.x = Math.PI / 2; vault.add(vd); for (let i = 0; i < 6; i++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(.12, 1.2, .12), metal); sp.position.z = .3; sp.rotation.z = i / 6 * Math.PI; vault.add(sp); } const hub = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, .3, 16), goldM); hub.rotation.x = Math.PI / 2; hub.position.z = .35; vault.add(hub); add(vault, 5.5, 1.9, -D2 + .25, 0, false); anim.push(t2 => { vault.children[0].rotation.y = 0; });
+    const atm = box(1, 1.9, .7, new THREE.MeshStandardMaterial({ color: 0x2a4a7a, metalness: .4, roughness: .4 })); add(atm, -7.6, .95, 3.5, Math.PI / 2, true, .5, .5); const scr = new THREE.Mesh(new THREE.PlaneGeometry(.55, .4), new THREE.MeshBasicMaterial({ map: canvasTex(128, 96, g => { g.fillStyle = '#0a3a6a'; g.fillRect(0, 0, 128, 96); g.fillStyle = '#9fd8ff'; g.font = 'bold 22px system-ui'; g.fillText('BANKOMAT', 8, 40); g.fillText('🍬 ...', 8, 76); }) })); scr.position.set(-7.24, 1.35, 3.5); scr.rotation.y = Math.PI / 2; scene.add(scr);
+    for (let i = 0; i < 5; i++) { const bag = new THREE.Mesh(new THREE.SphereGeometry(.28, 12, 8), new THREE.MeshStandardMaterial({ color: 0x8a6a3e, roughness: 1 })); bag.scale.y = 1.2; bag.position.set(3 + i * .55, .3, -D2 + .6); scene.add(bag); const coin = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, .04, 14), goldM); coin.position.set(3.2 + i * .5, .72, -D2 + .55); scene.add(coin); }
+    station.set(0, 0, -2); stationLabel = '🏦 Am Schalter: Konto, Sparen, Kredit'; host.set(0, 0, -4.4);
+    spots.push({ pos: new THREE.Vector3(-6.8, 0, 3.5), label: '🏧 Bankomat: Geld abheben oder einzahlen', act: 'bank' }, { pos: new THREE.Vector3(5.5, 0, -5.2), label: '🔒 Die grosse Tresortür ansehen', act: 'tresor' });
+  }
+  if (type === 'juwelier') {
+    const gems = [[0x5ad8ff, 'diamant'], [0xd8202a, 'rubin'], [0x2ad85a, 'smaragd'], [0x3a5ad8, 'saphir']];
+    for (let k = 0; k < 4; k++) { const cx = -6 + k * 4, g = new THREE.Group(); const base = box(2.6, 1, 1.2, dark); base.position.y = .5; g.add(base); const top = box(2.6, .7, 1.2, glass); top.position.y = 1.35; g.add(top); const [col] = gems[k];
+      for (let j = 0; j < 3; j++) { const gm = new THREE.Mesh(j === 1 && k === 3 ? new THREE.TorusGeometry(.12, .035, 8, 18) : new THREE.OctahedronGeometry(.13), new THREE.MeshStandardMaterial({ color: j === 1 && k === 3 ? 0xffc83a : col, metalness: .3, roughness: .05, emissive: col, emissiveIntensity: .35 })); gm.position.set(-.8 + j * .8, 1.18, 0); g.add(gm); anim.push(t2 => { gm.rotation.y = t2 + j; }); }
+      add(g, cx, 0, -3.5, 0, true, 1.35, .65); spots.push({ pos: new THREE.Vector3(cx, 0, -2.3), label: '💎 Schmuck ansehen und kaufen', act: 'jewel', k }); }
+    const crown = new THREE.Group(); const band = new THREE.Mesh(new THREE.CylinderGeometry(.35, .35, .3, 20, 1, true), goldM); band.material.side = THREE.DoubleSide; crown.add(band); for (let i = 0; i < 6; i++) { const sp = new THREE.Mesh(new THREE.ConeGeometry(.07, .25, 6), goldM); const a = i / 6 * 6.28; sp.position.set(Math.cos(a) * .35, .25, Math.sin(a) * .35); crown.add(sp); } const pd = box(.9, 1.2, .9, dark); add(pd, 0, .6, 2, 0, true, .5, .5); const gc = box(1, 1, 1, glass); gc.position.set(0, 1.7, 2); scene.add(gc); crown.position.set(0, 1.45, 2); scene.add(crown); anim.push(t2 => { crown.rotation.y = t2 * .6; });
+    const safe = box(1.4, 1.8, 1, metal); add(safe, 7.6, .9, -5.6, 0, true, .8, .6); station.set(0, 0, 3.6); stationLabel = '👑 Die Krone ansehen'; host.set(4, 0, -5);
+  }
+  if (type === 'polizei') {
+    const desk = box(3.2, 1, 1.4, wood); add(desk, 2.5, .5, -3.5, 0, true, 1.7, .8); const lampP = new THREE.Mesh(new THREE.SphereGeometry(.18, 10, 8), new THREE.MeshStandardMaterial({ color: 0x3a6ad8, emissive: 0x2a5ad8, emissiveIntensity: 2 })); lampP.position.set(3.6, 1.2, -3.5); scene.add(lampP); anim.push(t2 => { lampP.material.emissiveIntensity = (Math.sin(t2 * 6) > 0) ? 3 : .3; });
+    for (const cz of [-4.5, -.5]) { for (let i = 0; i < 9; i++) { const bar = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, HH, 6), metal); bar.position.set(-5, HH / 2, cz - 1.6 + i * .4); scene.add(bar); } const bench = box(2.6, .45, .7, wood); add(bench, -7.8, .23, cz, Math.PI / 2, false); } colliders.push({ x: -5, z: -2.5, hw: .1, hd: 4.2, ry: 0 });
+    const names = [['GESUCHT', 'Räuber Rolf', '#8a1a1a'], ['GESUCHT', 'Die Bande', '#8a1a1a'], ['VERMISST', 'Katze Mimi', '#1a3a8a']];
+    names.forEach(([a, b, c], i) => { const pp = new THREE.Mesh(new THREE.PlaneGeometry(1, 1.25), new THREE.MeshStandardMaterial({ map: poster(a, b, c), roughness: .9 })); pp.position.set(-1.5 + i * 1.3, 2.3, -D2 + .03); scene.add(pp); });
+    station.set(2.5, 0, -2.1); stationLabel = '👮 Mit dem Polizeichef reden'; host.set(2.5, 0, -5);
+    spots.push({ pos: new THREE.Vector3(-.2, 0, -5.4), label: '📋 Fahndungsplakate lesen', act: 'fahndung' });
+  }
+  if (type === 'mall') {
+    const zone = (x, txt, col) => { const s = new THREE.Mesh(new THREE.PlaneGeometry(5, 1), new THREE.MeshBasicMaterial({ map: canvasTex(512, 102, g => { g.fillStyle = col; g.fillRect(0, 0, 512, 102); g.fillStyle = '#fff'; g.font = 'bold 56px Georgia'; g.textAlign = 'center'; g.fillText(txt, 256, 70); }) })); s.position.set(x, HH - .8, -D2 + .05); scene.add(s); };
+    zone(-9, 'Kleider', '#8a2a6a'); zone(0, 'Food-Court', '#a8501a'); zone(9, 'Spielwaren', '#2a5a9a');
+    const cols = [0xc4161c, 0xf2d21a, 0x2a6ad8, 0x2f8a4e, 0xffffff, 0x1a1a1a, 0xe87a1a, 0x9a3ad8];
+    for (let r = 0; r < 2; r++) { const rack = new THREE.Group(); const bar = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, 3.2, 8), metal); bar.rotation.z = Math.PI / 2; bar.position.y = 1.9; rack.add(bar); for (const s of [-1.5, 1.5]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, 1.9, 8), metal); p.position.set(s, .95, 0); rack.add(p); } for (let i = 0; i < 7; i++) { const c = box(.35, .9, .12, new THREE.MeshStandardMaterial({ color: cols[(i + r * 3) % 8], roughness: .9 })); c.position.set(-1.3 + i * .43, 1.4, 0); rack.add(c); } add(rack, -10, 0, -6 + r * 3.5, 0, true, 1.7, .3); }
+    const mirror = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 2.4), new THREE.MeshStandardMaterial({ color: 0xdfe8f0, metalness: 1, roughness: .05 })); mirror.position.set(-W2 + .05, 1.4, 1); mirror.rotation.y = Math.PI / 2; scene.add(mirror);
+    const fc = box(6, 1.1, 1.2, wood); add(fc, 0, .55, -7.2, 0, true, 3.1, .7); for (let i = 0; i < 3; i++) { const t3 = new THREE.Group(); const tp = new THREE.Mesh(new THREE.CylinderGeometry(.8, .8, .08, 20), wood); tp.position.y = .85; t3.add(tp); const lg = new THREE.Mesh(new THREE.CylinderGeometry(.08, .1, .85, 8), metal); lg.position.y = .42; t3.add(lg); add(t3, -2.5 + i * 2.5, 0, -2, 0, true, .8, .8); }
+    const menu = new THREE.Mesh(new THREE.PlaneGeometry(3, 1.6), new THREE.MeshBasicMaterial({ map: canvasTex(384, 205, g => { g.fillStyle = '#1a120c'; g.fillRect(0, 0, 384, 205); g.fillStyle = '#ffd27a'; g.font = 'bold 26px system-ui'; ['🍕 Pizza', '🌭 Bratwurst', '🧀 Raclette', '🍦 Glace', '☕ Kakao'].forEach((s, i) => g.fillText(s, 20, 36 + i * 38)); }) })); menu.position.set(0, 2.6, -D2 + .06); scene.add(menu);
+    for (let s = 0; s < 2; s++) { const sh = new THREE.Group(); const b2 = box(.6, 2.4, 3.2, wood); b2.position.y = 1.2; sh.add(b2); for (let i = 0; i < 8; i++) { const toy = new THREE.Mesh(i % 2 ? new THREE.SphereGeometry(.18, 10, 8) : new THREE.BoxGeometry(.3, .3, .3), new THREE.MeshStandardMaterial({ color: cols[i], roughness: .5 })); toy.position.set(.35, .6 + Math.floor(i / 4) * .8, -1.1 + (i % 4) * .7); sh.add(toy); } add(sh, 12.6 - s * 3.6, 0, -5 + s * .2, Math.PI * (s ? 0 : 1) * 0, true, .4, 1.7); }
+    station.set(0, 0, -5.6); stationLabel = '🍕 Food-Court: bestellen und sofort essen'; host.set(0, 0, -8.4);
+    spots.push({ pos: new THREE.Vector3(-8, 0, -3), label: '👕 Kleider und Kostüme anschauen', act: 'kleider' }, { pos: new THREE.Vector3(-W2 + 1.4, 0, 1), label: '🪞 In den Spiegel schauen (Kostüm wechseln)', act: 'spiegel' }, { pos: new THREE.Vector3(10.5, 0, -3), label: '🧸 Spielwaren und Wichtel-Waffen', act: 'toys' });
   }
   // leuchtender Ring an der Arbeitsstelle
   const ring = new THREE.Mesh(new THREE.RingGeometry(.7, .9, 32), new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: .8, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.set(station.x, .04, station.z); scene.add(ring); anim.push(t => { ring.material.opacity = .5 + Math.sin(t * 4) * .3; });
