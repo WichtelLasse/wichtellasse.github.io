@@ -1,6 +1,6 @@
 // Wichtel 3D – Einkaufszentrum «Nordstern Center»: zwei Stockwerke, Rolltreppen, viele Läden, Leute
 import * as THREE from './three.min.js';
-import * as MD from './w3d-models.js?v=73';
+import * as MD from './w3d-models.js?v=74';
 
 const W = 26, D = 18, UP = 5, HH = 10.5;
 function tex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }

@@ -1,13 +1,13 @@
 // Wichtel 3D – Das Leben im Wichteldorf
 import * as THREE from './three.min.js';
-import { makeTextures } from './w3d-tex.js?v=73';
-import * as MD from './w3d-models.js?v=73';
-import * as W from './w3d-world.js?v=73';
-import { Particles, Footprints, candyFly } from './w3d-fx.js?v=73';
-import * as TR from './w3d-travel.js?v=73';
-import * as CH from './w3d-chars.js?v=73';
-import * as MALL from './w3d-mall.js?v=73';
-import * as TRE from './w3d-treasure.js?v=73';
+import { makeTextures } from './w3d-tex.js?v=74';
+import * as MD from './w3d-models.js?v=74';
+import * as W from './w3d-world.js?v=74';
+import { Particles, Footprints, candyFly } from './w3d-fx.js?v=74';
+import * as TR from './w3d-travel.js?v=74';
+import * as CH from './w3d-chars.js?v=74';
+import * as MALL from './w3d-mall.js?v=74';
+import * as TRE from './w3d-treasure.js?v=74';
 
 const $ = s => document.querySelector(s);
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -1929,7 +1929,7 @@ function rolfTalk() { const R = GANG.boss;
   p.querySelector('[data-hehl]').onclick = hehler;
   p.addEventListener('click', e => { if (e.target.closest('[data-join]')) { S.gang = 1; sayA(R, 'Willkommen in der Bande!'); sfx('rank'); save(); rolfTalk(); } const h = e.target.closest('[data-h]'); if (h) { S.gangJob = h.dataset.h; closePanel(); toast('🗺️ Auftrag: ' + ({ juwelier: 'Juwelier', bank: 'Bank', mall: 'Elektronikladen im Nordstern Center' })[S.gangJob] + '. Geh hin und brich ein!', 4000); save(); } }); }
 function hehler() { const PR = { ring: 30, rubin: 60, diamant: 80, krone: 120 }; S.jewels = S.jewels || {}; let sum = 0, n = 0; for (const [k, v] of Object.entries(S.jewels)) if (PR[k] && v > 0) { sum += PR[k] * v; n += v; S.jewels[k] = 0; } closePanel(); if (!n) { toast('🦹 «Du hast ja gar keinen Schmuck, Kleiner!»', 2500); return; } addCandy(sum); mayorEarn(Math.floor(sum / 4)); sfx('coin'); toast('💰 Der Hehler kauft ' + n + ' Schmuckstücke für ' + sum + ' 🍬. (Ein Teil geht heimlich an Bommel …)', 4500); save(); }
-function pileAct() { if (GANG.pileTag) GANG.pileTag.visible = false; if (!S.ev1) { S.ev1 = 1; addXP(40); S.notes = S.notes || []; S.notes.push('Beweis 1: Geheimer Brief von Bommel an Rolf.'); panel(`<h2>📜 Ein geheimer Brief!</h2><p class="say" style="font-family:Georgia,serif">«Rolf, alter Freund. Heute Nacht der Juwelier. Die Hälfte gehört wie immer mir. Die Polizei schicke ich in die andere Richtung. Verbrenn diesen Brief! – B.»</p><p>B. wie <b>Bommel</b>! Das ist ein Beweis!</p><button class="btn" data-close>Einstecken</button>`); save(); return; } const st = GANG.stolen.length; if (S.gang && !S.cop) { const take = Math.floor(GANG.stash / 3); if (!take) { toast('💰 Der Beutehaufen ist fast leer.', 2000); return; } GANG.stash -= take; addCandy(take); toast('💰 Dein Anteil an der Beute: ' + take + ' 🍬', 2600); return; }
+function pileAct() { if (GANG.pileTag) GANG.pileTag.visible = false; if (S.ev1 && !S.gang && !(GANG.boss && GANG.boss.caught)) { panel(`<h2>💰 Beutehaufen</h2><p class="say">✅ Den geheimen Brief von Bommel hast du schon (steht im Handy unter «🔎 Notizen und Beweise»).</p><p class="say">👉 <b>Nächster Schritt:</b> ${S.ev2 ? 'Du hast beide Beweise! Jetzt muss Bommel noch mächtiger werden (Stufe ' + mayorLv() + ' von 6, ab Stufe 5 geht es los), dann sammle 6 Verbündete und geh zum Polizeichef.' : 'Hol nachts (wenn die Securitys schlafen) Bommels <b>Geheimbuch</b> aus seinem Palast im Nordwesten.'}</p><p>Das Gold selber bewachen die Räuber. Schnapp zuerst die Bande, dann gehört die Beute dir.</p><button class="btn" data-close>OK</button>`); return; } if (!S.ev1) { S.ev1 = 1; addXP(40); S.notes = S.notes || []; S.notes.push('Beweis 1: Geheimer Brief von Bommel an Rolf.'); panel(`<h2>📜 Ein geheimer Brief!</h2><p class="say" style="font-family:Georgia,serif">«Rolf, alter Freund. Heute Nacht der Juwelier. Die Hälfte gehört wie immer mir. Die Polizei schicke ich in die andere Richtung. Verbrenn diesen Brief! – B.»</p><p>B. wie <b>Bommel</b>! Das ist ein Beweis!</p><p class="say">👉 <b>Nächster Schritt:</b> Hol nachts (wenn die Securitys schlafen) Bommels <b>Geheimbuch</b> aus seinem Palast im Nordwesten. Danach brauchst du 6 Verbündete, aber erst wenn Bommel Stufe 5 erreicht hat.</p><button class="btn" data-close>Einstecken</button>`); save(); return; } const st = GANG.stolen.length; if (S.gang && !S.cop) { const take = Math.floor(GANG.stash / 3); if (!take) { toast('💰 Der Beutehaufen ist fast leer.', 2000); return; } GANG.stash -= take; addCandy(take); toast('💰 Dein Anteil an der Beute: ' + take + ' 🍬', 2600); return; }
   if (GANG.boss && !GANG.boss.caught) { toast('Die Räuber passen auf ihre Beute auf! Zuerst musst du sie schnappen.', 3000); return; }
   const back = GANG.stash; GANG.stash = 0; addCandy(Math.floor(back / 2)); for (const f of GANG.stolen) (S.furn = S.furn || []).push(f); GANG.stolen = []; sfx('rank'); toast('✅ Beute sichergestellt! ' + (st ? st + ' gestohlene Möbel sind zurück in deinem Haus. ' : '') + 'Finderlohn: ' + Math.floor(back / 2) + ' 🍬', 4500); save(); }
 function gangHit(a) { if (!GANG.fight && !CR.heist) GANG.fight = true; a.hp--; sayA(a, a.hp > 0 ? ['Au!', 'Na warte!', 'Hey!'][a.hp % 3] : 'Ich gebe auf!'); if (a.hp <= 0) { a.caught = 1; a.spd = 0; a.jailT = 4; a.esc = 0; S.caught = (S.caught || 0) + 1; addCandy(40); toast('🚔 ' + a.name + ' ist geschnappt! Belohnung: 40 🍬', 2600); if (a.loot) { a.loot = 0; addCandy(30); toast('💰 Beute zurückgeholt! +30 🍬', 2000); } if (a.sack) { a.m.remove(a.sack); a.sack = null; } if ([GANG.boss, ...GANG.men].every(x => x.caught)) { fireworks(); toast('🎉 Die ganze Räuberbande ist geschnappt! Hol dir die Beute aus dem Versteck zurück.', 5000); S.gangCaught = today(); } save(); } }
