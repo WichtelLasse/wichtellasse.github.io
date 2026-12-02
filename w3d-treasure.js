@@ -1,6 +1,6 @@
 // Wichtel 3D – Die Schatzkammer von König Nordbart (1000 Jahre alt): Fallen-Gang und Schatzhalle
 import * as THREE from './three.min.js';
-import * as MD from './w3d-models.js?v=81';
+import * as MD from './w3d-models.js?v=84';
 
 const W = 5, D = 42, HH = 5;
 export function buildVault() {
@@ -27,6 +27,14 @@ export function buildVault() {
   const ice = []; for (let i = 0; i < 7; i++) { const m = new THREE.Mesh(new THREE.ConeGeometry(.22, 1.2, 8), new THREE.MeshStandardMaterial({ color: 0xcfeaff, roughness: .1, metalness: .2, transparent: true, opacity: .9 })); m.rotation.x = Math.PI; m.position.set(-3.5 + (i % 4) * 2.3, HH - .6, 8 - i * 1.6); scene.add(m); const sh = new THREE.Mesh(new THREE.CircleGeometry(.5, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.set(m.position.x, .02, m.position.z); scene.add(sh); ice.push({ m, sh, t: 1 + i * .7, y0: HH - .6 }); }
   // Fallen: Stachel-Platten
   const plates = []; for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) { const g = new THREE.Group(); const pl = new THREE.Mesh(new THREE.BoxGeometry(3, .1, 1.6), new THREE.MeshStandardMaterial({ color: 0x4a3a2a, roughness: .8 })); g.add(pl); const sp = new THREE.InstancedMesh(new THREE.ConeGeometry(.08, .6, 6), new THREE.MeshStandardMaterial({ color: 0x9aa0a8, metalness: .9 }), 12); for (let i = 0; i < 12; i++) sp.setMatrixAt(i, new THREE.Matrix4().makeTranslation(-1.2 + (i % 4) * .8, .3, -.5 + Math.floor(i / 4) * .5)); g.add(sp); g.position.set(-3.3 + c * 3.3, .05, -9 - r * 1.7); scene.add(g); plates.push({ g, sp, x: g.position.x, z: g.position.z, ph: (r + c) % 2 }); }
+  // Fallen: Feuerdüsen (Eisflammen) und rollende Riesenkugel
+  const jets = []; for (const [z, ph] of [[31, 0], [28.5, 1.3]]) { const g = new THREE.Group(); for (let i = 0; i < 5; i++) { const f = new THREE.Mesh(new THREE.ConeGeometry(.35, 2.4, 8), new THREE.MeshStandardMaterial({ color: 0x6ad0ff, emissive: 0x2a8aff, emissiveIntensity: 2, transparent: true, opacity: .8 })); f.position.set(-4 + i * 2, 1.2, 0); g.add(f); const n = new THREE.Mesh(new THREE.CylinderGeometry(.2, .25, .15, 8), new THREE.MeshStandardMaterial({ color: 0x333333 })); n.position.set(-4 + i * 2, .07, 0); scene.add(n); n.position.z = z; } g.position.z = z; scene.add(g); jets.push({ g, z, ph }); }
+  const ball = new THREE.Mesh(new THREE.DodecahedronGeometry(1.4, 1), new THREE.MeshStandardMaterial({ color: 0xf2f6ff, roughness: .9 })); ball.position.set(0, 1.4, -6); scene.add(ball);
+  // Tiefer Kerker: wer getroffen wird, fällt hier hinein und muss den langen Weg zurück
+  const KX = 34; const kf = new THREE.Mesh(new THREE.PlaneGeometry(8, D * 2), dark); kf.rotation.x = -Math.PI / 2; kf.position.set(KX, 0, 0); scene.add(kf); for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(D * 2, HH), stone); w.position.set(KX + s * 4, HH / 2, 0); w.rotation.y = -s * Math.PI / 2; scene.add(w); colliders.push({ x: KX + s * 4.5, z: 0, hw: .5, hd: D, ry: 0 }); }
+  for (let z = -D + 6; z < D; z += 14) { const l = new THREE.PointLight(0x6a8aff, 4, 10, 1.6); l.position.set(KX, 2.5, z); scene.add(l); const drip = new THREE.Mesh(new THREE.ConeGeometry(.12, .6, 6), new THREE.MeshStandardMaterial({ color: 0xcfeaff, transparent: true, opacity: .8 })); drip.rotation.x = Math.PI; drip.position.set(KX + 1, HH - .3, z + 3); scene.add(drip); }
+  const lad = new THREE.Group(); for (const s of [-.4, .4]) { const r = new THREE.Mesh(new THREE.BoxGeometry(.1, HH, .1), new THREE.MeshStandardMaterial({ color: 0x6a4a2a })); r.position.set(s, HH / 2, 0); lad.add(r); } for (let y = .4; y < HH; y += .5) { const r = new THREE.Mesh(new THREE.BoxGeometry(.8, .07, .07), new THREE.MeshStandardMaterial({ color: 0x6a4a2a })); r.position.y = y; lad.add(r); } lad.position.set(KX, 0, D - 1.2); scene.add(lad);
+  spots.push({ pos: new THREE.Vector3(KX, 0, D - 2.2), label: '🪜 Die Leiter hochklettern', act: 'vault_up' });
   // Schatzhalle
   const gold = new THREE.MeshStandardMaterial({ color: 0xe8b830, metalness: .95, roughness: .22, emissive: 0x3a2a00 });
   const coins = new THREE.InstancedMesh(new THREE.CylinderGeometry(.14, .14, .03, 12), gold, 900); let k = 0; for (const [cx, cz, R] of [[-3, -33, 1.8], [3, -34, 2], [0, -39, 2.4], [-3.4, -38, 1.4], [3.4, -39, 1.4]]) for (let i = 0; i < 180 && k < 900; i++) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * R, h = (1 - r / R) * R * .55; coins.setMatrixAt(k++, new THREE.Matrix4().compose(new THREE.Vector3(cx + Math.cos(a) * r, h + .02, cz + Math.sin(a) * r), new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.random() * .6, 0, Math.random() * .6)), new THREE.Vector3(1, 1, 1))); circles.push({ x: cx, z: cz, r: R * .7 }); } coins.count = k; scene.add(coins);
@@ -36,7 +44,7 @@ export function buildVault() {
   const glow = new THREE.PointLight(0xffd27a, 0, 16, 1.2); glow.position.set(0, 2.5, -36); scene.add(glow); const hall = new THREE.PointLight(0xffc860, 20, 22, 1.3); hall.position.set(0, 4, -34); scene.add(hall);
   spots.push({ pos: new THREE.Vector3(0, 0, -35.2), label: '👑 Die Schatztruhe von König Nordbart öffnen', act: 'vault_chest' });
   const cps = [new THREE.Vector3(0, 0, D - 3), new THREE.Vector3(0, 0, 10), new THREE.Vector3(0, 0, -6.5), new THREE.Vector3(0, 0, -17)];
-  return { scene, colliders, circles, W, D, spawn: new THREE.Vector3(0, 0, D - 3), exit: new THREE.Vector3(0, 0, D - .6), station: new THREE.Vector3(0, -99, 0), stationLabel: '', host: new THREE.Vector3(99, 0, 99), anim, spots, vault: { pend, ice, plates, chest: { lid, crown, glow }, cps, cp: 0 } };
+  return { scene, colliders, circles, W, D, spawn: new THREE.Vector3(0, 0, D - 3), exit: new THREE.Vector3(0, 0, D - .6), station: new THREE.Vector3(0, -99, 0), stationLabel: '', host: new THREE.Vector3(99, 0, 99), anim, spots, vault: { jets, ball, kx: KX, pend, ice, plates, chest: { lid, crown, glow }, cps, cp: 0 } };
 }
 // Fallen bewegen und Treffer prüfen. Gibt true zurück, wenn der Spieler getroffen wurde.
 export function updateVault(V, t, dt, p) {
@@ -44,6 +52,8 @@ export function updateVault(V, t, dt, p) {
   for (const P of V.pend) { const a = Math.sin(t * 1.8 + P.ph) * 1.05; P.g.rotation.z = a; const bx = Math.sin(a) * 3.4; if (Math.abs(p.z - P.z) < .5 && Math.abs(p.x - bx) < .9 && p.y < 2) hit = 'Pendel'; }
   for (const I of V.ice) { I.t -= dt; if (I.t < 1.2 && I.t > 0) { I.sh.material.opacity = .5 * (1 - I.t / 1.2); } if (I.t <= 0) { I.m.position.y -= dt * 14; if (I.m.position.y < .6) { if (Math.hypot(p.x - I.m.position.x, p.z - I.m.position.z) < .65) hit = 'Eiszapfen'; I.m.position.y = I.y0; I.t = 1.6 + Math.random() * 2.2; I.sh.material.opacity = 0; } } }
   for (const L of V.plates) { const up = ((t * .8 + L.ph) % 2) < 1; L.sp.position.y = up ? 0 : -.55; if (up && Math.abs(p.x - L.x) < 1.5 && Math.abs(p.z - L.z) < .8 && p.y < .5) hit = 'Stacheln'; }
+  for (const J of V.jets || []) { const on = ((t * .7 + J.ph) % 2) < 1; J.g.visible = on; J.g.scale.y = on ? 1 + Math.sin(t * 20) * .15 : .1; if (on && Math.abs(p.z - J.z) < .6 && Math.abs(p.x) < 5 && p.y < 2) hit = 'Eisflammen'; }
+  if (V.ball) { const u = (t * .35) % 1; V.ball.position.z = -8 + u * 15; V.ball.rotation.x = -u * 30; if (p.x < 20 && p.distanceTo(V.ball.position.clone().setY(p.y)) < 1.7) hit = 'Riesenkugel'; }
   for (let i = V.cps.length - 1; i >= 0; i--) if (p.z < V.cps[i].z + .5 && i > V.cp) V.cp = i;
   return hit;
 }
