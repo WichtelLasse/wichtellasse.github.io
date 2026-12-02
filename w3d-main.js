@@ -1,11 +1,12 @@
 // Wichtel 3D – Das Leben im Wichteldorf
 import * as THREE from './three.min.js';
-import { makeTextures } from './w3d-tex.js?v=57';
-import * as MD from './w3d-models.js?v=57';
-import * as W from './w3d-world.js?v=57';
-import { Particles, Footprints, candyFly } from './w3d-fx.js?v=57';
-import * as TR from './w3d-travel.js?v=57';
-import * as CH from './w3d-chars.js?v=57';
+import { makeTextures } from './w3d-tex.js?v=58';
+import * as MD from './w3d-models.js?v=58';
+import * as W from './w3d-world.js?v=58';
+import { Particles, Footprints, candyFly } from './w3d-fx.js?v=58';
+import * as TR from './w3d-travel.js?v=58';
+import * as CH from './w3d-chars.js?v=58';
+import * as MALL from './w3d-mall.js?v=58';
 
 const $ = s => document.querySelector(s);
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -236,7 +237,7 @@ const NPCS = [
   { n: 'Bankdirektor Gold', coat: 'coatBlue', hat: 0x1a1a1a, beard: true, home: 'bib', works: 'bank', stay: front(new THREE.Vector3(50, 0, 150), 6.2, 2.4), say: ['Sparen lohnt sich! 3 % Zins jeden Tag.', 'Unser Tresor ist der sicherste im ganzen Norden.'] },
   { n: 'Polizeichef Brummer', coat: 'coatBlue', hat: 0x1a2a5a, beard: true, home: 'bib', works: 'polizei', stay: front(new THREE.Vector3(-62, 0, 150), 6.2, 2.4), say: ['Ruhe und Ordnung im Wichteldorf!', 'Hast du verdächtige Gestalten im Wald gesehen?'] },
   { n: 'Juwelier Funkel', coat: 'coatRed', hat: 0xd8a62a, beard: true, home: 'bib', works: 'juwelier', stay: front(new THREE.Vector3(-90, 0, 146), 5.8, 2.2), say: ['Diamanten funkeln wie Schnee in der Sonne.', 'Ein Ring als Geschenk? Da freut sich jeder!'] },
-  { n: 'Verkäufer Ueli', coat: 'coatGreen', hat: 0xe87a1a, beard: false, home: 'bib', works: 'mall', stay: front(new THREE.Vector3(10, 0, 163), 7.5, 3.5), say: ['Neue Kostüme im Kleiderladen! Der Dino ist der Hit.', 'Im Food-Court gibt es heute Raclette!'] },
+  { n: 'Verkäufer Ueli', coat: 'coatGreen', hat: 0xe87a1a, beard: false, home: 'bib', works: 'mall', stay: front(new THREE.Vector3(8, 0, 166), 14, 4), say: ['Neue Kostüme im Kleiderladen! Der Dino ist der Hit.', 'Im Food-Court gibt es heute Raclette!'] },
   { n: 'Bauer Jakob', coat: 'coatGreen', hat: 0x7a5a2a, beard: true, home: 'bib', stay: front(new THREE.Vector3(150, 0, 40), 6, 3), say: ['Die Kühe wollen jeden Tag gemolken werden. Hilfst du mir?', 'Die Hühner legen die Eier überall hin. Such sie!', 'Frische Milch und Eier kommen direkt in deinen Kühlschrank.'] },
   { n: 'Holzfäller Sepp', coat: 'coatGreen', hat: 0x8a2a1a, beard: true, home: 'bib', stay: front(new THREE.Vector3(140, 0, -34), 4.6, 2.2), say: ['Ein guter Baum braucht hundert Jahre. Fällen geht schneller. Darum wachsen meine nach.', 'Scheite oder ganze Stämme, ich kaufe alles!', 'Pass auf, wohin der Baum fällt. Immer weg von dir!'] },
   { n: 'Herr Knorz', coat: 'coatBlue', hat: 0x6a6a70, beard: true, home: 'bib', stay: front(KNORZ, 5), say: ['Was willst du? Geh weg.', 'Weihnachten, Weihnachten. Immer dieses Weihnachten.', 'Ich habe zu tun. Nichts, aber das gründlich.'] },
@@ -398,7 +399,7 @@ function camBlock(from, to, cols) {
       if (c.top === undefined || c.top < 1) continue;
       const dx = pt.x - c.x, dz = pt.z - c.z; if (Math.abs(dx) > c.hw + c.hd || Math.abs(dz) > c.hw + c.hd) continue;
       const cs = Math.cos(c.ry), sn = Math.sin(c.ry), lx = dx * cs - dz * sn, lz = dx * sn + dz * cs;
-      if (Math.abs(lx) < c.hw && Math.abs(lz) < c.hd && pt.y < (c.top > 500 ? 30 : topAt(c, dx, dz)) + .4) return from.clone().addScaledVector(d, Math.max(.12, (i - 1.3) / steps));
+      if (Math.abs(lx) < c.hw && Math.abs(lz) < c.hd && pt.y < (c.top > 500 ? 30 : topAt(c, dx, dz)) + .4 && !(c.under !== undefined && pt.y < c.under + .6)) return from.clone().addScaledVector(d, Math.max(.12, (i - 1.3) / steps));
     }
   }
   return to;
@@ -469,8 +470,8 @@ function findNear() {
     for (const h of TOWN.houses) if (Math.hypot(P.pos.x - h.pos.x, P.pos.z - h.pos.z) < 2.4) return { t: 'kidhouse', h, label: 'Durch die Wichteltür: ' + h.name };
     if (Math.hypot(P.pos.x - TOWN.pad.x, P.pos.z - TOWN.pad.z) < 4.5) return { t: 'order', label: orderT > 0 ? 'Wichtelmobil kommt …' : 'Wichtelmobil bestellen (5 Zuckerstangen)' };
   } else if (P.mode === 'inside' && IN) {
-    if (IN.spots) for (const sp of IN.spots) if (Math.hypot(P.pos.x - sp.pos.x, P.pos.z - sp.pos.z) < 1.3) return { t: 'spot', s: sp, label: sp.label };
-    if (Math.hypot(P.pos.x - IN.station.x, P.pos.z - IN.station.z) < 1.5) return { t: 'station', label: IN.stationLabel };
+    if (IN.spots) for (const sp of IN.spots) if (Math.hypot(P.pos.x - sp.pos.x, P.pos.z - sp.pos.z) < 1.3 && Math.abs(P.pos.y - (sp.pos.y || 0)) < 1.6) return { t: 'spot', s: sp, label: sp.label };
+    if (Math.hypot(P.pos.x - IN.station.x, P.pos.z - IN.station.z) < 1.5 && Math.abs(P.pos.y - (IN.station.y || 0)) < 1.6) return { t: 'station', label: IN.stationLabel };
     if (Math.hypot(P.pos.x - IN.exit.x, P.pos.z - IN.exit.z) < 1.6) return { t: 'out', label: 'Nach draussen gehen' };
     if (IN.owner && IN.owner.m.position.distanceTo(P.pos) < 2.2) { const n = npcs.find(x => x.d.n === IN.owner.d.n); if (n) return { t: 'npc', n, label: 'Mit ' + n.d.n + ' reden' }; }
   } else if (P.mode === 'fly') {
@@ -523,7 +524,7 @@ const INSIDE_JOB = { baufirma: 'baufirma', bank: 'bank', juwelier: 'juwelier', p
 const ROOMS = {}; let IN = null;
 function enterBuilding(d) {
   fade(() => {
-    IN = ROOMS[d.id] || (ROOMS[d.id] = W.buildInterior(d.id, d.name)); IN.door = d; IN.scene.environment = ENV;
+    IN = ROOMS[d.id] || (ROOMS[d.id] = d.id === 'mall' ? MALL.buildMall() : W.buildInterior(d.id, d.name)); IN.door = d; IN.scene.environment = ENV;
     village.remove(player); IN.scene.add(player); P.scene = IN.scene; P.mode = 'inside'; placeFurnAll(); P.pos.copy(IN.spawn); P.vel.set(0, 0, 0); P.vy = 0; player.rotation.y = Math.PI; CAM.yaw = 0; CAM.pitch = .55; CAM.dist = 4.2; FX.move(IN.scene);
     $('#quest').style.display = 'none'; sfx('bell');
     // Besitzer/in steht drinnen bei der Arbeit (z. B. Herr Post am Schalter)
@@ -1799,12 +1800,29 @@ function snowOnFigures(dt) {
   for (const n of npcs) if (n.m.visible && n.m.position.distanceTo(P.pos) < 35) CH.setSnow(n.m, n.d.stay || !rate ? nk * .6 : nk);
 }
 // ================= Neustadt Süd: Einkaufszentrum, Bank, Polizeiposten, Juwelier =================
-const NEU = { mall: new THREE.Vector3(10, 0, 163), bank: new THREE.Vector3(50, 0, 150), polizei: new THREE.Vector3(-62, 0, 150), juwelier: new THREE.Vector3(-90, 0, 146) };
+const NEU = { mall: new THREE.Vector3(8, 0, 166), bank: new THREE.Vector3(50, 0, 150), polizei: new THREE.Vector3(-62, 0, 150), juwelier: new THREE.Vector3(-90, 0, 146) };
+// Aussenansicht Einkaufszentrum: Glasfront, Leuchtschrift, zwei Stockwerke
+function mallMesh(o) { const g = new THREE.Group(), M = (c, x = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .6, ...x });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(o.w, o.h, o.d), M(0xe8e4dc, { roughness: .8 })); body.position.y = o.h / 2; g.add(body);
+  const glassM = M(0x9ac8e8, { roughness: .05, metalness: .6, emissive: 0x3a5a7a, emissiveIntensity: .35 });
+  for (const lv of [0, 1]) { const gl = new THREE.Mesh(new THREE.PlaneGeometry(o.w - 4, 3.4), glassM); gl.position.set(0, 1.3 + lv * 5 + 1.7, o.d / 2 + .02); g.add(gl); for (let i = -9; i <= 9; i++) { const f = new THREE.Mesh(new THREE.BoxGeometry(.12, 3.4, .1), M(0x6a7078, { metalness: .8 })); f.position.set(i * (o.w - 4) / 18, 1.3 + lv * 5 + 1.7, o.d / 2 + .05); g.add(f); } }
+  const band = new THREE.Mesh(new THREE.BoxGeometry(o.w + .4, .6, o.d + .4), M(0x2a3a5a)); band.position.y = 5.2; g.add(band); const top = new THREE.Mesh(new THREE.BoxGeometry(o.w + .6, .5, o.d + .6), M(0x2a3a5a)); top.position.y = o.h; g.add(top);
+  const ent = new THREE.Mesh(new THREE.BoxGeometry(8, 4.2, 2.2), M(0xd8d4cc)); ent.position.set(0, 2.1, o.d / 2 + 1.1); g.add(ent); const dg = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 3), glassM); dg.position.set(0, 1.5, o.d / 2 + 2.22); g.add(dg);
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 160; const c = cv.getContext('2d'); c.fillStyle = '#0a1a3a'; c.fillRect(0, 0, 1024, 160); c.fillStyle = '#ffd27a'; c.font = 'bold 110px system-ui,sans-serif'; c.textAlign = 'center'; c.fillText('★ NORDSTERN CENTER', 512, 118); const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
+  const sg = new THREE.Mesh(new THREE.PlaneGeometry(18, 2.8), new THREE.MeshStandardMaterial({ map: tx, emissive: 0xffffff, emissiveMap: tx, emissiveIntensity: .9 })); sg.position.set(0, o.h - 1.8, o.d / 2 + .08); g.add(sg);
+  for (const s of [-1, 1]) { const st = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, o.h + 3, 24), M(0x2a3a5a)); st.position.set(s * (o.w / 2 - 1.2), (o.h + 3) / 2, o.d / 2 - 1.2); g.add(st); const star = new THREE.Mesh(new THREE.OctahedronGeometry(1), M(0xffd27a, { emissive: 0xffc040, emissiveIntensity: 2 })); star.position.set(s * (o.w / 2 - 1.2), o.h + 4.2, o.d / 2 - 1.2); g.add(star); }
+  g.traverse(x => { if (x.isMesh) { x.castShadow = true; x.receiveShadow = true; } }); return g; }
+function mallParking(p, ry, o) { const fx = Math.sin(ry), fz = Math.cos(ry), sx = Math.cos(ry), sz = -Math.sin(ry), M = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: .9 });
+  const cols = [0xc4161c, 0x2a6ad8, 0xf2f2f2, 0x1a1a1a, 0x2f8a4e, 0xf2d21a];
+  for (let i = -7; i <= 7; i++) { if (Math.abs(i) < 2) continue; for (const row of [0]) { const f = o.d / 2 + 6 + row * 6, s = i * 2.6, x = p.x + fx * f + sx * s, z = p.z + fz * f + sz * s; const ln = new THREE.Mesh(new THREE.PlaneGeometry(.12, 4.6), new THREE.MeshBasicMaterial({ color: 0xffffff })); ln.rotation.x = -Math.PI / 2; ln.rotation.z = -ry; ln.position.set(x + sx * 1.3, W.H(x, z) + .04, z + sz * 1.3); village.add(ln);
+      if ((i * 7 + 3) % 3) { const car = new THREE.Group(); const b = new THREE.Mesh(MD.roundBox(1.7, .7, 3.6, .25), M(cols[(i + 9) % 6])); b.position.y = .6; car.add(b); const cab = new THREE.Mesh(MD.roundBox(1.5, .6, 1.9, .2), new THREE.MeshStandardMaterial({ color: 0x223040, roughness: .1, metalness: .6 })); cab.position.set(0, 1.2, -.2); car.add(cab); for (const a of [-1, 1]) for (const b2 of [-1.2, 1.2]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.33, .33, .25, 14), M(0x111111)); w.rotation.z = Math.PI / 2; w.position.set(a * .85, .33, b2); car.add(w); } car.position.set(x, W.H(x, z), z); car.rotation.y = ry; car.traverse(m => { if (m.isMesh) m.castShadow = true; }); village.add(car); colliders.push({ x, z, hw: .9, hd: 1.85, ry, top: W.H(x, z) + 1.5 }); } } }
+  clearTreesAround(new THREE.Vector3(p.x + fx * (o.d / 2 + 6), 0, p.z + fz * (o.d / 2 + 6)), 20); }
 function buildNeustadt() {
-  const defs = [['mall', 'Einkaufszentrum Nordstern', { w: 16, d: 10, h: 7, col: 0xe8e0d0, roof: 0x2a3a5a, sign: 'Einkaufszentrum', door: 0x2a4a6a }], ['bank', 'Wichtelbank', { w: 9, d: 7, h: 5, col: 0xf0e8d8, roof: 0x5a2a1a, sign: 'Wichtelbank', door: 0x3a2a1a }], ['polizei', 'Polizeiposten', { w: 9, d: 7, h: 4.5, col: 0xdfe8f4, roof: 0x1a2a5a, sign: 'POLIZEI', door: 0x1a3a7a }], ['juwelier', 'Juwelier Funkel', { w: 7, d: 6, h: 4.2, col: 0x2a2a3a, roof: 0x8a6a1a, sign: 'Juwelier', door: 0xb08a2a }]];
-  for (const [id, name, o] of defs) { const p = NEU[id]; clearTreesAround(p, Math.max(o.w, o.d) + 4); const m = hutMesh(o); placeProp(m, p, o.w, o.d, o.h); const fr = front(p, o.d / 2 + 1.3); V.doors.push({ id, name, job: id, x: p.x, z: p.z, ry: m.rotation.y, far: 1, pos: new THREE.Vector3(fr[0], W.H(fr[0], fr[1]), fr[1]) });
+  const defs = [['mall', 'Nordstern Center', { w: 40, d: 24, h: 11, col: 0xe8e0d0, roof: 0x2a3a5a, sign: 'Einkaufszentrum', door: 0x2a4a6a }], ['bank', 'Wichtelbank', { w: 9, d: 7, h: 5, col: 0xf0e8d8, roof: 0x5a2a1a, sign: 'Wichtelbank', door: 0x3a2a1a }], ['polizei', 'Polizeiposten', { w: 9, d: 7, h: 4.5, col: 0xdfe8f4, roof: 0x1a2a5a, sign: 'POLIZEI', door: 0x1a3a7a }], ['juwelier', 'Juwelier Funkel', { w: 7, d: 6, h: 4.2, col: 0x2a2a3a, roof: 0x8a6a1a, sign: 'Juwelier', door: 0xb08a2a }]];
+  for (const [id, name, o] of defs) { const p = NEU[id]; clearTreesAround(p, Math.max(o.w, o.d) + 4); const m = id === 'mall' ? mallMesh(o) : hutMesh(o); placeProp(m, p, o.w, o.d, o.h); const fr = front(p, o.d / 2 + 1.3); V.doors.push({ id, name, job: id, x: p.x, z: p.z, ry: m.rotation.y, far: 1, pos: new THREE.Vector3(fr[0], W.H(fr[0], fr[1]), fr[1]) });
     if (id === 'polizei') { const ry = m.rotation.y; const l = new THREE.Mesh(new THREE.SphereGeometry(.25, 10, 8), new THREE.MeshStandardMaterial({ color: 0x3a6ad8, emissive: 0x2a5ad8, emissiveIntensity: 2 })); l.position.set(p.x + Math.sin(ry) * (o.d / 2 + .2), W.H(p.x, p.z) + o.h + .9, p.z + Math.cos(ry) * (o.d / 2 + .2)); village.add(l); NEU.blue = l; }
-    if (id === 'mall') { for (const s of [-1, 1]) { const ry = m.rotation.y, x = p.x + Math.sin(ry) * (o.d / 2 + .1) + Math.cos(ry) * s * 5, z = p.z + Math.cos(ry) * (o.d / 2 + .1) - Math.sin(ry) * s * 5; const sh = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2.2), new THREE.MeshStandardMaterial({ color: 0x3a2a1a, emissive: 0xffc070, emissiveIntensity: .9 })); sh.position.set(x, W.H(x, z) + 1.6, z); sh.rotation.y = ry; village.add(sh); } } }
+    if (id === 'mall') mallParking(p, m.rotation.y, o);
+    if (id === 'mallOLD') { for (const s of [-1, 1]) { const ry = m.rotation.y, x = p.x + Math.sin(ry) * (o.d / 2 + .1) + Math.cos(ry) * s * 5, z = p.z + Math.cos(ry) * (o.d / 2 + .1) - Math.sin(ry) * s * 5; const sh = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2.2), new THREE.MeshStandardMaterial({ color: 0x3a2a1a, emissive: 0xffc070, emissiveIntensity: .9 })); sh.position.set(x, W.H(x, z) + 1.6, z); sh.rotation.y = ry; village.add(sh); } } }
 }
 const JEWELS = [['ring', '💍 Goldring', 60], ['diamant', '💎 Diamant', 150], ['rubin', '❤️ Rubin', 110], ['krone', '👑 Kleine Krone', 250]];
 const FOODS = [['pizza', '🍕 Pizza', 8, 45, 0, 'Mmmh, mit viel Käse!'], ['wurst', '🌭 Bratwurst mit Bürli', 6, 35, 5, 'Knusprig!'], ['raclette', '🧀 Raclette', 10, 55, 0, 'Warm bis in die Zehen.'], ['glace', '🍦 Glace', 4, 15, 15, 'Brrr, kalt, aber fein!'], ['kakao', '☕ Heisser Kakao', 3, 10, 20, 'Wärmt so schön.'], ['zucker', '🍭 Zuckerstange', 2, 8, 30, 'Zuckerschub! Du bist schneller.']];
@@ -1845,6 +1863,48 @@ function weaponHitNpc(n, kind) { if (!kind || kind === 'snow') return false; con
   else if (kind === 'glitzer') { n.wait = 3; say(n, 'Alles glitzert! Wow!'); }
   return true; }
 buildNeustadt();
+
+// ================= Nordstern Center: Läden, Rolltreppen, Leute =================
+let mallAnnT = 25;
+const MALL_SAY = ['📢 Durchsage: Heute im Food-Court: Raclette für nur 10 Zuckerstangen!', '📢 Durchsage: Der kleine Wichtel mit der roten Mütze wird an der Info erwartet.', '📢 Durchsage: Im Kino läuft gleich «Der fliegende Wichtel». Hopp, hopp!', '📢 Durchsage: Neue Haustiere in der Zoohandlung im 1. Stock!', '📢 Durchsage: Die Spielhalle hat einen neuen Rekord-Automaten.'];
+function updateMall(dt) {
+  for (const c of IN.crowd || []) MD.animateWichtel(c.m, dt, c.spd || 0, c.guard ? { talk: P.pos.distanceTo(c.m.position) < 3 } : {});
+  if (P.onG !== false) for (const e of IN.esc || []) if (Math.abs(P.pos.x - e.x) < .85 && P.pos.z < e.z0 + .6 && P.pos.z > e.z1 - .2) { P.pos.z += e.dir * e.sp * dt; if (Math.random() < dt * 2) sfx('step'); }
+  mallAnnT -= dt; if (mallAnnT <= 0) { mallAnnT = 70; toast(MALL_SAY[Math.floor(Math.random() * MALL_SAY.length)], 4200); sfx('bell'); }
+}
+const KINO = { on: false, t: 0, seat: new THREE.Vector3() };
+const SHOP_ITEMS = {
+  supermarkt: { t: '«Willkommen im Supermarkt! Für den Kühlschrank oder gleich zum Essen.»', it: [['milch', '🥛 Milch', 2, 'f'], ['brot', '🍞 Brot', 2, 'f'], ['eier', '🥚 Eier', 2, 'f'], ['mehl', '🌾 Mehl', 1, 'f'], ['zucker', '🧂 Zucker', 1, 'f'], ['aepfel', '🍎 Äpfel', 2, 'f'], ['rueebli', '🥕 Rüebli', 1, 'f'], ['chips', '🥔 Chips (sofort essen)', 3, 'e', 18, 0], ['schoggi', '🍫 Schoggi (sofort essen)', 3, 'e', 12, 12], ['banane', '🍌 Banane (sofort essen)', 1, 'e', 10, 5]] },
+  cafe: { t: '«Grüezi im Café Flocke! Frisch aus dem Ofen.»', it: [['gipfeli', '🥐 Gipfeli', 3, 'e', 20, 5], ['schoggi2', '☕ Heisse Schoggi', 4, 'e', 10, 20], ['torte', '🍰 Schwarzwäldertorte', 7, 'e', 35, 10], ['grittibaenz', '🧑‍🍳 Grittibänz', 4, 'e', 25, 5]] },
+  apotheke: { t: '«Hier gibt es alles, damit du gesund und fit bleibst.»', it: [['bonbon', '🍬 Hustenbonbons', 3, 'e', 0, 15], ['vitamin', '💊 Vitamine', 8, 'e', 0, 40], ['tee', '🍵 Kräutertee', 4, 'e', 5, 25], ['pflaster', '🩹 Pflaster mit Rentieren', 2, 'x']] },
+  elektronik: { t: '«Die neusten Geräte! Das Wichtel-Handy ist der Renner.»', it: [['phone', '📱 Wichtel-Handy', 80, 'p'], ['tv', '📺 Fernseher (für dein Haus)', 60, 'm'], ['konsole', '🎮 Spielkonsole (für dein Haus)', 70, 'm'], ['lautsprecher', '🔊 Musikbox (für dein Haus)', 30, 'm']] },
+  sport: { t: '«Für schnelle Wichtel! Damit bist du überall flinker.»', it: [['shoes', '👟 Turbo-Turnschuhe (+15 % Tempo)', 60, 's'], ['skates', '⛸️ Schlittschuhe (doppelt so schnell auf dem Eis)', 40, 's'], ['ski', '🎿 Ski (schneller im Tiefschnee)', 90, 's']] },
+  buecher: { t: '«Bücher machen schlau! Jedes Buch gibt Erfahrung.»', it: [['comic', '📗 Comic «Wichtel-Man»', 10, 'b', 20], ['raetsel', '📘 Rätselbuch', 12, 'b', 25], ['legende', '📜 «Die Legende vom Nordstern-Schatz»', 25, 'b', 30]] },
+  zoo: { t: '«Unsere Tiere suchen ein Zuhause. Sie folgen dir überall hin!»', it: [['katze', '🐱 Katze', 60, 't'], ['hund', '🐶 Hund', 80, 't'], ['pinguin', '🐧 Pinguin', 120, 't'], ['rentier', '🦌 Rentier-Baby', 200, 't']] },
+};
+function mallShop(id) {
+  if (id === 'kleider') return kleiderPanel(false); if (id === 'toys') return toysPanel(); if (id === 'food') return foodPanel(); if (id === 'juwel') return jewelPanel();
+  if (id === 'info') { panel(`<h2>ℹ️ Nordstern Center</h2><p class="say">«Grüezi! Hier findest du alles:»</p><p><b>Erdgeschoss:</b> 🛒 Supermarkt · 💊 Apotheke · 📱 Elektronik · ⛷️ Sport · 🧸 Spielwaren · 👕 Mode & Kostüme · ☕ Café · 📚 Bücher · 🏧 Bankomat<br><b>1. Stock (Rolltreppe):</b> 🍕 Food-Court · 🐾 Zoohandlung · 🕹️ Spielhalle · 🎬 Kino · 💎 Schmuck</p><button class="btn" data-close>Danke!</button>`); return; }
+  if (id === 'kino') { const k = IN.shops.kino; const p = panel(`<h2>🎬 Kino</h2><p class="say">«Heute: <b>Der fliegende Wichtel</b>. Ein Ticket kostet 6 🍬, Popcorn inklusive!»</p><button class="btn" data-k>🎟️ Ticket kaufen und schauen</button><button class="btn ghost" data-close>Nein danke</button>`); p.querySelector('[data-k]').onclick = () => { if (S.candy < 6) { toast('Zu wenig Zuckerstangen.'); return; } addCandy(-6); closePanel(); const v = new THREE.Vector3(0, 0, .4).applyAxisAngle(new THREE.Vector3(0, 1, 0), k.ry); KINO.seat.set(k.cx + v.x, k.y0, k.cz + v.z); KINO.on = true; P.pos.copy(KINO.seat); P.mode = 'ui'; setTimeout(() => { KINO.on = false; P.mode = 'inside'; S.energy = Math.min(100, (S.energy || 0) + 20); needs(); P.cheer = 1; toast('🎬 Der Film ist aus. Super Film! Energie +20', 3000); save(); }, (window.__kinoS || 14) * 1000); player.rotation.y = k.ry + Math.PI; CAM.yaw = k.ry; CAM.dist = 3.5; CAM.pitch = .15; toast('🍿 Licht aus, Film ab!', 2200); }; return; }
+  if (id === 'arcade') return arcadeGame();
+  const sh = SHOP_ITEMS[id]; if (!sh) return; S.finv = S.finv || {}; S.pets = S.pets || []; S.books = S.books || []; S.fridge = S.fridge || {};
+  const own = it => (it[3] === 'p' && S.phone) || (it[3] === 's' && S[it[0]]) || (it[3] === 't' && S.pets.includes(it[0])) || (it[3] === 'b' && S.books.includes(it[0]));
+  const p = panel(`<h2>${MALL.MALL_SHOPS.find(x => x[0] === id)[2]} ${MALL.MALL_SHOPS.find(x => x[0] === id)[1]}</h2><p class="say">${sh.t}</p><div class="shop">${sh.it.map((it, i) => `<button class="buy ${own(it) ? 'on' : ''}" data-i="${i}" ${own(it) ? 'disabled' : ''}>${it[1]} · ${own(it) ? 'hast du' : it[2] + ' 🍬'}${it[3] === 'f' ? '<small>Im Kühlschrank: ' + (S.fridge[it[0]] || 0) + '</small>' : it[3] === 'm' ? '<small>Im Lager: ' + (S.finv[it[0]] || 0) + ' · aufstellen beim Einrichten</small>' : ''}</button>`).join('')}</div><button class="btn ghost" data-close>Fertig</button>`, 'wide');
+  p.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b || b.disabled) return; const it = sh.it[+b.dataset.i]; if (it[3] === 'e') { if (eatNow([it[0], it[1], it[2], it[4] || 0, it[5] || 0, 'Fein!'])) mallShop(id); return; }
+    if (S.candy < it[2]) { toast('Zu wenig Zuckerstangen.'); return; } addCandy(-it[2]); sfx('coin');
+    if (it[3] === 'f') { S.fridge[it[0]] = (S.fridge[it[0]] || 0) + 1; toast(it[1] + ' liegt jetzt in deinem Kühlschrank.', 1800); }
+    else if (it[3] === 'm') { S.finv[it[0]] = (S.finv[it[0]] || 0) + 1; toast(it[1] + ' gekauft! Stell es zu Hause beim Einrichten auf.', 2600); }
+    else if (it[3] === 'p') { S.phone = 1; sfx('rank'); toast('📱 Du hast jetzt ein Wichtel-Handy! Öffne es mit der 📱-Taste.', 3500); if (typeof phoneBtn === 'function') phoneBtn(); }
+    else if (it[3] === 's') { S[it[0]] = 1; sfx('rank'); toast(it[1] + ': sofort an!', 2600); }
+    else if (it[3] === 'b') { S.books.push(it[0]); addXP(it[4]); toast(it[0] === 'legende' ? '📜 «Vor 1000 Jahren versteckte König Nordbart seinen Schatz. Sieben Zeichen führen hin. Das erste steht am ältesten Baum des Waldes …»' : '📖 Spannend! +' + it[4] + ' XP', it[0] === 'legende' ? 7000 : 2200); }
+    else if (it[3] === 't') { S.pets.push(it[0]); S.pet = it[0]; sfx('rank'); toast('🐾 Dein neues Haustier folgt dir jetzt überall hin!', 3200); if (typeof petRefresh === 'function') petRefresh(); }
+    else if (it[3] === 'x') { P.cheer = 1; toast('🩹 Ein Rentier-Pflaster auf die Nase. Sieht lustig aus!', 2200); }
+    hud(); save(); mallShop(id); }); }
+function arcadeGame() { if (S.candy < 2) { toast('Ein Spiel kostet 2 🍬.'); return; } addCandy(-2); let score = 0, left = 15, cur = -1;
+  const p = panel(`<h2>🕹️ Schneeball-Reflex</h2><p>Tippe so schnell wie möglich auf das leuchtende Feld! <b id="arT">15</b> s · Punkte: <b id="arS">0</b></p><div id="arG" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${[...Array(9)].map((_, i) => `<button class="opt" data-a="${i}" style="height:58px;font-size:1.6rem">·</button>`).join('')}</div>`);
+  const next = () => { const bs = [...p.querySelectorAll('[data-a]')]; bs.forEach(b => { b.textContent = '·'; b.style.background = ''; }); cur = Math.floor(Math.random() * 9); bs[cur].textContent = '❄️'; bs[cur].style.background = '#6ad0ff'; };
+  p.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || left <= 0) return; if (+b.dataset.a === cur) { score++; sfx('coin'); next(); } else sfx('fail'); const s = $('#arS'); if (s) s.textContent = score; });
+  next(); const iv = setInterval(() => { left--; const tt = $('#arT'); if (tt) tt.textContent = left; if (left <= 0 || !document.body.contains(p)) { clearInterval(iv); const win = Math.floor(score / 2); S.arcade = Math.max(S.arcade || 0, score); if (win) addCandy(win); hud(); save(); if (document.body.contains(p)) p.innerHTML = `<h2>🕹️ Fertig!</h2><p>${score} Punkte! ${win ? 'Gewinn: ' + win + ' 🍬' : 'Nächstes Mal klappt es!'}<br>Rekord: ${S.arcade}</p><button class="btn" data-close>OK</button>`; } }, window.__arcMs || 1000); }
 
 // ================= Eigenes Haus: Baufirma Hammer & Söhne, Baustelle, Villa =================
 const HTYPES = {
@@ -2180,6 +2240,7 @@ function frame(now) {
     let sp = P.mode === 'mission' ? (shift || (joy.on && mag < .55) ? 2.4 : 6.5) : (shift || (joy.on && mag > .9) ? 9 : 5);
     if (kakaoT > 0 && P.mode !== 'mission') sp *= 1.45;
     if (S.food < 15 || S.energy < 15) sp *= .75;
+    if (S.shoes) sp *= 1.15; if (S.skates && P.scene === village && W.onIce(P.pos.x, P.pos.z)) sp *= 2; if (S.ski && P.scene === village && Math.hypot(P.pos.x, P.pos.z) > 75) sp *= 1.25;
     sp *= speedMul();
     if (P.mode === 'mission') sp *= 1.6;
     const fx = -Math.sin(CAM.yaw), fz = -Math.cos(CAM.yaw);
@@ -2261,7 +2322,7 @@ function frame(now) {
     { const L = SUNDIR.y > 0 ? SUNDIR : _moonD.copy(SUNDIR).negate(); const ly = Math.max(L.y, .32), k = Math.sqrt(Math.max(.0001, 1 - ly * ly)) / (Math.hypot(L.x, L.z) || 1); sun.position.set(P.pos.x + L.x * k * 64, P.pos.y + ly * 64, P.pos.z + L.z * k * 64); } sun.target.position.copy(P.pos);
   }
   if (P.mode === 'mission') updateMission(dt);
-  if (IN && P.scene === IN.scene) IN.anim.forEach(f => f(T, dt));
+  if (IN && P.scene === IN.scene) { IN.anim.forEach(f => f(T, dt)); if (IN.mall) updateMall(dt); }
   if (TOWN && P.scene === TOWN.scene) { TR.LIFE.focus.copy(P.pos); TR.LIFE.rel = P.pos.y - tgy(P.pos.x, P.pos.z); TR.LIFE.day = day; TR.LIFE.push = null; TR.LIFE.honk = null; TR.LIFE.bump = null; TR.LIFE.flash = null;
     TR.LIFE.sneak = P.speed < 4.6; TR.LIFE.hidden = GEAR.invisT > 0 || P.mode !== 'town' || (TOWN.colliders.some(c => c.top < 16 && Math.abs(P.pos.x - c.x) < c.hw + 1.2 && Math.abs(P.pos.z - c.z) < c.hd + 1.2));
     TOWN.anim.forEach(f => f(T, dt));
@@ -2289,7 +2350,7 @@ function frame(now) {
   if (P.mode === 'title') { dist = 48; pitch = .3; }
   if (P.mode === 'travel') { if (TRV && TRV.self) { dist = 12; pitch = .3; yaw = FL.V.yaw + Math.PI; CAM.yaw += (yaw - CAM.yaw) * .08; } else { dist = 9; pitch = .25; yaw = -Math.PI / 2 + Math.sin(T * .3) * .6; } }
   const cp = new THREE.Vector3(CAM.tgt.x + Math.sin(yaw) * Math.cos(pitch) * dist, CAM.tgt.y + Math.sin(pitch) * dist, CAM.tgt.z + Math.cos(yaw) * Math.cos(pitch) * dist);
-  if (inVillage) { const gh = W.H(cp.x, cp.z) + .6; if (cp.y < gh) cp.y = gh; if (P.mode === 'walk' || P.mode === 'build') cp.copy(camBlock(CAM.tgt, cp)); } else { const RMc = P.mode === 'inside' ? IN : P.mode === 'mission' ? MS.kh : null; if (RMc) { cp.x = Math.max(-RMc.W + .6, Math.min(RMc.W - .6, cp.x)); cp.z = Math.max(-RMc.D + .6, Math.min(RMc.D - .6, cp.z)); cp.y = Math.min(cp.y, P.mode === 'inside' ? 3.7 : 10); } }
+  if (inVillage) { const gh = W.H(cp.x, cp.z) + .6; if (cp.y < gh) cp.y = gh; if (P.mode === 'walk' || P.mode === 'build') cp.copy(camBlock(CAM.tgt, cp)); } else { const RMc = P.mode === 'inside' ? IN : P.mode === 'mission' ? MS.kh : null; if (RMc) { cp.x = Math.max(-RMc.W + .6, Math.min(RMc.W - .6, cp.x)); cp.z = Math.max(-RMc.D + .6, Math.min(RMc.D - .6, cp.z)); cp.y = Math.min(cp.y, P.mode === 'inside' ? (IN.mall ? (P.pos.y > IN.up - .6 ? 9.6 : IN.up - .7) : IN.D > 7.5 && W.HOUSE.kind === 'gross' && IN.door && IN.door.id === 'home' ? 6.8 : 3.7) : 10); } }
   if (TOWN && TOWN.th && P.scene === TOWN.scene) { const gh = TOWN.th(cp.x, cp.z) + 1.5; if (cp.y < gh) cp.y = gh; }
   if (!inVillage && (P.mode === 'town' || P.mode === 'mission' || P.mode === 'inside')) { const RMb = P.mode === 'town' ? TOWN : P.mode === 'mission' ? MS.kh : IN; if (RMb && RMb.colliders) cp.copy(camBlock(CAM.tgt, cp, RMb.colliders)); }
   { const want = cp.distanceTo(CAM.tgt); CAM.cd = CAM.cd === undefined ? want : (want < CAM.cd ? want : CAM.cd + (want - CAM.cd) * Math.min(1, dt * 2.5)); if (CAM.cd < want - .01) cp.sub(CAM.tgt).setLength(CAM.cd).add(CAM.tgt); }
@@ -2483,6 +2544,7 @@ function itemsHtml(o) { const e = Object.entries(o || {}).filter(([, v]) => v > 
 function spotAct(s) {
   S.bag = S.bag || {}; S.fridge = S.fridge || {}; S.meals = S.meals || {};
   if (s.act === 'furnish') { furnMenu(); return; }
+  if (s.act && s.act.startsWith('mall_')) { mallShop(s.k || s.act.slice(5)); return; }
   if (s.act === 'bank') { bankPanel(); return; } if (s.act === 'tresor') { toast('🔒 Der Tresor ist aus 30 cm dickem Wichtelstahl. Hier ist das Geld vom ganzen Dorf drin.', 3500); return; }
   if (s.act === 'jewel') { jewelPanel(s.k); return; } if (s.act === 'kleider') { kleiderPanel(false); return; } if (s.act === 'spiegel') { kleiderPanel(true); return; } if (s.act === 'toys') { toysPanel(); return; }
   if (s.act === 'fahndung') { panel(`<h2>📋 Fahndung</h2><p class="say">GESUCHT: <b>Räuber Rolf</b> und seine Bande. Zuletzt gesehen im Wald hinter dem Dorf. Belohnung: 100 🍬.</p><p class="say">VERMISST: <b>Katze Mimi</b>, grau getigert. Hinweise an den Polizeiposten.</p><button class="btn" data-close>OK</button>`); return; }
@@ -2746,12 +2808,15 @@ const FURN = [
   { id: 'teppich', n: 'Runder Teppich', p: 8, r: 1.3 }, { id: 'sessel', n: 'Ohrensessel', p: 14, r: .7 }, { id: 'sofa', n: 'Sofa', p: 25, r: 1.2 },
   { id: 'regal', n: 'Bücherregal', p: 18, r: .8 }, { id: 'lampe', n: 'Stehlampe', p: 10, r: .4 }, { id: 'pflanze', n: 'Zimmerpflanze', p: 6, r: .4 },
   { id: 'baum', n: 'Weihnachtsbaum', p: 30, r: .9 }, { id: 'kommode', n: 'Kommode', p: 16, r: .7 }, { id: 'klavier', n: 'Klavier', p: 40, r: 1 },
-  { id: 'aquarium', n: 'Aquarium', p: 35, r: .8 }, { id: 'zug', n: 'Spielzeug-Eisenbahn', p: 22, r: 1.1 }, { id: 'kissen', n: 'Sitzkissen', p: 5, r: .5 }, { id: 'bett', n: 'Bett', p: 20, r: 1.3 }, { id: 'kinderbett', n: 'Kinderbett', p: 15, r: 1 },
+  { id: 'aquarium', n: 'Aquarium', p: 35, r: .8 }, { id: 'zug', n: 'Spielzeug-Eisenbahn', p: 22, r: 1.1 }, { id: 'kissen', n: 'Sitzkissen', p: 5, r: .5 }, { id: 'bett', n: 'Bett', p: 20, r: 1.3 }, { id: 'tv', n: 'Fernseher', p: 60, r: .9 }, { id: 'konsole', n: 'Spielkonsole', p: 70, r: .6 }, { id: 'lautsprecher', n: 'Musikbox', p: 30, r: .5 }, { id: 'kinderbett', n: 'Kinderbett', p: 15, r: 1 },
 ];
 function makeFurn(id) {
   const g = new THREE.Group(), M = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .7 }, o)), B = (w, h, d, m, x = 0, y = 0, z = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); g.add(b); return b; };
   const wood = M(0x8a5a34), dark = M(0x3a2a20), red = M(0xa8302a), green = M(0x2f6a3a), cream = M(0xe8dcc4);
   if (id === 'teppich') { const t = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, .03, 32), M(0xa8302a, { roughness: 1 })); t.position.y = .02; g.add(t); const t2 = new THREE.Mesh(new THREE.TorusGeometry(1.05, .05, 6, 40), M(0xf2d8a8)); t2.rotation.x = Math.PI / 2; t2.position.y = .05; g.add(t2); }
+  else if (id === 'tv') { B(1.8, .5, .5, dark, 0, .25, 0); const sc = B(1.7, 1, .08, M(0x111111, { roughness: .2 }), 0, 1.05, 0); const img = new THREE.Mesh(new THREE.PlaneGeometry(1.55, .88), new THREE.MeshStandardMaterial({ color: 0x3a7ad8, emissive: 0x2a5ab8, emissiveIntensity: 1.2 })); img.position.set(0, 1.05, .05); g.add(img); }
+  else if (id === 'konsole') { B(.6, .5, .5, wood, 0, .25, 0); B(.5, .12, .35, M(0xf2f2f2), 0, .56, 0); B(.22, .06, .14, M(0x2a2a2a), -.15, .65, .1); B(.22, .06, .14, M(0xc4161c), .15, .65, .1); }
+  else if (id === 'lautsprecher') { B(.5, 1, .45, M(0x1a1a1a), 0, .5, 0); for (const y of [.35, .75]) { const s = new THREE.Mesh(new THREE.CylinderGeometry(.15, .15, .03, 18), M(0x555555)); s.rotation.x = Math.PI / 2; s.position.set(0, y, .23); g.add(s); } }
   else if (id === 'bett' || id === 'kinderbett') { const k = id === 'bett' ? 1 : .75; B(1.8 * k, .45, 2.8 * k, wood, 0, .25, 0); B(1.7 * k, .25, 2.7 * k, M(0xf2f2f2), 0, .58, 0); B(1.75 * k, .12, 1.8 * k, M(id === 'bett' ? 0xa8302a : 0x2a6ad8), 0, .72, .4 * k); B(1.1 * k, .2, .45 * k, M(0xffffff), 0, .78, -1.05 * k); B(1.8 * k, 1, .12, wood, 0, .6, -1.4 * k); }
   else if (id === 'sessel') { B(1, .45, .9, red, 0, .3, 0); B(1, .9, .2, red, 0, .7, -.38); for (const s of [-1, 1]) B(.18, .55, .9, red, s * .42, .55, 0); }
   else if (id === 'sofa') { B(2.2, .45, .9, green, 0, .3, 0); B(2.2, .8, .22, green, 0, .65, -.36); for (const s of [-1, 1]) B(.22, .55, .9, green, s * 1, .5, 0); for (const s of [-.5, .5]) B(.9, .12, .7, M(0x3a8a4a), s, .58, .05); }
