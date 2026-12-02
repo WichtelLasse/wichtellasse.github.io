@@ -1,6 +1,6 @@
 // Welt: Gelände, Himmel, Dorf, Wald, Kollisionen, Kinderhaus
 import * as THREE from './three.min.js';
-import * as MD from './w3d-models.js?v=60';
+import * as MD from './w3d-models.js?v=61';
 
 // ---------- Rauschen & Gelände ----------
 function hash(x, z) { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); }
@@ -8,6 +8,22 @@ function vnoise(x, z) { const ix = Math.floor(x), iz = Math.floor(z), fx = x - i
 function fbm(x, z) { let v = 0, a = .5, f = 1; for (let i = 0; i < 5; i++) { v += vnoise(x * f, z * f) * a; f *= 2; a *= .5; } return v; }
 function smooth(a, b, x) { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
 export const LAKE = { x: -46, z: 44, r: 13 };
+// Andere Wichteldörfer in Tälern hinter den Bergen, über Pässe erreichbar
+export const DORFER = [
+  { id: 'tannenbach', n: 'Tannenbach', a: .55, r: 300, R: 40, y: 12 },
+  { id: 'eisfels', n: 'Eisfels', a: -1.95, r: 300, R: 40, y: 16 },
+  { id: 'lichterhof', n: 'Lichterhof', a: 2.02, r: 300, R: 40, y: 9 },
+];
+for (const d of DORFER) { d.x = Math.cos(d.a) * d.r; d.z = Math.sin(d.a) * d.r; }
+function carveValleys(x, z, h) {
+  for (const d of DORFER) {
+    const ca = Math.cos(d.a), sa = Math.sin(d.a), along = x * ca + z * sa, side = Math.abs(-x * sa + z * ca);
+    // Passstrasse vom Dorfrand (r 150) bis ins Tal
+    if (along > 140 && along < d.r && side < 26) { const t = Math.max(0, Math.min(1, (along - 150) / (d.r - d.R - 150))), ty = d.y * t * t * (3 - 2 * t), k = smooth(8, 26, side); h = ty * (1 - k) + h * k; }
+    const vd = Math.hypot(x - d.x, z - d.z); if (vd < d.R + 22) { const k = smooth(d.R, d.R + 22, vd); h = (d.y + (fbm(x * .05, z * .05) - .5) * .6) * (1 - k) + h * k; }
+  }
+  return h;
+}
 export const HIDE_V = { x: -182, z: 96, r: 20, y: 1 }; // verstecktes Tal der Räuber
 export function H(x, z) {
   const r = Math.hypot(x, z);
@@ -15,6 +31,7 @@ export function H(x, z) {
   let h = (fbm(x * .02, z * .02) - .5) * 1.2 * smooth(30, 70, r) * (1 - .9 * band);
   h += Math.pow(smooth(165, 330, r), 1.4) * (30 + fbm(x * .012 + 5, z * .012) * 55);
   { const vd = Math.hypot(x - HIDE_V.x, z - HIDE_V.z); if (vd < HIDE_V.r + 16) { const k = smooth(HIDE_V.r, HIDE_V.r + 16, vd); h = HIDE_V.y * (1 - k) + h * k; } }
+  h = carveValleys(x, z, h);
   const ld = Math.hypot(x - LAKE.x, z - LAKE.z); if (ld < LAKE.r + 4) h = h * smooth(LAKE.r, LAKE.r + 4, ld) - .25 * (1 - smooth(LAKE.r - 1, LAKE.r, ld));
   return h;
 }
@@ -220,6 +237,7 @@ export function buildVillage(scene) {
     const a = rr() * Math.PI * 2, d = 70 + Math.pow(rr(), .6) * 190, x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 4) continue;
     if (Math.hypot(x - HIDE_V.x, z - HIDE_V.z) < HIDE_V.r - 4) continue;
+    if (DORFER.some(dd => { const al = x * Math.cos(dd.a) + z * Math.sin(dd.a); return al > 130 && Math.abs(-x * Math.sin(dd.a) + z * Math.cos(dd.a)) < 10; })) continue;
     if (d > 74 && d < 140 && rr() > .1) continue; // Neustadt: nur wenige Bäume
     { const sa = 2.4; if (d > 125 && x * Math.cos(sa) + z * Math.sin(sa) > 0 && Math.abs(x * Math.sin(sa) - z * Math.cos(sa)) < 11) continue; } // Schlittenbahn frei
     if (HOMES2.some(([hx, hz]) => Math.hypot(x - hx, z - hz) < 9) || Math.hypot(x, z - 88) < 16) continue;
@@ -229,6 +247,7 @@ export function buildVillage(scene) {
     trees[i % 2].push([x, z, .7 + rr() * .7, rr() * 6.28]);
   }
   for (let i = 0; i < 220; i++) { const a = rr() * Math.PI * 2, d = HIDE_V.r - 2 + rr() * 22, x = HIDE_V.x + Math.cos(a) * d, z = HIDE_V.z + Math.sin(a) * d; if (Math.abs(Math.atan2(Math.sin(a + .47), Math.cos(a + .47))) < .1) continue; trees[i % 2].push([x, z, 1 + rr() * .6, rr() * 6.28]); } // dichter Wald rund ums Räubertal
+  for (const dd of DORFER) for (let i = 0; i < 140; i++) { const a = rr() * Math.PI * 2, d = dd.R + 2 + rr() * 30, x = dd.x + Math.cos(a) * d, z = dd.z + Math.sin(a) * d; const ca = Math.cos(dd.a), sa = Math.sin(dd.a); if (Math.abs(-x * sa + z * ca) < 12 && x * ca + z * sa < dd.r) continue; trees[i % 2].push([x, z, .8 + rr() * .7, rr() * 6.28]); }
   // ein paar Tannen im Dorf
   [[-18, -14], [18, -12], [-44, 0], [46, 4], [-22, 46], [28, 46], [-6, -48], [8, -48], [-54, -2], [54, 12]].forEach(([x, z], i) => trees[i % 2].push([x, z, .8 + (i % 3) * .15, i]));
   const split = [], treeRefs = [];
@@ -241,7 +260,7 @@ export function buildVillage(scene) {
   // Berge im Hintergrund (Fels mit Schnee)
   const rock = new THREE.MeshStandardMaterial({ map: MD.T.stone, color: 0x9aa3b5, roughness: 1, flatShading: true });
   for (let i = 0; i < 18; i++) {
-    const a = i / 18 * Math.PI * 2 + .2, d = 330 + (i % 3) * 40, hh = 90 + (i * 37 % 60), g = new THREE.ConeGeometry(60 + (i % 4) * 15, hh, 9, 6);
+    const a = i / 18 * Math.PI * 2 + .2; if (DORFER.some(dd => Math.abs(Math.atan2(Math.sin(a - dd.a), Math.cos(a - dd.a))) < .3)) continue; const d = 330 + (i % 3) * 40 + 60, hh = 90 + (i * 37 % 60), g = new THREE.ConeGeometry(60 + (i % 4) * 15, hh, 9, 6);
     const pp = g.attributes.position; for (let k = 0; k < pp.count; k++) { const y = pp.getY(k); if (y < hh / 2 - 1) { pp.setX(k, pp.getX(k) * (1 + (hash(k, i) - .5) * .35)); pp.setZ(k, pp.getZ(k) * (1 + (hash(i, k) - .5) * .35)); } }
     g.computeVertexNormals();
     const mtn = new THREE.Mesh(g, rock); mtn.position.set(Math.cos(a) * d, hh / 2 - 10, Math.sin(a) * d); scene.add(mtn);

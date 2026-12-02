@@ -1,13 +1,13 @@
 // Wichtel 3D – Das Leben im Wichteldorf
 import * as THREE from './three.min.js';
-import { makeTextures } from './w3d-tex.js?v=60';
-import * as MD from './w3d-models.js?v=60';
-import * as W from './w3d-world.js?v=60';
-import { Particles, Footprints, candyFly } from './w3d-fx.js?v=60';
-import * as TR from './w3d-travel.js?v=60';
-import * as CH from './w3d-chars.js?v=60';
-import * as MALL from './w3d-mall.js?v=60';
-import * as TRE from './w3d-treasure.js?v=60';
+import { makeTextures } from './w3d-tex.js?v=61';
+import * as MD from './w3d-models.js?v=61';
+import * as W from './w3d-world.js?v=61';
+import { Particles, Footprints, candyFly } from './w3d-fx.js?v=61';
+import * as TR from './w3d-travel.js?v=61';
+import * as CH from './w3d-chars.js?v=61';
+import * as MALL from './w3d-mall.js?v=61';
+import * as TRE from './w3d-treasure.js?v=61';
 
 const $ = s => document.querySelector(s);
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -455,7 +455,7 @@ let near = null;
 function findNear() {
   if (P.mode === 'walk') {
     { const qn = questNpc(); let best = null, bd = 2.6; for (const n of npcs) { const dd = n.m.position.distanceTo(P.pos) - (n.d.n === qn ? 1.2 : 0); if (n.m.visible !== false && dd < bd) { bd = dd; best = n; } } if (best) return { t: 'npc', n: best, label: (best.d.n === qn ? '💬 ' : '') + 'Mit ' + best.d.n + ' reden' }; }
-    { const e = treasureNear() || palaceNear() || gangNear() || clueNear() || houseSpotNear() || exploreNear() || sledNear() || snowmanNear() || skateNear() || catNear(); if (e) return e; }
+    { const e = dorfNear() || treasureNear() || palaceNear() || gangNear() || clueNear() || houseSpotNear() || exploreNear() || sledNear() || snowmanNear() || skateNear() || catNear(); if (e) return e; }
     for (const d of V.doors) if (d.job && P.pos.distanceTo(d.pos) < 3.2) return { t: 'door', d, label: INSIDE_JOB[d.id] ? d.name + ' betreten' : (JOBLABEL[d.job] ? d.name + ': ' + JOBLABEL[d.job] : d.name) };
     { let bd = null, bdd = 2.4; for (const d of V.doors) if (!d.job && /^[nh]x?\d/.test(d.id)) { const dd = P.pos.distanceTo(d.pos); if (dd < bdd) { bdd = dd; bd = d; } } if (bd) { const od = NPCS.find(x => x.home === bd.id && !x.stay); return { t: 'visit', d: bd, od, label: od ? '🚪 Bei ' + od.n + ' klopfen' : '🚪 Leeres Haus anschauen' }; } }
     if (S.mobWreck && (Math.hypot(P.pos.x - W.PAD.x, P.pos.z - W.PAD.z) < 5.5 || Math.hypot(P.pos.x - mobil.position.x, P.pos.z - mobil.position.z) < 4.5)) return { t: 'repair', label: '🔧 Wichtelmobil reparieren lassen (20 🍬)' };
@@ -548,7 +548,7 @@ function exitBuilding() {
 }
 
 // ================= Jobs / Minispiele =================
-const JOBS = { schatzhaus: () => gottfriedTalk(), baufirma: () => baufirmaPanel(), bank: () => bankPanel(), juwelier: () => jewelPanel(), polizei: () => policePanel(), mall: () => foodPanel() };
+const JOBS = { zauber: () => zauberPanel(), dorfladen: d => dorfladenPanel(d), schatzhaus: () => gottfriedTalk(), baufirma: () => baufirmaPanel(), bank: () => bankPanel(), juwelier: () => jewelPanel(), polizei: () => policePanel(), mall: () => foodPanel() };
 JOBS.bake = () => {
   let round = 0, total = 0, pos = 0, dir = 1, raf, zone = Math.max(.12, .26 - rank() * .025), z0 = .3 + Math.random() * .4, speed = 1 + rank() * .15;
   const p = panel(`<h2>🍪 Plätzchen backen</h2><p>Stopp die Nadel im goldenen Bereich, dann sind die Plätzchen perfekt!</p><div class="meter"><div class="zone" id="bz"></div><div class="needle" id="bn"></div></div><p id="bmsg" class="big">Blech 1/5</p><button class="btn" id="bgo">Jetzt aus dem Ofen!</button><button class="btn ghost" data-close>Abbrechen</button>`);
@@ -1884,7 +1884,7 @@ function crime(stars, what, loot = 0) { CR.wanted = Math.min(5, Math.max(CR.want
   if (CR.wanted >= 4 && !CR.cops.some(c => c.sled)) { const c = CR.cops[CR.cops.length - 1]; c.sled = MD.makeSled ? MD.makeSled() : null; if (c.sled) { c.sled.scale.setScalar(.9); c.m.add(c.sled); c.sled.position.y = -.1; } } save(); }
 function mkDog(pos) { const g = new THREE.Group(), M = new THREE.MeshStandardMaterial({ color: 0x5a3a1a, roughness: .8 }); const b = new THREE.Mesh(new THREE.CapsuleGeometry(.18, .5, 4, 8), M); b.rotation.z = Math.PI / 2; b.position.y = .4; g.add(b); const h = new THREE.Mesh(new THREE.SphereGeometry(.17, 10, 8), M); h.position.set(.42, .55, 0); g.add(h); const sn = new THREE.Mesh(new THREE.BoxGeometry(.16, .1, .12), M); sn.position.set(.6, .5, 0); g.add(sn); for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.BoxGeometry(.06, .18, .1), M); e.position.set(.4, .72, s * .1); g.add(e); } for (const a of [-.2, .2]) for (const s of [-1, 1]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, .3, 6), M); l.position.set(a, .15, s * .1); g.add(l); } const t = new THREE.Mesh(new THREE.CylinderGeometry(.02, .04, .3, 6), M); t.rotation.z = -1; t.position.set(-.38, .55, 0); g.add(t); g.position.copy(pos); village.add(g); return { m: g, t }; }
 let sirenT = 0; function siren() { sirenT = 6; }
-function arrest(by) { if (P.mode === 'ui' && $('#panel').classList.contains('on')) closePanel(); const fine = Math.min(S.candy, CR.wanted * 25 + CR.loot); addCandy(-fine); CR.loot = 0; const stars = CR.wanted; clearWanted(true); if (P.mode !== 'ui') P.prev = P.mode; sfx('fail'); haptic([200]);
+function arrest(by) { if (POW.schildT > 0) { toast('🛡️ Das Schutzschild hält sie ab!', 1500); for (const c of [...CR.cops, ...MAYOR.guards]) if (c.m.position.distanceTo(P.pos) < 3) { c.frozenT = 2; c.m.position.addScaledVector(c.m.position.clone().sub(P.pos).setY(0).normalize(), 3); } return; } if (P.mode === 'ui' && $('#panel').classList.contains('on')) closePanel(); const fine = Math.min(S.candy, CR.wanted * 25 + CR.loot); addCandy(-fine); CR.loot = 0; const stars = CR.wanted; clearWanted(true); if (P.mode !== 'ui') P.prev = P.mode; sfx('fail'); haptic([200]);
   const p = panel(`<h2>🚔 Festgenommen!</h2><p class="say">«${by || 'Polizei'}: Halt, stehen bleiben! Du bist verhaftet!»</p><p>Strafe: <b>${fine} 🍬</b> (die Beute ist weg). Du musst ${stars * 10} Sekunden in die Zelle.</p><button class="btn" data-j>🔒 In die Zelle</button>`); S.jailed = (S.jailed || 0) + 1;
   p.querySelector('[data-j]').onclick = () => { closePanel(); jail(stars * 10); }; save(); }
 function jail(sec) { const d = V.doors.find(x => x.id === 'polizei'); if (!(IN && IN.door && IN.door.id === 'polizei' && P.scene === IN.scene)) { if (P.scene !== village && P.scene) { P.scene.remove(player); village.add(player); P.scene = village; } P.mode = 'walk'; enterBuilding(d); } setTimeout(() => { CR.jail = window.__jailS || sec; P.pos.set(-7, 0, -4.5); toast('🔒 Du sitzt in der Zelle. Noch ' + CR.jail + ' Sekunden. Denk drüber nach!', 3500); }, 900); }
@@ -1893,7 +1893,7 @@ function updateCops(dt) {
   if (CR.jail > 0) { CR.jail -= dt; if (P.mode === 'inside' && IN && IN.door && IN.door.id === 'polizei') { P.pos.x = Math.max(-8.4, Math.min(-5.6, P.pos.x)); P.pos.z = Math.max(-6.2, Math.min(-1, P.pos.z)); } if (CR.jail <= 0) { toast('🔓 Du bist wieder frei. Benimm dich!', 3000); if (P.mode === 'inside' && IN && P.scene === IN.scene) exitBuilding(); } }
   wantedHud(); if (sirenT > 0) { sirenT -= dt; if (((sirenT * 2.5) | 0) !== (((sirenT + dt) * 2.5) | 0)) tone(sirenT * 2.5 % 2 < 1 ? 880 : 660, .35, 'square', .025); }
   if (!CR.wanted) return;
-  const hidden = (P.mode === 'inside' && IN && IN.door && (IN.door.id === 'home' || IN.door.id === 'versteck')) || (P.scene === village && P.pos.distanceTo(HIDEOUT) < 10);
+  const hidden = GEAR.invisT > 0 || (P.mode === 'inside' && IN && IN.door && (IN.door.id === 'home' || IN.door.id === 'versteck')) || (P.scene === village && P.pos.distanceTo(HIDEOUT) < 10);
   if (P.mode === 'inside' && !hidden) { CR.inT += dt; if (CR.inT > (IN.mall ? 8 : 12)) { CR.inT = 0; toast('🐕 Der Spürhund hat dich aufgespürt!', 2500); arrest('Polizist'); return; } } else CR.inT = 0;
   let near = 1e9;
   for (const c of CR.cops) { if (c.frozenT > 0) { c.frozenT -= dt; c.spd = 0; tickA(c, dt); continue; } const tgt = P.scene === village ? P.pos : (IN && IN.door ? IN.door.pos : P.pos); const sp = c.sled ? 10.5 : 7.6;
@@ -1927,7 +1927,7 @@ function pileAct() { const st = GANG.stolen.length; if (S.gang && !S.cop) { cons
 function gangHit(a) { if (!GANG.fight && !CR.heist) GANG.fight = true; a.hp--; sayA(a, a.hp > 0 ? ['Au!', 'Na warte!', 'Hey!'][a.hp % 3] : 'Ich gebe auf!'); if (a.hp <= 0) { a.caught = 1; a.spd = 0; S.caught = (S.caught || 0) + 1; addCandy(40); toast('🚔 ' + a.name + ' ist geschnappt! Belohnung: 40 🍬', 2600); if (a.loot) { a.loot = 0; addCandy(30); toast('💰 Beute zurückgeholt! +30 🍬', 2000); } if (a.sack) { a.m.remove(a.sack); a.sack = null; } if ([GANG.boss, ...GANG.men].every(x => x.caught)) { fireworks(); toast('🎉 Die ganze Räuberbande ist geschnappt! Hol dir die Beute aus dem Versteck zurück.', 5000); S.gangCaught = today(); } save(); } }
 function updateGang(dt) { if (!GANG.built) return; const all = [GANG.boss, ...GANG.men]; GANG.fire.fire.scale.y = 1 + Math.sin(T * 11) * .2; GANG.fire.fl.intensity = 26 + Math.sin(T * 17) * 5;
   const pd = P.scene === village ? P.pos.distanceTo(HIDEOUT) : 1e9;
-  for (const a of all) { if (a.caught) { a.spd = 0; tickA(a, dt, { ride: true }); continue; } if (a.job) { continue; }
+  for (const a of all) { if (a.frozenT > 0) { a.frozenT -= dt; a.spd = 0; tickA(a, dt); continue; } if (a.caught) { a.spd = 0; tickA(a, dt, { ride: true }); continue; } if (a.job) { continue; }
     if (GANG.fight && pd < 40) { const d = moveA(a, P.pos.x + Math.sin(a.m.id) * 4, P.pos.z + Math.cos(a.m.id) * 4, 3.5, dt); a.thT = (a.thT || 1 + Math.random()) - dt; if (a.thT <= 0 && d < 14) { a.thT = 1.6 + Math.random(); npcThrow(a.m); } }
     else { a.spd = 0; const ry = Math.atan2(HIDEOUT.x - a.m.position.x, HIDEOUT.z - a.m.position.z); a.m.rotation.y = ry; }
     tickA(a, dt, { talk: pd < 6 }); }
@@ -2064,6 +2064,73 @@ function vaultChest() { const C = IN.vault.chest; if (S.treasure) { toast('Die T
   panel(`<h2>👑 DU HAST DEN SCHATZ GEFUNDEN!</h2><p class="say">Nach 1000 Jahren! In der Truhe: <b>5000 Zuckerstangen</b>, die <b>Krone von König Nordbart</b> (im Spiegel als Kostüm) und ein Brief:</p><p class="say" style="font-family:Georgia,serif">«An den Nachfahren der Hüter-Familie: Wer diesen Brief liest, ist mutig, klug und geduldig. Teile den Schatz mit denen, die nichts haben. – König Nordbart»</p><button class="btn" data-close>Juhuuu!</button>`); S.notes = S.notes || []; S.notes.push('Den Nordstern-Schatz gefunden!'); save(); }
 
 buildTreasure();
+
+// ================= Andere Wichteldörfer hinter den Bergen =================
+const DORF_INFO = {
+  tannenbach: { wall: ['wood', 'woodRed', 'woodGreen'], roof: 'roofRed', land: 'saege', people: ['Säger Balthasar', 'Förster Urs', 'Bäcker Toni', 'Hirte Matthias', 'Holzschnitzer Gian'], say: ['Willkommen in Tannenbach! Hier wird das beste Holz im Norden gesägt.', 'Die Pass-Strasse ist im Winter gefährlich, pass auf!', 'Unser Mühlrad ist 300 Jahre alt.'] },
+  eisfels: { wall: ['woodBlue', 'woodCream', 'stone'], roof: 'roofDark', land: 'schloss', people: ['Eismeister Sven', 'Zauberer Merlin', 'Eishockey-Trainer Olaf', 'Glaser Henrik', 'Wächter Ivo'], say: ['Eisfels liegt am höchsten von allen Wichteldörfern.', 'Im Eisschloss wohnt der Zauberer. Er kann dich stark machen!', 'Lust auf eine Runde Eishockey?'] },
+  lichterhof: { wall: ['woodCream', 'brick', 'woodRed'], roof: 'roofGreen', land: 'lichter', people: ['Lampenmacher Luzius', 'Kerzenzieher Beni', 'Musikant Raffael', 'Marktfrau-los: Händler Kaspar', 'Laternenwart Pius'], say: ['In Lichterhof brennen tausend Laternen!', 'Jeden Abend spielt hier Musik auf dem Platz.', 'Kauf eine Laterne, dann findest du nachts immer heim.'] },
+};
+const DORF_NPC = [];
+function buildDorf(d) { const I = DORF_INFO[d.id], cx = d.x, cz = d.z, gy = x => W.H(x[0], x[1]); const town = new THREE.Group(); village.add(town);
+  // Platz mit Baum
+  const plaza = new THREE.Mesh(new THREE.CircleGeometry(11, 40), new THREE.MeshStandardMaterial({ map: MD.T.stone, roughness: .95, polygonOffset: true, polygonOffsetFactor: -2 })); plaza.rotation.x = -Math.PI / 2; plaza.position.set(cx, W.H(cx, cz) + .05, cz); plaza.receiveShadow = true; village.add(plaza);
+  const tr = MD.makeXmasTree(9); tr.position.set(cx, W.H(cx, cz), cz); village.add(tr); circles.push({ x: cx, z: cz, r: 2.6 });
+  // Häuser im Kreis, Eingang zum Platz
+  const N = 9; for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2 + .3; const toV = Math.atan2(Math.sin(a - (d.a + Math.PI)), Math.cos(a - (d.a + Math.PI))); if (Math.abs(toV) < .35) continue; const rr = 22 + (i % 2) * 3, x = cx + Math.cos(a) * rr, z = cz + Math.sin(a) * rr, w = 6 + (i % 3), dp = 5 + (i % 2), h = 3.6 + (i % 3) * .6;
+    const g = MD.makeBuilding({ w, d: dp, h, wall: I.wall[i % 3], roof: I.roof, floors: i % 4 === 0 ? 2 : 1, door: i % 4, seed: i * 13 + d.r, sign: i === 1 ? 'Dorfladen ' + d.n : '' }); const ry = Math.atan2(cx - x, cz - z); g.position.set(x, W.H(x, z) - .2, z); g.rotation.y = ry; town.add(g); colliders.push({ x, z, hw: w / 2 + .35, hd: dp / 2 + .35, ry, top: W.H(x, z) + .7 + h * (i % 4 === 0 ? 2 : 1) });
+    if (i === 1) { const fr = [x + Math.sin(ry) * (dp / 2 + 1.6), z + Math.cos(ry) * (dp / 2 + 1.6)]; V.doors.push({ id: 'dorfladen_' + d.id, name: 'Dorfladen ' + d.n, job: 'dorfladen', x, z, ry, far: 1, pos: new THREE.Vector3(fr[0], W.H(fr[0], fr[1]), fr[1]), dorf: d.id }); } }
+  // Ortsschild am Dorfeingang
+  { const ex = cx - Math.cos(d.a) * (d.R + 4), ez = cz - Math.sin(d.a) * (d.R + 4); const sg = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.2), new THREE.MeshStandardMaterial({ map: signTex(d.n), roughness: .8 })); sg.position.set(ex + 3, W.H(ex, ez) + 2, ez); sg.rotation.y = d.a + Math.PI / 2 - Math.PI / 2 + Math.PI; sg.lookAt(0, W.H(ex, ez) + 2, 0); village.add(sg); const post = new THREE.Mesh(new THREE.BoxGeometry(.15, 2, .15), new THREE.MeshStandardMaterial({ color: 0x5a3a24 })); post.position.set(ex + 3, W.H(ex, ez) + 1, ez); village.add(post); }
+  // Wahrzeichen
+  const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .6, ...o }); const lx = cx + Math.cos(d.a) * 30, lz = cz + Math.sin(d.a) * 30;
+  if (I.land === 'saege') { const wh = new THREE.Group(); const rim = new THREE.Mesh(new THREE.TorusGeometry(4, .3, 8, 32), M(0x5a3a24)); wh.add(rim); for (let i = 0; i < 12; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(.25, 8, .25), M(0x6a4a2a)); s.rotation.z = i / 12 * Math.PI; wh.add(s); const p = new THREE.Mesh(new THREE.BoxGeometry(1.2, .2, 1.4), M(0x8a5a34)); const a = i / 12 * 6.28; p.position.set(Math.cos(a) * 4, Math.sin(a) * 4, 0); p.rotation.z = a; wh.add(p); } wh.position.set(lx, W.H(lx, lz) + 4.6, lz); wh.rotation.y = d.a; village.add(wh); DORFX.push(t => wh.rotateZ(.004));
+    const mill = MD.makeBuilding({ w: 7, d: 6, h: 4, wall: 'wood', roof: 'roofRed', door: 1, seed: 5, sign: 'Sägerei' }); const mx = lx - Math.sin(d.a) * 6, mz = lz + Math.cos(d.a) * 6; mill.position.set(mx, W.H(mx, mz) - .2, mz); mill.rotation.y = d.a; town.add(mill); colliders.push({ x: mx, z: mz, hw: 3.85, hd: 3.35, ry: d.a, top: W.H(mx, mz) + 5 }); circles.push({ x: lx, z: lz, r: 1.2 }); }
+  if (I.land === 'schloss') { const g = new THREE.Group(), ice = M(0xbfe6ff, { emissive: 0x2a6aaa, emissiveIntensity: .4, roughness: .1, transparent: true, opacity: .92 }); const keep = new THREE.Mesh(new THREE.BoxGeometry(10, 9, 8), ice); keep.position.y = 4.5; g.add(keep); for (const [sx, sz] of [[-5, -4], [5, -4], [-5, 4], [5, 4]]) { const tw = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.6, 13, 12), ice); tw.position.set(sx, 6.5, sz); g.add(tw); const cp = new THREE.Mesh(new THREE.ConeGeometry(1.9, 4, 12), M(0x8ad0ff, { emissive: 0x4a8ad8, emissiveIntensity: .6 })); cp.position.set(sx, 15, sz); g.add(cp); } g.position.set(lx, W.H(lx, lz), lz); g.rotation.y = d.a; village.add(g); colliders.push({ x: lx, z: lz, hw: 6.7, hd: 5.7, ry: d.a, top: W.H(lx, lz) + 9 }); const fr = [lx - Math.cos(d.a) * 6.5, lz - Math.sin(d.a) * 6.5]; V.doors.push({ id: 'zauber', name: 'Eisschloss des Zauberers', job: 'zauber', x: lx, z: lz, ry: d.a + Math.PI, far: 1, pos: new THREE.Vector3(fr[0], W.H(fr[0], fr[1]), fr[1]) });
+    const rink = new THREE.Mesh(new THREE.PlaneGeometry(16, 9), new THREE.MeshStandardMaterial({ map: MD.T.ice, color: 0xcfeaff, roughness: .05, metalness: .4 })); rink.rotation.x = -Math.PI / 2; const rx = cx - Math.sin(d.a) * 14, rz = cz + Math.cos(d.a) * 14; rink.position.set(rx, W.H(rx, rz) + .06, rz); rink.rotation.z = d.a; village.add(rink); }
+  if (I.land === 'lichter') { const lamps = new THREE.InstancedMesh(new THREE.SphereGeometry(.22, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), 160); for (let i = 0; i < 160; i++) { const a = i / 160 * Math.PI * 2, r = 12 + (i % 4) * 4.5, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; lamps.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, W.H(x, z) + 3.2 + Math.sin(i) * .4, z)); lamps.setColorAt(i, new THREE.Color([0xffc040, 0xff6a40, 0xfff0a0, 0x60c0ff][i % 4])); } village.add(lamps);
+    const fw = new THREE.Group(); const rim = new THREE.Mesh(new THREE.TorusGeometry(7, .15, 6, 40), M(0xf2f2f2, { metalness: .6 })); fw.add(rim); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.28; const sp = new THREE.Mesh(new THREE.BoxGeometry(.1, 7, .1), rim.material); sp.rotation.z = a; sp.position.set(Math.cos(a + Math.PI / 2) * 3.5, Math.sin(a + Math.PI / 2) * 3.5, 0); fw.add(sp); const gd = new THREE.Mesh(new THREE.BoxGeometry(1, .9, .9), M([0xc4161c, 0xf2d21a, 0x2a6ad8, 0x2f8a4e][i % 4])); gd.position.set(Math.cos(a) * 7, Math.sin(a) * 7 - .6, 0); fw.add(gd); } fw.position.set(lx, W.H(lx, lz) + 8, lz); fw.rotation.y = d.a + Math.PI / 2; village.add(fw); DORFX.push(t => fw.rotateZ(.003)); circles.push({ x: lx, z: lz, r: 1.5 }); }
+  town.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); village.add(W.mergeStatic(town)); village.remove(town);
+  // Bewohner, die auf dem Platz herumlaufen
+  I.people.forEach((n, i) => { const a = i / 5 * 6.28, x = cx + Math.cos(a) * 8, z = cz + Math.sin(a) * 8; const ac = mkActor({ coat: ['coatRed', 'coatGreen', 'coatBlue'][i % 3], hat: [0xc4161c, 0x2f8a4e, 0x2a6ad8, 0xd8a62a, 0x5a3a24][i], beard: i % 2 === 0 }, x, z, { name: n, dorf: d, ph: a, say: I.say }); DORF_NPC.push(ac); });
+}
+const DORFX = [];
+function updateDorfer(dt) { for (const f of DORFX) f(T); for (const a of DORF_NPC) { if (P.scene !== village || P.pos.distanceTo(a.m.position) > 90) continue; const near = P.pos.distanceTo(a.m.position) < 3; if (near) { a.spd = 0; a.m.rotation.y = Math.atan2(P.pos.x - a.m.position.x, P.pos.z - a.m.position.z); } else { a.ph += dt * .12; const r = 8 + Math.sin(a.ph * 3) * 3; moveA(a, a.dorf.x + Math.cos(a.ph) * r, a.dorf.z + Math.sin(a.ph) * r, 1.6, dt); } tickA(a, dt, { talk: near }); } }
+function dorfNear() { if (P.scene !== village) return null; for (const a of DORF_NPC) if (P.pos.distanceTo(a.m.position) < 2.2) return { t: 'hspot', s: { fn: () => { sayA(a, a.say[Math.floor(Math.random() * a.say.length)], 4); S.visited = S.visited || []; if (!S.visited.includes(a.dorf.id)) { S.visited.push(a.dorf.id); addXP(30); addCandy(10); toast('🗺️ Neues Dorf entdeckt: ' + a.dorf.n + '! +30 XP, +10 🍬', 3500); save(); } } }, label: '💬 Mit ' + a.name + ' reden' }; return null; }
+function dorfladenPanel(d) { const dn = W.DORFER.find(x => x.id === d.dorf); const items = { tannenbach: [['holzpferd', '🐴 Holzpferd (für dein Haus)', 30, 'm'], ['kakao', '☕ Bergkakao', 3, 'e', 10, 20]], eisfels: [['schlitt', '⛸️ Profi-Schlittschuhe', 60, 's'], ['glace', '🍦 Gletscher-Glace', 4, 'e', 15, 15]], lichterhof: [['laterne', '🏮 Laterne (für dein Haus)', 25, 'm'], ['lebkuchen', '🍪 Lebkuchen', 3, 'e', 20, 5]] }[d.dorf];
+  const p = panel(`<h2>🛒 Dorfladen ${dn.n}</h2><p class="say">«Grüezi! Das gibt es nur bei uns in ${dn.n}.»</p><div class="shop">${items.map((it, i) => `<button class="buy" data-i="${i}">${it[1]} · ${it[2]} 🍬</button>`).join('')}</div><button class="btn ghost" data-close>Tschüss</button>`);
+  p.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; const it = items[+b.dataset.i]; if (it[3] === 'e') { eatNow([it[0], it[1], it[2], it[4], it[5], 'Fein!']); return; } if (S.candy < it[2]) { toast('Zu wenig Zuckerstangen.'); return; } addCandy(-it[2]); if (it[3] === 'm') { S.finv = S.finv || {}; S.finv[it[0]] = (S.finv[it[0]] || 0) + 1; } else { S.skates = 1; } sfx('coin'); toast(it[1] + ' gekauft!', 2000); save(); }); }
+
+// ================= Superkräfte vom Zauberer Merlin (Eisfels) =================
+const POWERS = [
+  ['sprung', '🦘 Super-Sprung', 150, 'Springt fast doppelt so hoch (immer an).', 0],
+  ['turbo', '⚡ Turbo-Beine', 200, 'Rennt 60 % schneller (immer an).', 0],
+  ['unsicht', '👻 Unsichtbarkeit', 250, '20 Sekunden unsichtbar. Polizei und Securitys sehen dich nicht.', 60],
+  ['schild', '🛡️ Schutzschild', 250, '30 Sekunden: Niemand kann dich festnehmen.', 75],
+  ['eis', '❄️ Eis-Blick', 300, 'Friert alle Polizisten, Securitys und Räuber in der Nähe 8 Sekunden ein.', 45],
+  ['riese', '🗿 Riesen-Modus', 400, '25 Sekunden lang dreimal so gross und schneller. Wer dir zu nahe kommt, fliegt um!', 90],
+  ['flug', '🦸 Flug-Umhang', 600, '30 Sekunden fliegen: Sprung-Taste gedrückt halten, um hochzusteigen.', 80],
+];
+const POW = { cd: {}, unsichtT: 0, schildT: 0, riesT: 0, flugT: 0 };
+function zauberPanel() { S.pw = S.pw || {};
+  const p = panel(`<h2>🧙 Zauberer Merlin</h2><p class="say">«Ah, ein mutiger Wichtel! Ich kann dir Kräfte geben, die kein anderer Wichtel hat. Aber Magie kostet Zuckerstangen.»</p><div class="shop">${POWERS.map(w => `<button class="buy ${S.pw[w[0]] ? 'on' : ''}" data-p="${w[0]}" ${S.pw[w[0]] ? 'disabled' : ''}>${w[1]} · ${S.pw[w[0]] ? 'hast du' : w[2] + ' 🍬'}<small>${w[3]}</small></button>`).join('')}</div><button class="btn ghost" data-close>Tschüss</button>`, 'wide');
+  p.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b || b.disabled) return; const w = POWERS.find(x => x[0] === b.dataset.p); if (S.candy < w[2]) { toast('Zu wenig Zuckerstangen. Magie ist teuer!'); return; } addCandy(-w[2]); S.pw[w[0]] = 1; sfx('rank'); FX.emit(P.pos.clone().setY(P.pos.y + 1), 50, { speed: 3, life: 1.2, size: .3, glow: 1, color: 0xb070ff, grav: -1 }); toast('✨ Neue Superkraft: ' + w[1] + '! ' + (w[4] ? 'Aktivieren mit der ⚡-Taste.' : 'Sie ist ab jetzt immer an.'), 4000); powBtn(); save(); zauberPanel(); }); }
+function powBtn() { if (!S.pw || !POWERS.some(w => w[4] && S.pw[w[0]])) return; let b = $('#powBtn'); if (b) return; b = document.createElement('button'); b.id = 'powBtn'; b.className = 'card icon'; b.textContent = '⚡'; b.setAttribute('aria-label', 'Superkräfte'); b.style.cssText = 'position:fixed;right:14px;bottom:150px;z-index:25;width:52px;height:52px;border-radius:50%;font-size:1.5rem'; document.body.appendChild(b); b.onclick = () => powMenu(); }
+function powMenu() { if (P.mode === 'ui') return; const act = POWERS.filter(w => w[4] && S.pw[w[0]]);
+  const p = panel(`<h2>⚡ Superkräfte</h2><div class="shop">${act.map(w => { const cd = POW.cd[w[0]] || 0; return `<button class="buy" data-u="${w[0]}" ${cd > 0 ? 'disabled' : ''}>${w[1]}${cd > 0 ? ' · lädt (' + Math.ceil(cd) + ' s)' : ' · JETZT!'}</button>`; }).join('')}</div><button class="btn ghost" data-close>Zu</button>`);
+  p.addEventListener('click', e => { const b = e.target.closest('[data-u]'); if (!b || b.disabled) return; closePanel(); usePower(b.dataset.u); }); }
+function usePower(id) { const w = POWERS.find(x => x[0] === id); POW.cd[id] = w[4]; sfx('rank'); haptic([30, 30, 60]); FX.emit(P.pos.clone().setY(P.pos.y + 1), 60, { speed: 4, life: 1, size: .35, glow: 1, color: 0xb070ff, grav: 0 });
+  if (id === 'unsicht') { POW.unsichtT = 20; GEAR.invisT = 20; toast('👻 Unsichtbar! 20 Sekunden.', 2500); }
+  if (id === 'schild') { POW.schildT = 30; toast('🛡️ Schutzschild an! 30 Sekunden kann dich niemand festnehmen.', 2800); }
+  if (id === 'eis') { let n = 0; for (const a of [...CR.cops, ...MAYOR.guards, GANG.boss, ...GANG.men]) if (a && a.m.parent && a.m.position.distanceTo(P.pos) < 25) { a.frozenT = 8; weaponHitNpc(a, 'wasser'); n++; } toast('❄️ Eis-Blick! ' + n + ' eingefroren.', 2500); }
+  if (id === 'riese') { POW.riesT = 25; toast('🗿 RIESEN-MODUS!', 2500); CRASH.shake = .8; }
+  if (id === 'flug') { POW.flugT = 30; toast('🦸 Flug-Umhang! Sprung gedrückt halten zum Fliegen.', 3000); } save(); }
+function updatePowers(dt) { for (const k in POW.cd) if (POW.cd[k] > 0) POW.cd[k] -= dt; if (POW.unsichtT > 0 || POW.wasU) { POW.wasU = POW.unsichtT > 0; POW.unsichtT -= dt; player.traverse(o => { if (o.isMesh && o.material) { o.material.transparent = true; o.material.opacity = POW.unsichtT > 0 ? .25 : 1; } }); }
+  if (POW.schildT > 0) { POW.schildT -= dt; if (!POW.shield) { POW.shield = new THREE.Mesh(new THREE.SphereGeometry(1.1, 20, 14), new THREE.MeshStandardMaterial({ color: 0x6ad0ff, emissive: 0x2a8ad8, emissiveIntensity: .8, transparent: true, opacity: .22, depthWrite: false })); POW.shield.position.y = .8; player.add(POW.shield); } POW.shield.rotation.y += dt; if (POW.schildT <= 0) { player.remove(POW.shield); POW.shield = null; } }
+  const tgt = POW.riesT > 0 ? 3 : 1; if (POW.riesT > 0) { POW.riesT -= dt; for (const a of [...CR.cops, ...MAYOR.guards, GANG.boss, ...GANG.men, ...DORF_NPC]) if (a && a.m.parent && !(a.frozenT > 0) && a.m.position.distanceTo(P.pos) < 3) { a.frozenT = 3; const d = a.m.position.clone().sub(P.pos).setY(0).normalize(); a.m.position.addScaledVector(d, 4); sayA(a, 'Waaah, ein Riese!'); sfx('jump'); } }
+  if (POW.riesT > 0 || POW.wasR) { const sc = player.scale.x + (tgt - player.scale.x) * Math.min(1, dt * 4); player.scale.setScalar(sc); POW.wasR = POW.riesT > 0 || Math.abs(sc - 1) > .01; if (!POW.wasR) player.scale.setScalar(1); } if (POW.flugT > 0) POW.flugT -= dt; }
+
+for (const d of W.DORFER) buildDorf(d); setTimeout(powBtn, 500);
 
 // ================= Nordstern Center: Läden, Rolltreppen, Leute =================
 let mallAnnT = 25;
@@ -2446,7 +2513,7 @@ function frame(now) {
     let sp = P.mode === 'mission' ? (shift || (joy.on && mag < .55) ? 2.4 : 6.5) : (shift || (joy.on && mag > .9) ? 9 : 5);
     if (kakaoT > 0 && P.mode !== 'mission') sp *= 1.45;
     if (S.food < 15 || S.energy < 15) sp *= .75;
-    if (S.shoes) sp *= 1.15; if (S.skates && P.scene === village && W.onIce(P.pos.x, P.pos.z)) sp *= 2; if (S.ski && P.scene === village && Math.hypot(P.pos.x, P.pos.z) > 75) sp *= 1.25;
+    if (S.shoes) sp *= 1.15; if (S.pw && S.pw.turbo && P.scene === village) sp *= 1.6; if (POW.riesT > 0) sp *= 1.5; if (S.skates && P.scene === village && W.onIce(P.pos.x, P.pos.z)) sp *= 2; if (S.ski && P.scene === village && Math.hypot(P.pos.x, P.pos.z) > 75) sp *= 1.25;
     sp *= speedMul();
     if (P.mode === 'mission') sp *= 1.6;
     const fx = -Math.sin(CAM.yaw), fz = -Math.cos(CAM.yaw);
@@ -2458,7 +2525,7 @@ function frame(now) {
     P.speed = Math.hypot(P.vel.x, P.vel.z);
     if (P.speed > .3) { const a = Math.atan2(P.vel.x, P.vel.z); let d = a - player.rotation.y; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; player.rotation.y += d * Math.min(1, dt * 10); }
     const bx0 = P.pos.x, bz0 = P.pos.z;
-    if (inVillage) { collide(P.pos, colliders, circles); const r = Math.hypot(P.pos.x, P.pos.z); if (r > 235) { P.pos.x *= 235 / r; P.pos.z *= 235 / r; } }
+    if (inVillage) { collide(P.pos, colliders, circles); const r = Math.hypot(P.pos.x, P.pos.z); if (r > 365) { P.pos.x *= 365 / r; P.pos.z *= 365 / r; } }
     else collide(P.pos, RM.colliders, RM.circles);
     const pushed0 = Math.hypot(P.pos.x - bx0, P.pos.z - bz0);
     const base = inVillage ? (ice ? .02 : W.H(P.pos.x, P.pos.z)) : P.mode === 'town' ? tgy(P.pos.x, P.pos.z) : 0;
@@ -2470,11 +2537,12 @@ function frame(now) {
     if (P.jbuf > 0 && P.onG && !jumpPressed && P.mode !== 'build') jumpPressed = true;
     if (jumpPressed && P.mode !== 'build') {
       P.jbuf = 0; P.coy = 0; P.cut = false; haptic(12);
-      if (P.onG) { P.vy = 8.2; P.onG = false; P.jumps = 1; sfx('jump'); FX.emit(P.pos, 8, { speed: 1.5, life: .5, size: .4, grav: 2 }); if (P.mode === 'mission') MS.noise += 6; }
-      else if (P.jumps < 2) { P.vy = 7.6; P.jumps = 2; P.flip = 1; sfx('jump'); tone2(); FX.emit(P.pos.clone().setY(P.pos.y + .4), 14, { speed: 2, life: .6, size: .25, glow: 1, color: 0xffe7a0, grav: 0 }); if (P.mode === 'mission') MS.noise += 8; }
+      if (P.onG) { P.vy = 8.2 * (S.pw && S.pw.sprung ? 1.9 : 1); P.onG = false; P.jumps = 1; sfx('jump'); FX.emit(P.pos, 8, { speed: 1.5, life: .5, size: .4, grav: 2 }); if (P.mode === 'mission') MS.noise += 6; }
+      else if (P.jumps < 2) { P.vy = 7.6 * (S.pw && S.pw.sprung ? 1.6 : 1); P.jumps = 2; P.flip = 1; sfx('jump'); tone2(); FX.emit(P.pos.clone().setY(P.pos.y + .4), 14, { speed: 2, life: .6, size: .25, glow: 1, color: 0xffe7a0, grav: 0 }); if (P.mode === 'mission') MS.noise += 8; }
     }
     P.glide = !P.onG && P.vy < 0 && jumpHeld && P.jumps >= 1 && P.airT > .25;
     if (climbStep(dt, pushed0, mag, jumpHeld)) { P.glide = false; P.vy = 3.6; P.jumps = 1; } else P.vy -= (P.glide ? 6 : 20) * dt; if (P.glide) { P.vy = Math.max(P.vy, -2.2); if (Math.random() < dt * 20) FX.emit(P.pos.clone().setY(P.pos.y + .2), 1, { speed: .3, life: .8, size: .18, glow: 1, color: 0xbfe6ff, grav: -0.3 }); }
+    if (POW.flugT > 0 && jumpHeld) { P.vy = Math.max(P.vy, 7); P.glide = false; if (Math.random() < dt * 15) FX.emit(P.pos.clone(), 2, { speed: 1, life: .5, size: .25, glow: 1, color: 0xff4040, grav: 2 }); }
     const wasAir = !P.onG; P.pos.y += P.vy * dt;
     if (P.pos.y <= gy) {
       if (wasAir) { const hard = -P.vy; if (hard > 4) { P.land = Math.min(1, hard / 14); CAM.shake = Math.min(.35, hard * .025); if (hard > 9) haptic(25); FX.emit(P.pos, Math.min(22, 6 + hard * 1.2), { speed: 1.2 + hard * .15, life: .7, size: .45, grav: 3, up: .6 }); sfx('step'); if (P.mode === 'mission') MS.noise += hard > 9 ? 10 : 3; } }
@@ -2496,7 +2564,7 @@ function frame(now) {
   if (P.scene === village) { updateFauna(dt); updateSkate(dt); }
   if (P.scene === village) { for (const o of EXPL.objs) if (o.parent && o.userData.kind === 'cr') { o.rotation.y += dt * 1.5; o.position.y += Math.sin(T * 2 + o.userData.i) * .003; } if (P.mode === 'walk' && Math.random() < .2) viewCheck(); }
   // Sterne
-  updateBalls(dt); FX.update(dt); if (P.mode === 'walk' || P.mode === 'fly') updateQuest(dt); try { updateTeam(dt); } catch (e) { } try { snowOnFigures(dt); } catch (e) { } try { updateThinIce(dt); } catch (e) { console.error(e); } try { updateWishes(dt); updateSB(dt); updateHide(dt); if (P.scene === village) { updateSecrets(); updateFarm(dt); updateHouse(dt); updateGang(dt); updateAlarms(dt); updateMayor(dt); if (NEU.blue) NEU.blue.material.emissiveIntensity = Math.sin(T * 7) > 0 ? 3 : .2; } } catch (e) { console.error(e); } try { if (P.scene === village) { updateWood(dt); if (P.mode !== 'fly') mobEffects(dt, mobil); else mobEffects(dt, mobil); } } catch (e) { console.error(e); }
+  updateBalls(dt); FX.update(dt); if (P.mode === 'walk' || P.mode === 'fly') updateQuest(dt); try { updateTeam(dt); } catch (e) { } try { snowOnFigures(dt); } catch (e) { } try { updateThinIce(dt); } catch (e) { console.error(e); } try { updateWishes(dt); updateSB(dt); updateHide(dt); if (P.scene === village) { updateSecrets(); updateFarm(dt); updateHouse(dt); updateGang(dt); updateAlarms(dt); updateMayor(dt); updateDorfer(dt); if (NEU.blue) NEU.blue.material.emissiveIntensity = Math.sin(T * 7) > 0 ? 3 : .2; } } catch (e) { console.error(e); } try { if (P.scene === village) { updateWood(dt); if (P.mode !== 'fly') mobEffects(dt, mobil); else mobEffects(dt, mobil); } } catch (e) { console.error(e); }
   for (const s of starMeshes) if (s.visible) { s.rotation.y += dt * 2; s.position.y += Math.sin(T * 2 + s.userData.i) * .004; if (P.mode === 'walk' && s.position.distanceTo(player.position.clone().setY(player.position.y + .8)) < 1.4) collectStar(s); }
   // NPC
   { const ph = day > .3 ? 'tag' : day > .02 ? 'abend' : 'nacht'; if (ph !== PHASE) { PHASE = ph; npcs.forEach(n => { if (!n.d.stay) { n.target = null; n.wait = Math.random() * 3; } }); if (inVillage && P.mode === 'walk') toast(ph === 'tag' ? '☀️ Der Wichtel-Tag beginnt: Alle gehen an die Arbeit.' : ph === 'abend' ? '🌆 Feierabend! Die Wichtel bummeln durchs Dorf.' : '🌙 Nacht im Dorf: Die meisten Wichtel gehen schlafen. Zeit für Streiche bei den Menschen!', 3500); } }
@@ -2529,7 +2597,7 @@ function frame(now) {
   }
   if (P.mode === 'mission') updateMission(dt);
   if (IN && P.scene === IN.scene) { IN.anim.forEach(f => f(T, dt)); if (IN.mall) updateMall(dt); if (IN.vault) updateVaultMain(dt); }
-  updateCops(dt);
+  updateCops(dt); updatePowers(dt);
   if (TOWN && P.scene === TOWN.scene) { TR.LIFE.focus.copy(P.pos); TR.LIFE.rel = P.pos.y - tgy(P.pos.x, P.pos.z); TR.LIFE.day = day; TR.LIFE.push = null; TR.LIFE.honk = null; TR.LIFE.bump = null; TR.LIFE.flash = null;
     TR.LIFE.sneak = P.speed < 4.6; TR.LIFE.hidden = GEAR.invisT > 0 || P.mode !== 'town' || (TOWN.colliders.some(c => c.top < 16 && Math.abs(P.pos.x - c.x) < c.hw + 1.2 && Math.abs(P.pos.z - c.z) < c.hd + 1.2));
     TOWN.anim.forEach(f => f(T, dt));
@@ -2585,7 +2653,7 @@ function frame(now) {
 }
 ensureDay(); hud(); needs(); festivals(); renderTool(); $('#mission').addEventListener('click', () => $('#mission').classList.toggle('mini')); title();
 requestAnimationFrame(frame);
-window.__dbg = { TCLUES, TREAS, findClue, openVault, vaultChest, gottfriedTalk, MAYOR, PALACE, burnAt, refuseTax, taxDemand, CR, GANG, crime, arrest, startHeist, rolfTalk, breakIn, HIDEOUT, clearWanted, applyHouse, HTYPES, HX, startHouse, baufirmaPanel, sleepLong, inPool, doSlide, get player() { return player; }, save, spotAct, NEU, eatNow, bankPanel, THREE, FA, milkCow, HIDE, hideStart, SECRETS, SECM, useSecret, MUS, musicKind, SB, sbStart, wishes, wishTalk, giveGift, camera, sky, WX, SUNDIR, THIN, CLIMB, pollPad, WOOD, CRASH, mobDamage, mobRepair, woodNear, chopTree, chopLog, holzShop, F, mobil, K0, placeStory, TEAM, SCN, STP, colliders, circles, W, setDay2: v => { dayT = v; }, getDay: () => dayT, TR, travelTo, getTOWN: () => TOWN, worldMap, waitExpress, enterBuilding, exitBuilding, REG, getIN: () => IN, Q, qState, setupStep, stepDone, questEvent, questTalk, QS, targets, npcs, throwBall, renderer, village, S, P, V, MS, startMission, endMission, useTool, S, setDay: v => { dayT = v; }, get TOWN() { return TOWN; }, getTRV: () => TRV, startFly, land, JOBS, toggleMap, CAM, interact, findNear: () => near };
+window.__dbg = { POW, usePower, zauberPanel, DORF_NPC, TCLUES, TREAS, findClue, openVault, vaultChest, gottfriedTalk, MAYOR, PALACE, burnAt, refuseTax, taxDemand, CR, GANG, crime, arrest, startHeist, rolfTalk, breakIn, HIDEOUT, clearWanted, applyHouse, HTYPES, HX, startHouse, baufirmaPanel, sleepLong, inPool, doSlide, get player() { return player; }, save, spotAct, NEU, eatNow, bankPanel, THREE, FA, milkCow, HIDE, hideStart, SECRETS, SECM, useSecret, MUS, musicKind, SB, sbStart, wishes, wishTalk, giveGift, camera, sky, WX, SUNDIR, THIN, CLIMB, pollPad, WOOD, CRASH, mobDamage, mobRepair, woodNear, chopTree, chopLog, holzShop, F, mobil, K0, placeStory, TEAM, SCN, STP, colliders, circles, W, setDay2: v => { dayT = v; }, getDay: () => dayT, TR, travelTo, getTOWN: () => TOWN, worldMap, waitExpress, enterBuilding, exitBuilding, REG, getIN: () => IN, Q, qState, setupStep, stepDone, questEvent, questTalk, QS, targets, npcs, throwBall, renderer, village, S, P, V, MS, startMission, endMission, useTool, S, setDay: v => { dayT = v; }, get TOWN() { return TOWN; }, getTRV: () => TRV, startFly, land, JOBS, toggleMap, CAM, interact, findNear: () => near };
 
 // ================= Freier Flug über echten Städten + Wichtel-Bus =================
 const TF = { m: null, speed: 0, yaw: 0, pitch: 0, roll: 0 }; window.__tf = { start: a => startTownFly(a), land: () => landTownFly(), upd: dt => updateTownFly(dt), TF };
@@ -3018,12 +3086,14 @@ const FURN = [
   { id: 'teppich', n: 'Runder Teppich', p: 8, r: 1.3 }, { id: 'sessel', n: 'Ohrensessel', p: 14, r: .7 }, { id: 'sofa', n: 'Sofa', p: 25, r: 1.2 },
   { id: 'regal', n: 'Bücherregal', p: 18, r: .8 }, { id: 'lampe', n: 'Stehlampe', p: 10, r: .4 }, { id: 'pflanze', n: 'Zimmerpflanze', p: 6, r: .4 },
   { id: 'baum', n: 'Weihnachtsbaum', p: 30, r: .9 }, { id: 'kommode', n: 'Kommode', p: 16, r: .7 }, { id: 'klavier', n: 'Klavier', p: 40, r: 1 },
-  { id: 'aquarium', n: 'Aquarium', p: 35, r: .8 }, { id: 'zug', n: 'Spielzeug-Eisenbahn', p: 22, r: 1.1 }, { id: 'kissen', n: 'Sitzkissen', p: 5, r: .5 }, { id: 'bett', n: 'Bett', p: 20, r: 1.3 }, { id: 'tv', n: 'Fernseher', p: 60, r: .9 }, { id: 'konsole', n: 'Spielkonsole', p: 70, r: .6 }, { id: 'lautsprecher', n: 'Musikbox', p: 30, r: .5 }, { id: 'kinderbett', n: 'Kinderbett', p: 15, r: 1 },
+  { id: 'aquarium', n: 'Aquarium', p: 35, r: .8 }, { id: 'zug', n: 'Spielzeug-Eisenbahn', p: 22, r: 1.1 }, { id: 'kissen', n: 'Sitzkissen', p: 5, r: .5 }, { id: 'bett', n: 'Bett', p: 20, r: 1.3 }, { id: 'holzpferd', n: 'Holzpferd', p: 30, r: .7 }, { id: 'laterne', n: 'Laterne', p: 25, r: .4 }, { id: 'tv', n: 'Fernseher', p: 60, r: .9 }, { id: 'konsole', n: 'Spielkonsole', p: 70, r: .6 }, { id: 'lautsprecher', n: 'Musikbox', p: 30, r: .5 }, { id: 'kinderbett', n: 'Kinderbett', p: 15, r: 1 },
 ];
 function makeFurn(id) {
   const g = new THREE.Group(), M = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .7 }, o)), B = (w, h, d, m, x = 0, y = 0, z = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); g.add(b); return b; };
   const wood = M(0x8a5a34), dark = M(0x3a2a20), red = M(0xa8302a), green = M(0x2f6a3a), cream = M(0xe8dcc4);
   if (id === 'teppich') { const t = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, .03, 32), M(0xa8302a, { roughness: 1 })); t.position.y = .02; g.add(t); const t2 = new THREE.Mesh(new THREE.TorusGeometry(1.05, .05, 6, 40), M(0xf2d8a8)); t2.rotation.x = Math.PI / 2; t2.position.y = .05; g.add(t2); }
+  else if (id === 'holzpferd') { B(1.2, .5, .35, M(0xb8783a), 0, .75, 0); B(.3, .5, .3, M(0xb8783a), .6, 1.15, 0); for (const a of [-.45, .45]) for (const s of [-.12, .12]) B(.08, .5, .08, M(0x8a5a2a), a, .3, s); const r = new THREE.Mesh(new THREE.TorusGeometry(.6, .05, 6, 20, Math.PI), M(0x8a5a2a)); r.rotation.x = Math.PI / 2; r.rotation.z = Math.PI; r.position.y = .05; g.add(r); }
+  else if (id === 'laterne') { B(.08, 1.3, .08, dark, 0, .65, 0); const l = new THREE.Mesh(new THREE.SphereGeometry(.22, 12, 10), M(0xffc060, { emissive: 0xff9020, emissiveIntensity: 2 })); l.position.y = 1.45; g.add(l); }
   else if (id === 'tv') { B(1.8, .5, .5, dark, 0, .25, 0); const sc = B(1.7, 1, .08, M(0x111111, { roughness: .2 }), 0, 1.05, 0); const img = new THREE.Mesh(new THREE.PlaneGeometry(1.55, .88), new THREE.MeshStandardMaterial({ color: 0x3a7ad8, emissive: 0x2a5ab8, emissiveIntensity: 1.2 })); img.position.set(0, 1.05, .05); g.add(img); }
   else if (id === 'konsole') { B(.6, .5, .5, wood, 0, .25, 0); B(.5, .12, .35, M(0xf2f2f2), 0, .56, 0); B(.22, .06, .14, M(0x2a2a2a), -.15, .65, .1); B(.22, .06, .14, M(0xc4161c), .15, .65, .1); }
   else if (id === 'lautsprecher') { B(.5, 1, .45, M(0x1a1a1a), 0, .5, 0); for (const y of [.35, .75]) { const s = new THREE.Mesh(new THREE.CylinderGeometry(.15, .15, .03, 18), M(0x555555)); s.rotation.x = Math.PI / 2; s.position.set(0, y, .23); g.add(s); } }
