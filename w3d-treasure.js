@@ -13,7 +13,22 @@ export function buildVault() {
   colliders.push({ x: 0, z: -D - .5, hw: W, hd: .5, ry: 0 }, { x: 0, z: D + .5, hw: W, hd: .5, ry: 0 }, { x: -W - .5, z: 0, hw: .5, hd: D, ry: 0 }, { x: W + .5, z: 0, hw: .5, hd: D, ry: 0 });
   scene.add(new THREE.HemisphereLight(0x8a7a6a, 0x1a1410, .5));
   // Fackeln an den Wänden
-  for (let z = D - 4; z > -D; z -= 8) for (const s of [-1, 1]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(.05, .07, .6, 6), new THREE.MeshStandardMaterial({ color: 0x5a3a24 })); t.position.set(s * (W - .15), 2.2, z); t.rotation.z = s * .4; scene.add(t); const f = new THREE.Mesh(new THREE.ConeGeometry(.1, .3, 6), new THREE.MeshStandardMaterial({ color: 0xffa030, emissive: 0xff7010, emissiveIntensity: 3 })); f.position.set(s * (W - .3), 2.6, z); scene.add(f); const l = new THREE.PointLight(0xff8a40, 9, 11, 1.5); l.position.set(s * (W - .6), 2.7, z); scene.add(l); anim.push(tt => { l.intensity = 8 + Math.sin(tt * 13 + z) * 2; f.scale.y = 1 + Math.sin(tt * 17 + z) * .25; }); }
+  const torchHolder = new THREE.CylinderGeometry(.05, .07, .6, 6);
+  const torchWood = new THREE.MeshStandardMaterial({ color: 0x5a3a24 });
+  const flameGeometry = new THREE.ConeGeometry(.1, .3, 6);
+  const flameMaterial = new THREE.MeshStandardMaterial({ color: 0xffa030, emissive: 0xff7010, emissiveIntensity: 3 });
+  const torchLights = Array.from({ length: 4 }, () => new THREE.PointLight(0xff8a40, 9, 12, 1.5));
+  const cellLight = new THREE.PointLight(0x6a8aff, 5, 17, 1.6);
+  scene.add(...torchLights, cellLight);
+  for (let z = D - 4; z > -D; z -= 8) for (const side of [-1, 1]) {
+    const holder = new THREE.Mesh(torchHolder, torchWood);
+    holder.position.set(side * (W - .15), 2.2, z);
+    holder.rotation.z = side * .4;
+    const flame = new THREE.Mesh(flameGeometry, flameMaterial);
+    flame.position.set(side * (W - .3), 2.6, z);
+    scene.add(holder, flame);
+    anim.push(t => { flame.scale.y = 1 + Math.sin(t * 17 + z) * .25; });
+  }
   // Wandbilder der Legende
   const mural = (txt, z, s, draw) => { const c = document.createElement('canvas'); c.width = 512; c.height = 320; const g = c.getContext('2d'); g.fillStyle = '#3a2a1a'; g.fillRect(0, 0, 512, 320); g.strokeStyle = '#d8a62a'; g.lineWidth = 8; g.strokeRect(8, 8, 496, 304); draw(g); g.fillStyle = '#f2e2b8'; g.font = 'bold 26px serif'; g.textAlign = 'center'; g.fillText(txt, 256, 296); const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 2), new THREE.MeshStandardMaterial({ map: tx, roughness: .9 })); m.position.set(s * (W - .05), 2.1, z); m.rotation.y = -s * Math.PI / 2; scene.add(m); };
   const fig = (g, x, y, col, crown) => { g.fillStyle = col; g.beginPath(); g.moveTo(x - 20, y + 40); g.lineTo(x + 20, y + 40); g.lineTo(x, y - 30); g.fill(); g.fillStyle = '#f2c8a0'; g.beginPath(); g.arc(x, y + 50, 14, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y + 68, 12, 0, 3.2); g.fill(); g.fillStyle = col; g.fillRect(x - 16, y + 64, 32, 50); if (crown) { g.fillStyle = '#ffd24a'; g.fillRect(x - 14, y - 40, 28, 10); } };
@@ -32,22 +47,57 @@ export function buildVault() {
   const ball = new THREE.Mesh(new THREE.DodecahedronGeometry(1.4, 1), new THREE.MeshStandardMaterial({ color: 0xf2f6ff, roughness: .9 })); ball.position.set(0, 1.4, -6); scene.add(ball);
   // Tiefer Kerker: wer getroffen wird, fällt hier hinein und muss den langen Weg zurück
   const KX = 34; const kf = new THREE.Mesh(new THREE.PlaneGeometry(8, D * 2), dark); kf.rotation.x = -Math.PI / 2; kf.position.set(KX, 0, 0); scene.add(kf); for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(D * 2, HH), stone); w.position.set(KX + s * 4, HH / 2, 0); w.rotation.y = -s * Math.PI / 2; scene.add(w); colliders.push({ x: KX + s * 4.5, z: 0, hw: .5, hd: D, ry: 0 }); }
-  for (let z = -D + 6; z < D; z += 14) { const l = new THREE.PointLight(0x6a8aff, 4, 10, 1.6); l.position.set(KX, 2.5, z); scene.add(l); const drip = new THREE.Mesh(new THREE.ConeGeometry(.12, .6, 6), new THREE.MeshStandardMaterial({ color: 0xcfeaff, transparent: true, opacity: .8 })); drip.rotation.x = Math.PI; drip.position.set(KX + 1, HH - .3, z + 3); scene.add(drip); }
+  colliders.push(
+    { x: KX, z: -D - .5, hw: 4.5, hd: .5, ry: 0 },
+    { x: KX, z: D + .5, hw: 4.5, hd: .5, ry: 0 }
+  );
+  for (let z = -D + 6; z < D; z += 14) {
+    const crystal = new THREE.Mesh(new THREE.ConeGeometry(.2, .6, 6), new THREE.MeshBasicMaterial({ color: 0x789cc9 }));
+    crystal.rotation.x = Math.PI;
+    crystal.position.set(KX + 1, HH - .3, z + 3);
+    scene.add(crystal);
+  }
   const lad = new THREE.Group(); for (const s of [-.4, .4]) { const r = new THREE.Mesh(new THREE.BoxGeometry(.1, HH, .1), new THREE.MeshStandardMaterial({ color: 0x6a4a2a })); r.position.set(s, HH / 2, 0); lad.add(r); } for (let y = .4; y < HH; y += .5) { const r = new THREE.Mesh(new THREE.BoxGeometry(.8, .07, .07), new THREE.MeshStandardMaterial({ color: 0x6a4a2a })); r.position.y = y; lad.add(r); } lad.position.set(KX, 0, D - 1.2); scene.add(lad);
   spots.push({ pos: new THREE.Vector3(KX, 0, D - 2.2), label: '🪜 Die Leiter hochklettern', act: 'vault_up' });
   // Schatzhalle
   const gold = new THREE.MeshStandardMaterial({ color: 0xe8b830, metalness: .95, roughness: .22, emissive: 0x3a2a00 });
-  const coins = new THREE.InstancedMesh(new THREE.CylinderGeometry(.14, .14, .03, 12), gold, 900); let k = 0; for (const [cx, cz, R] of [[-3, -33, 1.8], [3, -34, 2], [0, -39, 2.4], [-3.4, -38, 1.4], [3.4, -39, 1.4]]) for (let i = 0; i < 180 && k < 900; i++) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * R, h = (1 - r / R) * R * .55; coins.setMatrixAt(k++, new THREE.Matrix4().compose(new THREE.Vector3(cx + Math.cos(a) * r, h + .02, cz + Math.sin(a) * r), new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.random() * .6, 0, Math.random() * .6)), new THREE.Vector3(1, 1, 1))); circles.push({ x: cx, z: cz, r: R * .7 }); } coins.count = k; scene.add(coins);
+  const piles = [[-3, -33, 1.8], [3, -34, 2], [0, -39, 2.4], [-3.4, -38, 1.4], [3.4, -39, 1.4]];
+  const coins = new THREE.InstancedMesh(new THREE.CylinderGeometry(.14, .14, .03, 10), gold, piles.length * 90);
+  const matrix = new THREE.Matrix4(), position = new THREE.Vector3(), rotation = new THREE.Quaternion(), unit = new THREE.Vector3(1, 1, 1);
+  let k = 0;
+  for (const [cx, cz, radius] of piles) {
+    for (let i = 0; i < 90; i++) {
+      const angle = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * radius;
+      position.set(cx + Math.cos(angle) * r, (radius - r) * .55 + .02, cz + Math.sin(angle) * r);
+      rotation.setFromEuler(new THREE.Euler(Math.random() * .6, 0, Math.random() * .6));
+      coins.setMatrixAt(k++, matrix.compose(position, rotation, unit));
+    }
+    circles.push({ x: cx, z: cz, r: radius * .7 });
+  }
+  scene.add(coins);
   for (let i = 0; i < 6; i++) { const gem = new THREE.Mesh(new THREE.OctahedronGeometry(.18), new THREE.MeshStandardMaterial({ color: [0xff2040, 0x20ff80, 0x4080ff][i % 3], emissive: [0x800010, 0x008030, 0x102080][i % 3], emissiveIntensity: 1.5, metalness: .3, roughness: .1 })); gem.position.set(-3 + i * 1.2, .9, -35 - (i % 2) * 2); scene.add(gem); anim.push(t => { gem.rotation.y = t + i; gem.position.y = .9 + Math.sin(t * 2 + i) * .08; }); }
   const chest = new THREE.Group(); const cb = new THREE.Mesh(MD.roundBox(1.6, .9, 1, .08), new THREE.MeshStandardMaterial({ map: MD.T.wood, color: 0x8a5a2a })); cb.position.y = .45; chest.add(cb); const lid = new THREE.Group(); const lm = new THREE.Mesh(MD.roundBox(1.62, .35, 1.02, .08), cb.material); lm.position.set(0, .17, .5); lid.add(lm); lid.position.set(0, .9, -.5); chest.add(lid); for (const s of [-.6, .6]) { const b = new THREE.Mesh(new THREE.BoxGeometry(.12, .95, 1.05), gold); b.position.set(s, .47, 0); chest.add(b); } chest.position.set(0, 0, -36.5); scene.add(chest); colliders.push({ x: 0, z: -36.5, hw: .85, hd: .55, ry: 0 });
   const crown = new THREE.Group(); const cr = new THREE.Mesh(new THREE.CylinderGeometry(.3, .28, .25, 16, 1, true), new THREE.MeshStandardMaterial({ color: 0xffd24a, metalness: 1, roughness: .15, side: THREE.DoubleSide })); crown.add(cr); for (let i = 0; i < 8; i++) { const p = new THREE.Mesh(new THREE.ConeGeometry(.05, .18, 6), cr.material); const a = i / 8 * 6.28; p.position.set(Math.cos(a) * .29, .2, Math.sin(a) * .29); crown.add(p); } crown.position.set(0, 1.1, -36.5); crown.visible = false; scene.add(crown);
   const glow = new THREE.PointLight(0xffd27a, 0, 16, 1.2); glow.position.set(0, 2.5, -36); scene.add(glow); const hall = new THREE.PointLight(0xffc860, 20, 22, 1.3); hall.position.set(0, 4, -34); scene.add(hall);
   spots.push({ pos: new THREE.Vector3(0, 0, -35.2), label: '👑 Die Schatztruhe von König Nordbart öffnen', act: 'vault_chest' });
   const cps = [new THREE.Vector3(0, 0, D - 3), new THREE.Vector3(0, 0, 10), new THREE.Vector3(0, 0, -6.5), new THREE.Vector3(0, 0, -17)];
-  return { scene, colliders, circles, W, D, spawn: new THREE.Vector3(0, 0, D - 3), exit: new THREE.Vector3(0, 0, D - .6), station: new THREE.Vector3(0, -99, 0), stationLabel: '', host: new THREE.Vector3(99, 0, 99), anim, spots, vault: { jets, ball, kx: KX, pend, ice, plates, chest: { lid, crown, glow }, cps, cp: 0 } };
+  return { scene, colliders, circles, W, D, spawn: new THREE.Vector3(0, 0, D - 3), exit: new THREE.Vector3(0, 0, D - .6), station: new THREE.Vector3(0, -99, 0), stationLabel: '', host: new THREE.Vector3(99, 0, 99), anim, spots, vault: { torchLights, cellLight, jets, ball, kx: KX, pend, ice, plates, chest: { lid, crown, glow }, cps, cp: 0 } };
 }
 // Fallen bewegen und Treffer prüfen. Gibt true zurück, wenn der Spieler getroffen wurde.
 export function updateVault(V, t, dt, p) {
+  const inCell = p.x > 20;
+  if (inCell) {
+    V.cellLight.position.set(V.kx, 2.7, p.z);
+    V.cellLight.intensity = 5;
+  } else {
+    V.cellLight.intensity = 0;
+  }
+  for (const [i, light] of V.torchLights.entries()) {
+    const z = THREE.MathUtils.clamp(38 - 8 * Math.round((38 - p.z) / 8) - (i > 1 ? 8 : 0), -34, 38);
+    light.position.set(i % 2 ? W - .6 : -W + .6, 2.7, z);
+    light.intensity = inCell ? 0 : 8 + Math.sin(t * 13 + z) * 2;
+  }
+  if (inCell) return null;
   let hit = null;
   for (const P of V.pend) { const a = Math.sin(t * 1.8 + P.ph) * 1.05; P.g.rotation.z = a; const bx = Math.sin(a) * 3.4; if (Math.abs(p.z - P.z) < .5 && Math.abs(p.x - bx) < .9 && p.y < 2) hit = 'Pendel'; }
   for (const I of V.ice) { I.t -= dt; if (I.t < 1.2 && I.t > 0) { I.sh.material.opacity = .5 * (1 - I.t / 1.2); } if (I.t <= 0) { I.m.position.y -= dt * 14; if (I.m.position.y < .6) { if (Math.hypot(p.x - I.m.position.x, p.z - I.m.position.z) < .65) hit = 'Eiszapfen'; I.m.position.y = I.y0; I.t = 1.6 + Math.random() * 2.2; I.sh.material.opacity = 0; } } }

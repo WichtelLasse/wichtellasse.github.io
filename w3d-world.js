@@ -7,12 +7,15 @@ function hash(x, z) { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; re
 function vnoise(x, z) { const ix = Math.floor(x), iz = Math.floor(z), fx = x - ix, fz = z - iz, sx = fx * fx * (3 - 2 * fx), sz = fz * fz * (3 - 2 * fz); const a = hash(ix, iz), b = hash(ix + 1, iz), c = hash(ix, iz + 1), d = hash(ix + 1, iz + 1); return a + (b - a) * sx + (c - a) * sz + (a - b - c + d) * sx * sz; }
 function fbm(x, z) { let v = 0, a = .5, f = 1; for (let i = 0; i < 5; i++) { v += vnoise(x * f, z * f) * a; f *= 2; a *= .5; } return v; }
 function smooth(a, b, x) { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
+export const WORLD_RADIUS = 600;
 export const LAKE = { x: -46, z: 44, r: 13 };
 // Andere Wichteldörfer in Tälern hinter den Bergen, über Pässe erreichbar
 export const DORFER = [
-  { id: 'tannenbach', n: 'Tannenbach', a: .55, r: 300, R: 40, y: 12 },
-  { id: 'eisfels', n: 'Eisfels', a: -1.95, r: 300, R: 40, y: 16 },
-  { id: 'lichterhof', n: 'Lichterhof', a: 2.02, r: 300, R: 40, y: 9 },
+  { id: 'tannenbach', n: 'Tannenbach', a: .55, r: 300, R: 53, y: 12 },
+  { id: 'eisfels', n: 'Eisfels', a: -1.95, r: 300, R: 53, y: 16 },
+  { id: 'lichterhof', n: 'Lichterhof', a: 2.02, r: 300, R: 53, y: 9 },
+  { id: 'gipfelhof', n: 'Gipfelhof', a: 1.18, r: 405, R: 53, y: 22 },
+  { id: 'sonnental', n: 'Sonnental', a: 3.0, r: 410, R: 53, y: 13 },
 ];
 for (const d of DORFER) { d.x = Math.cos(d.a) * d.r; d.z = Math.sin(d.a) * d.r; }
 function carveValleys(x, z, h) {
@@ -32,7 +35,20 @@ export function H(x, z) {
   h += Math.pow(smooth(165, 330, r), 1.4) * (30 + fbm(x * .012 + 5, z * .012) * 55);
   { const vd = Math.hypot(x - HIDE_V.x, z - HIDE_V.z); if (vd < HIDE_V.r + 16) { const k = smooth(HIDE_V.r, HIDE_V.r + 16, vd); h = HIDE_V.y * (1 - k) + h * k; } }
   h = carveValleys(x, z, h);
+  const ski = DORFER[3];
+  const dx = x - ski.x, dz = z - ski.z;
+  const ca = Math.cos(ski.a), sa = Math.sin(ski.a);
+  const uphill = dx * ca + dz * sa, across = -dx * sa + dz * ca - 12;
+  if (uphill > 12 && uphill < 80 && Math.abs(across) < 14) {
+    const blend = smooth(12, 17, uphill) * (1 - smooth(72, 80, uphill)) * (1 - smooth(8, 14, Math.abs(across)));
+    h += (ski.y + (uphill - 17) * .57 - h) * blend;
+  }
   const ld = Math.hypot(x - LAKE.x, z - LAKE.z); if (ld < LAKE.r + 4) h = h * smooth(LAKE.r, LAKE.r + 4, ld) - .25 * (1 - smooth(LAKE.r - 1, LAKE.r, ld));
+  const plateau = Math.hypot((x + 105) * .83, z + 487);
+  if (plateau < 112) {
+    const blend = 1 - smooth(66, 112, plateau);
+    h += (38 + (fbm(x * .025, z * .025) - .5) * 2 - h) * blend;
+  }
   return h;
 }
 export function onIce(x, z) { return Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r; }
@@ -126,7 +142,10 @@ export function makeSnowfall(n = 2500) {
   const pts = new THREE.Points(g, new THREE.PointsMaterial({ size: .22, map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, opacity: .9 }));
   pts.frustumCulled = false; pts.userData.v = v;
   pts.userData.mul = 1; pts.userData.wind = 0;
-  pts.userData.update = (dt, cx, cz, t) => { const a = g.attributes.position.array, mu = pts.userData.mul, wi = pts.userData.wind; for (let i = 0; i < n; i++) { a[i * 3 + 1] -= v[i] * dt * 1.6 * Math.max(.4, mu * .7); a[i * 3] += (Math.sin(t * .7 + i) * .3 + wi) * dt; if (a[i * 3 + 1] < 0) { a[i * 3 + 1] = 38; a[i * 3] = cx + (Math.random() - .5) * 80; a[i * 3 + 2] = cz + (Math.random() - .5) * 80; } if (a[i * 3] > cx + 40) a[i * 3] -= 80; else if (a[i * 3] < cx - 40) a[i * 3] += 80; } g.attributes.position.needsUpdate = true; };
+  const wrap = value => value - 80 * Math.floor((value + 40) / 80);
+  pts.userData.update = (dt, cx, cz, t) => { const a = g.attributes.position.array, mu = pts.userData.mul, wi = pts.userData.wind; for (let i = 0; i < n; i++) { a[i * 3 + 1] -= v[i] * dt * 1.6 * Math.max(.4, mu * .7); a[i * 3] += (Math.sin(t * .7 + i) * .3 + wi) * dt; if (a[i * 3 + 1] < 0) { a[i * 3 + 1] = 38; a[i * 3] = cx + (Math.random() - .5) * 80; a[i * 3 + 2] = cz + (Math.random() - .5) * 80; }
+    a[i * 3] = cx + wrap(a[i * 3] - cx);
+    a[i * 3 + 2] = cz + wrap(a[i * 3 + 2] - cz); } g.attributes.position.needsUpdate = true; };
   return pts;
 }
 

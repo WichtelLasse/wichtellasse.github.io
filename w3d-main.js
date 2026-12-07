@@ -2,12 +2,12 @@
 import * as THREE from './three.min.js';
 import { makeTextures } from './w3d-tex.js?v=84';
 import * as MD from './w3d-models.js?v=84';
-import * as W from './w3d-world.js?v=84';
+import * as W from './w3d-world.js?v=88';
 import { Particles, Footprints, candyFly } from './w3d-fx.js?v=84';
-import * as TR from './w3d-travel.js?v=84';
+import * as TR from './w3d-travel.js?v=88';
 import * as CH from './w3d-chars.js?v=84';
 import * as MALL from './w3d-mall.js?v=84';
-import * as TRE from './w3d-treasure.js?v=84';
+import * as TRE from './w3d-treasure.js?v=88';
 
 const $ = s => document.querySelector(s);
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -17,10 +17,19 @@ const LOW = TEST || (GFX === 'fast') || (GFX !== 'nice' && (isTouch || (navigato
 document.body.classList.toggle('touch', isTouch);
 
 // ================= Spielstand =================
-const SKEY = 'wl3d_save_v1';
+const SKEY = 'wl3d_save_v1', BACKUP_KEY = 'wl3d_restart_backup';
+let changingSave = false;
 const def = () => ({ house: 'none', name: '', coat: 'coatRed', hat: 0xc4161c, beard: false, candy: 0, xp: 0, stars: [], built: [], missions: 0, rings: 0, ringIdx: 0, tut: 0, day: '', tasks: [], tp: {}, tclaimed: false, streak: 0, lastDone: '', facts: [], music: true, sound: true, jobs: 0, food: 100, energy: 100, gfx: 'auto', fest: {}, inv: {}, tool: null, mobils: ['classic'], mob: 'classic' });
 let S; try { const sv = JSON.parse(localStorage.getItem(SKEY)) || {}; S = Object.assign(def(), sv); if (sv.name && !sv.house) S.house = 'normal'; } catch (e) { S = def(); }
-const save = () => { try { localStorage.setItem(SKEY, JSON.stringify(S)); } catch (e) { } };
+const PET_SPECIES = ['katze', 'hund', 'pinguin', 'rentier'];
+if (!Array.isArray(S.pets)) {
+  const legacy = typeof S.pets === 'string' ? /^(.*?)(1*)$/.exec(S.pets) : null;
+  const visits = Number.isFinite(S.pets) ? S.pets : (legacy?.[2].length || 0);
+  S.catsPetted = Math.max(S.catsPetted || 0, visits);
+  S.pets = [...new Set((legacy?.[1] || '').split(',').filter(pet => PET_SPECIES.includes(pet)))];
+}
+if (PET_SPECIES.includes(S.pet) && !S.pets.includes(S.pet)) S.pets.push(S.pet);
+const save = () => { if (changingSave) return; try { localStorage.setItem(SKEY, JSON.stringify(S)); } catch (e) { } };
 setInterval(() => { if (S.name) save(); }, 8000); addEventListener('pagehide', () => { if (S.name) save(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && S.name) save(); });
 const RANKS = [[0, 'Wichtel-Lehrling'], [120, 'Junior-Wichtel'], [350, 'Wichtel'], [800, 'Meister-Wichtel'], [1600, 'Ober-Wichtel'], [3000, 'Nordpol-Legende']];
 const rank = () => { let i = 0; RANKS.forEach((r, k) => { if (S.xp >= r[0]) i = k; }); return i; };
@@ -109,8 +118,8 @@ function music() { let t = AC.currentTime + 1; const loop = () => { if (!AC) ret
 
 // ================= Grafik =================
 const renderer = new THREE.WebGLRenderer({ antialias: GFX !== 'fast', powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, GFX === 'fast' ? 1.25 : 2));
-const PRMIN = GFX === 'fast' ? .85 : Math.min(devicePixelRatio || 1, isTouch ? 1.5 : 1);
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, LOW ? 1.25 : 2));
+const PRMIN = GFX === 'fast' ? .85 : Math.min(1, devicePixelRatio || 1);
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = !QP.has('ns') && GFX !== 'fast'; renderer.shadowMap.type = LOW ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 // Umgebungslicht für echte Spiegelungen (Autos, Fenster, Eis)
@@ -140,13 +149,13 @@ sun.shadow.mapSize.set(LOW ? 1024 : 2048, LOW ? 1024 : 2048); Object.assign(sun.
 village.add(sun, sun.target);
 // Gelände
 {
-  const seg = LOW ? 150 : 230, g = new THREE.PlaneGeometry(760, 760, seg, seg); g.rotateX(-Math.PI / 2);
+  const seg = LOW ? 150 : 230, g = new THREE.PlaneGeometry(W.WORLD_RADIUS * 2, W.WORLD_RADIUS * 2, seg, seg); g.rotateX(-Math.PI / 2);
   const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, W.H(p.getX(i), p.getZ(i))); g.computeVertexNormals();
   const ground = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: MD.photo('snow', 'd', [60, 60]), normalMap: MD.photo('snow', 'n', [60, 60]), normalScale: new THREE.Vector2(.8, .8), roughness: .85, color: 0xf4f8ff }));
   ground.receiveShadow = true; village.add(ground);
 }
 const V = W.buildVillage(village);
-const snow = W.makeSnowfall(LOW ? 1300 : 2800); village.add(snow);
+const snow = W.makeSnowfall(LOW ? 900 : 2800); village.add(snow);
 const smoke = W.makeSmoke(V.chimneys); village.add(smoke);
 const colliders = V.colliders, circles = V.circles;
 const REG = W.buildRegions(village, colliders, circles);
@@ -420,8 +429,9 @@ function throwBall(kind = 'snow', spread = 0) {
   // Zielhilfe: nächstes Ziel vor dem Wichtel automatisch anvisieren
   if (P.scene === village) {
     const fw = new THREE.Vector3(Math.sin(CAM.yaw + Math.PI), 0, Math.cos(CAM.yaw + Math.PI)); let best = null, bs = 1e9;
-    const cands = targets.map(t => t.userData.root.position.clone().setY(t.userData.root.position.y + 1.6)).concat(npcs.filter(n => n.m.visible).map(n => n.m.position.clone().setY(n.m.position.y + .9))).concat([GANG.boss, ...GANG.men, ...CR.cops, ...MAYOR.guards].filter(a => a && !a.caught && a.m.parent).map(a => a.m.position.clone().setY(a.m.position.y + .9))).concat(HELI.m && !HELI.crash ? [HELI.m.position.clone().setY(HELI.m.position.y + 1.3)] : []).concat(SB.on ? SB.bots.filter(x => x.team === 'b' && x.hp > 0).map(x => x.m.position.clone().setY(x.m.position.y + .9)) : []);
-    for (const c of cands) { const d = c.clone().sub(m.position); const hd = Math.hypot(d.x, d.z); if (hd > 28 || hd < 1) continue; const dot = (d.x * fw.x + d.z * fw.z) / hd; if (dot < .6) continue; const sc = hd * (1.6 - dot); if (sc < bs) { bs = sc; best = c; } }
+    const cands = targets.map(t => t.userData.root.position.clone().setY(t.userData.root.position.y + 1.6)).concat(npcs.filter(n => n.m.visible).map(n => n.m.position.clone().setY(n.m.position.y + .9))).concat([GANG.boss, ...GANG.men, ...CR.cops, ...MAYOR.guards, ...UP.guards, UP.boss].filter(a => a && !a.caught && a.m.parent).map(a => a.m.position.clone().setY(a.m.position.y + .9))).concat(HELI.m && !HELI.crash ? [HELI.m.position.clone().setY(HELI.m.position.y + 1.3)] : []).concat(SB.on ? SB.bots.filter(x => x.team === 'b' && x.hp > 0).map(x => x.m.position.clone().setY(x.m.position.y + .9)) : []);
+    cands.push(...towerAimTargets());
+    for (const c of cands) { const d = c.clone().sub(m.position); const hd = Math.hypot(d.x, d.z); if (hd > 28 || hd < 1 || Math.abs(d.y) > 8) continue; const dot = (d.x * fw.x + d.z * fw.z) / hd; if (dot < .6) continue; const sc = hd * (1.6 - dot); if (sc < bs) { bs = sc; best = c; } }
     if (best) { const d = best.clone().sub(m.position), hd = Math.hypot(d.x, d.z), t = hd / 17; m.userData.v.set(d.x / t, (d.y + .5 * 14 * t * t) / t, d.z / t); player.rotation.y = Math.atan2(d.x, d.z); }
   }
   else if (P.mode === 'mission' && ((MS.cat && MS.catState !== 'sleep') || (MS.dog && MS.dogState !== 'sleep' && MS.dogState !== 'back'))) { const an = (MS.dog && MS.dogState !== 'sleep' && MS.dogState !== 'back' && (MS.catState === 'sleep' || MS.dog.position.distanceTo(P.pos) < MS.cat.position.distanceTo(P.pos))) ? MS.dog : MS.cat; const c = an.position.clone().setY(2); const d = c.sub(m.position), hd = Math.hypot(d.x, d.z); if (hd < 30) { const t = hd / 17; m.userData.v.set(d.x / t, (d.y + .5 * 14 * t * t) / t, d.z / t); player.rotation.y = Math.atan2(d.x, d.z); } }
@@ -433,8 +443,9 @@ function updateBalls(dt) {
     const b = balls[i], v = b.userData.v; v.y -= 14 * dt; b.position.addScaledVector(v, dt); b.userData.t -= dt;
     let hit = false; const gy = P.scene === village ? W.H(b.position.x, b.position.z) : 0;
     if (b.position.y < gy + .1) hit = true;
-    if (b.userData.fromNpc) { if (b.position.distanceTo(P.pos.clone().setY(P.pos.y + .7)) < .8) { hit = true; P.cheer = 0; P.vy = 3; sfx('fail'); toast('❄️ Erwischt! Schneeballschlacht!', 1500); } }
+    if (b.userData.fromNpc) { if (b.position.distanceTo(P.pos.clone().setY(P.pos.y + .7)) < .8) { hit = true; P.cheer = 0; P.vy = 3; if (b.userData.bommel) towerDamage(); sfx('fail'); toast('❄️ Erwischt! Schneeballschlacht!', 1500); } }
     else if (P.scene === village) {
+      if (!hit && towerRelayHit(b.position)) hit = true;
       if (!hit) for (const a of [GANG.boss, ...GANG.men, ...CR.cops, ...MAYOR.guards, ...UP.guards, UP.boss]) if (a && !a.caught && a.m.parent && a.m.position.clone().setY(a.m.position.y + .9).distanceTo(b.position) < 1) { hit = true; const k = b.userData.kind; if (UP.on && upHit(a, k)) break; if (a.cop || a.guard) { if (k === 'wasser' || k === 'netz' || k === 'werfer' || k === 'schleim') { a.frozenT = 4; sayA(a, k === 'wasser' ? 'Brrr! Eingefroren!' : 'Ein Netz! Hilfe!'); weaponHitNpc(a, k); } else sayA(a, 'Hey! Das gibt Ärger!'); } else { if (k === 'wasser' || k === 'netz' || k === 'werfer') { a.hp = Math.min(a.hp, 1); weaponHitNpc(a, k); } gangHit(a); } break; }
       for (const n of npcs) if (n.m.visible && n.m.position.distanceTo(b.position.clone().setY(b.position.y - .8)) < .7) { hit = true; n.hitT = 1.2; n.wait = 1.5; if (!weaponHitNpc(n, b.userData.kind)) { const tx = ['Hey! Na warte!', 'Hihi, getroffen!', 'Das gibt Revanche!', 'Brrr, kalt!'][Math.floor(Math.random() * 4)]; say(n, tx); n.greetT = 8; if (Math.random() < .5) setTimeout(() => { if (P.mode === 'walk' && n.m.visible) { const b = new THREE.Mesh(ballGeo, ballMat); b.position.copy(n.m.position).setY(n.m.position.y + 1.4); const v = P.pos.clone().sub(b.position); v.y += 3; b.userData.v = v.normalize().multiplyScalar(13); b.userData.v.y += 2.5; b.userData.t = 2.2; b.userData.fromNpc = true; P.scene.add(b); balls.push(b); } }, 900); } addXP(1); QUEST && QUEST.ev('hitnpc', n.d.n); }
       for (const t of [...targets]) { const rp = t.userData.root.position; if (t.userData.root.visible && Math.hypot(rp.x - b.position.x, rp.z - b.position.z) < 1.1 && Math.abs(rp.y + 1.6 - b.position.y) < 1.1) { hit = true; QUEST && QUEST.ev('target', t); } }
@@ -456,7 +467,7 @@ let near = null;
 function findNear() {
   if (P.mode === 'walk') {
     { const qn = questNpc(); let best = null, bd = 2.6; for (const n of npcs) { const dd = n.m.position.distanceTo(P.pos) - (n.d.n === qn ? 1.2 : 0); if (n.m.visible !== false && dd < bd) { bd = dd; best = n; } } if (best) return { t: 'npc', n: best, label: (best.d.n === qn ? '💬 ' : '') + 'Mit ' + best.d.n + ' reden' }; }
-    { const e = huntNear() || treasureNear() || gangNear() || gondelNear() || fwNear() || champNear() || vehNear() || clubNear() || castingNear() || jobNear() || boardNear() || petNear() || showNear() || dorfNear() || treasureNear() || palaceNear() || gangNear() || clueNear() || houseSpotNear() || exploreNear() || sledNear() || snowmanNear() || skateNear() || catNear(); if (e) return e; }
+    { const e = expansionNear() || huntNear() || treasureNear() || gangNear() || gondelNear() || fwNear() || champNear() || vehNear() || clubNear() || castingNear() || jobNear() || boardNear() || petNear() || showNear() || dorfNear() || treasureNear() || palaceNear() || gangNear() || clueNear() || houseSpotNear() || exploreNear() || sledNear() || snowmanNear() || skateNear() || catNear(); if (e) return e; }
     for (const d of V.doors) if (d.job && P.pos.distanceTo(d.pos) < 3.2) return { t: 'door', d, label: INSIDE_JOB[d.id] ? d.name + ' betreten' : (JOBLABEL[d.job] ? d.name + ': ' + JOBLABEL[d.job] : d.name) };
     { let bd = null, bdd = 2.4; for (const d of V.doors) if (!d.job && /^[nh]x?\d/.test(d.id)) { const dd = P.pos.distanceTo(d.pos); if (dd < bdd) { bdd = dd; bd = d; } } if (bd) { const od = NPCS.find(x => x.home === bd.id && !x.stay); return { t: 'visit', d: bd, od, label: od ? '🚪 Bei ' + od.n + ' klopfen' : '🚪 Leeres Haus anschauen' }; } }
     if (S.mobWreck && (Math.hypot(P.pos.x - W.PAD.x, P.pos.z - W.PAD.z) < 5.5 || Math.hypot(P.pos.x - mobil.position.x, P.pos.z - mobil.position.z) < 4.5)) return { t: 'repair', label: '🔧 Wichtelmobil reparieren lassen (20 🍬)' };
@@ -490,7 +501,7 @@ const JOBLABEL = { shop: 'Einkaufen', bake: 'Plätzchen backen', toy: 'Spielzeug
 function interact(n) {
   sfx('click');
   if (n.t === 'hspot') { n.s.fn(); return; }
-  if (n.t === 'door') { if (n.d.id === 'home' && S.build) { siteInfo(); return; } if (n.d.id === 'home' && (S.house === 'none' || S.house === 'ruine')) { panel(`<h2>${S.house === 'ruine' ? '🏚️ Ruine' : '🌱 Dein Grundstück'}</h2><p class="say">${S.house === 'ruine' ? 'Von deinem Haus ist nur noch Asche übrig.' : 'Hier darfst du bauen, aber du hast noch gar nichts.'} Bei <b>Hammer & Söhne</b> in der Neustadt (Süden, beim Nordstern Center) bekommst du eine Schrottbude gratis. Bis dahin kannst du bei Nachbarn auf dem Sofa schlafen.</p><button class="btn" data-close>OK</button>`); return; } if (INSIDE_JOB[n.d.id]) enterBuilding(n.d); else JOBS[n.d.job] && JOBS[n.d.job](n.d); }
+  if (n.t === 'door') { if (n.d.id === 'palast' && S.mayorDown) { openMayorResidence(); return; } if (n.d.id === 'home' && S.build) { siteInfo(); return; } if (n.d.id === 'home' && (S.house === 'none' || S.house === 'ruine')) { panel(`<h2>${S.house === 'ruine' ? '🏚️ Ruine' : '🌱 Dein Grundstück'}</h2><p class="say">${S.house === 'ruine' ? 'Von deinem Haus ist nur noch Asche übrig.' : 'Hier darfst du bauen, aber du hast noch gar nichts.'} Bei <b>Hammer & Söhne</b> in der Neustadt (Süden, beim Nordstern Center) bekommst du eine Schrottbude gratis. Bis dahin kannst du bei Nachbarn auf dem Sofa schlafen.</p><button class="btn" data-close>OK</button>`); return; } if (INSIDE_JOB[n.d.id]) enterBuilding(n.d); else JOBS[n.d.job] && JOBS[n.d.job](n.d); }
   else if (n.t === 'spot') spotAct(n.s);
   else if (n.t === 'cr' || n.t === 'di' || n.t === 'fish') exploreAct(n);
   else if (n.t === 'sled') startSled();
@@ -529,6 +540,7 @@ const ROOMS = {}; let IN = null;
 function enterBuilding(d) {
   fade(() => {
     IN = ROOMS[d.id] || (ROOMS[d.id] = d.id === 'mall' ? MALL.buildMall() : W.buildInterior(d.id, d.name)); IN.door = d; IN.scene.environment = ENV; if (IN.sec) IN.sec.active = false; nightBreakIn(d); setTimeout(() => { if (IN && IN.door === d) nightLoot(d); }, 950);
+    if (d.id === 'home') addHomeRooms(IN);
     village.remove(player); IN.scene.add(player); P.scene = IN.scene; P.mode = 'inside'; placeFurnAll(); P.pos.copy(IN.spawn); P.vel.set(0, 0, 0); P.vy = 0; player.rotation.y = Math.PI; CAM.yaw = 0; CAM.pitch = .55; CAM.dist = 4.2; FX.move(IN.scene);
     $('#quest').style.display = 'none'; sfx('bell');
     // Besitzer/in steht drinnen bei der Arbeit (z. B. Herr Post am Schalter)
@@ -666,7 +678,7 @@ function updateFly(dt) {
   const dir = new THREE.Vector3(Math.sin(F.yaw) * Math.cos(F.pitch), Math.sin(F.pitch), Math.cos(F.yaw) * Math.cos(F.pitch));
   mobil.position.addScaledVector(dir, F.speed * dt);
   const gy = Math.max(0, W.H(mobil.position.x, mobil.position.z)) + 1.6; if (mobil.position.y < gy) { mobil.position.y = gy; if (F.pitch < -.25 && F.speed > 16 && Math.hypot(mobil.position.x - W.PAD.x, mobil.position.z - W.PAD.z) > 14) mobDamage(Math.round(F.speed * .7), mobil, '💥 Bauchlandung! Nicht so steil runter!'); F.pitch = Math.max(F.pitch, 0); }
-  mobil.position.y = Math.min(mobil.position.y, 120); const r = Math.hypot(mobil.position.x, mobil.position.z); if (r > 400 && !F.leaving) { F.leaving = true; setTimeout(() => F.leaving = false, 5000); enterRealWorld(); } if (r > 430) { mobil.position.x *= 430 / r; mobil.position.z *= 430 / r; F.yaw += Math.PI * dt; }
+  mobil.position.y = Math.min(mobil.position.y, 120); const r = Math.hypot(mobil.position.x, mobil.position.z); if (r > W.WORLD_RADIUS + 20 && !F.leaving) { F.leaving = true; setTimeout(() => F.leaving = false, 5000); enterRealWorld(); } if (r > W.WORLD_RADIUS + 50) { const edge = (W.WORLD_RADIUS + 50) / r; mobil.position.x *= edge; mobil.position.z *= edge; F.yaw += Math.PI * dt; }
   mobCollide(dt); if (P.mode !== 'fly') return;
   mobil.rotation.set(0, 0, 0); mobil.rotateY(F.yaw - Math.PI / 2); mobil.rotateX(F.roll); mobil.rotateZ(F.pitch);
   // Ringe
@@ -1923,7 +1935,7 @@ function spawnGang() { setTimeout(() => { if (S.gangEsc && S.gangEsc > Date.now(
   GANG.boss = mkActor({ coat: 0x1a1a1a, hat: 0x3a1a1a, beard: true, mask: 1 }, H0.x + 2.2, H0.z + 1.5, { name: 'Räuber Rolf', hp: 5 });
   ['Räuber Knut', 'Räuber Bruno', 'Räuber Fritz'].forEach((n, i) => GANG.men.push(mkActor({ coat: [0x2a2a2a, 0x3a2a1a, 0x1a2a2a][i], hat: 0x1a1a1a, beard: i !== 1, mask: 1 }, H0.x + Math.cos(i * 2) * 3.5, H0.z + Math.sin(i * 2) * 3.5, { name: n, hp: 3 }))); GANG.fight = false; }
 function gangNear() { if (P.scene !== village || !GANG.boss) return null; if (!GANG.boss.caught && P.pos.distanceTo(GANG.boss.m.position) < 2.6) return { t: 'hspot', s: { fn: rolfTalk }, label: '🦹 Mit Räuber Rolf reden' }; if (GANG.pile && Math.hypot(P.pos.x - HIDEOUT.x + 5, P.pos.z - HIDEOUT.z + 5) < 3.4) return { t: 'hspot', s: { fn: pileAct }, label: '💰 Beutehaufen der Räuber' }; return null; }
-function rolfTalk() { const R = GANG.boss;
+function rolfTalk() { speakWichtel('Rolf', 'Hoi. Was führt dich in unser Tal?'); const R = GANG.boss;
   if (S.cop) { sayA(R, 'Ein Bulle! Schnappt ihn, Jungs!'); GANG.fight = true; toast('⚔️ Die Räuber greifen an! Triff sie mit Schneebällen oder Wichtel-Waffen, bis sie aufgeben.', 4500); return; }
   const p = panel(`<h2>🦹 Räuber Rolf</h2><p class="say">«${S.gang ? 'Na, Kumpel? Heute Nacht gibt es was zu holen. Such dir ein Ziel aus. Wir teilen die Beute!' : 'Wer bist DU denn? Hier draussen im Wald wohnen die gefährlichsten Räuber des Nordens. Willst du bei uns mitmachen? Dann gibt es Beute. Aber die Polizei wird dich jagen …'}»</p>${S.gang ? `<div class="shop"><button class="buy" data-h="juwelier">💎 Juwelier ausrauben<small>Beute ca. 120 🍬 · 3 Sterne</small></button><button class="buy" data-h="bank">🏦 Bank ausrauben<small>Beute ca. 300 🍬 · 5 Sterne</small></button><button class="buy" data-h="mall">🏬 Elektronikladen ausräumen<small>Beute ca. 80 🍬 · 2 Sterne</small></button></div><p style="font-size:.8rem">Geh zum Ziel. Dort knackst du mit uns das Schloss. Danach: zurück ins Versteck, hier sucht dich keiner!</p>` : '<button class="btn" data-join>🦹 Ja, ich mache mit!</button>'}<button class="btn" data-hehl>💎 Schmuck beim Hehler verkaufen</button><button class="btn ghost" data-close>Lieber nicht</button>`);
   p.querySelector('[data-hehl]').onclick = hehler;
@@ -1952,7 +1964,7 @@ function updateGangJail(dt) { const all = [GANG.boss, ...GANG.men]; if (!S.gangE
   S.gangEsc = 0; const bommel = !S.mayorDown && Math.random() < .55; for (const a of all) { a.caught = 0; a.inYard = 0; a.hp = a === GANG.boss ? 5 : 3; a.esc = 1; a.job = 0; } GANG.fight = false; save();
   if (bommel) { const c = yardPos(); for (let i = 0; i < 2; i++) { const g = mkActor({ coat: 0x111111, hat: 0x111111 }, c.x + 6 + i * 2, c.z - 8, { name: 'Security' }); g.m.scale.setScalar(1.25); sayA(g, i ? 'Befehl vom Bürgermeister!' : 'Aufmachen! Die kommen mit uns!', 5); setTimeout(() => { village.remove(g.m); CH.forget(g.m); }, 12000); } sayA(GANG.boss, 'Danke, Boss Bommel! Hahaha!', 5); newsBanner('😡 Bommels Securitys haben die Räuberbande aus dem Gefängnis befreit! Sie flüchten in den Wald!', 14); mayorEarn(80); }
   else { FX.emit(yardPos().setY(W.H(yardPos().x, yardPos().z) + .3), 60, { speed: 3, life: 1.2, size: .4, color: 0x7a5a3a, grav: 4 }); sayA(GANG.boss, 'Der Tunnel ist fertig! LAUFT!', 5); newsBanner('🕳️ AUSBRUCH! Räuber Rolfs Bande hat einen Tunnel gegraben und ist geflohen!', 14); } siren(); }
-function npcThrow(m) { const b = new THREE.Mesh(ballGeo, ballMat); b.position.copy(m.position).setY(m.position.y + 1.3); const to = P.pos.clone().setY(P.pos.y + 1).sub(b.position), l = to.length(), t = l / 14; b.userData.v = new THREE.Vector3(to.x / t, (to.y + .5 * 14 * t * t) / t, to.z / t); b.userData.t = 3; b.userData.fromNpc = 1; village.add(b); balls.push(b); }
+function npcThrow(m, bommel = false) { const b = new THREE.Mesh(ballGeo, ballMat); b.position.copy(m.position).setY(m.position.y + 1.3); const to = P.pos.clone().setY(P.pos.y + 1).sub(b.position), l = to.length(), t = l / 14; b.userData.v = new THREE.Vector3(to.x / t, (to.y + .5 * 14 * t * t) / t, to.z / t); b.userData.t = 3; b.userData.fromNpc = 1; village.add(b); balls.push(b); }
 // ---- Einbrüche in der Nacht ----
 const HEIST_T = { juwelier: ['Juwelier Funkel', 120], bank: ['Wichtelbank', 250], mall: ['Nordstern Center', 90] };
 function heistTarget() { const c = ['juwelier', 'bank', 'mall']; if (!S.locked && S.house && S.house !== 'none' && !S.build) c.push('home'); const res = V.doors.filter(d => /^n\d/.test(d.id)); c.push(res[Math.floor(Math.random() * res.length)].id); return c[Math.floor(Math.random() * c.length)]; }
@@ -2003,11 +2015,11 @@ function buildPalace() { const P0 = PALACE; clearTreesAround(P0, 30); const g = 
   const hp = new THREE.Mesh(new THREE.CylinderGeometry(4, 4, .15, 32), M(0x3a3a3a)); hp.position.set(-14, .08, 6); g.add(hp); const hH = new THREE.Mesh(new THREE.PlaneGeometry(3, 3), new THREE.MeshBasicMaterial({ map: signTex('H'), transparent: true })); hH.rotation.x = -Math.PI / 2; hH.position.set(-14, .17, 6); g.add(hH);
   const heli = new THREE.Group(); const hb = new THREE.Mesh(new THREE.SphereGeometry(1.4, 16, 12), M(0xc4161c, { metalness: .5 })); hb.scale.set(1.5, 1, 1); hb.position.y = 1.4; heli.add(hb); const tail = new THREE.Mesh(new THREE.CylinderGeometry(.2, .1, 3.5), hb.material); tail.rotation.z = Math.PI / 2; tail.position.set(-3, 1.6, 0); heli.add(tail); const rot = new THREE.Mesh(new THREE.BoxGeometry(7, .06, .3), M(0x222222)); rot.position.y = 2.6; heli.add(rot); for (const s of [-1, 1]) { const sk = new THREE.Mesh(new THREE.BoxGeometry(3, .1, .1), M(0x222222)); sk.position.set(0, .1, s * .8); heli.add(sk); } heli.position.set(-14, .15, 6); g.add(heli); MAYOR.rotor = rot;
   const pool = new THREE.Mesh(new THREE.BoxGeometry(8, .1, 4), M(0x2aa8e8, { emissive: 0x0a4a7a, emissiveIntensity: .5, roughness: .03 })); pool.position.set(13, .05, 8); g.add(pool);
-  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); MAYOR.g = lod(bake(g, [MAYOR.gate, MAYOR.rotor, MAYOR.statue, ...(MAYOR.flags || [])]), P0.x, P0.z, 260); colliders.push({ x: P0.x, z: P0.z, hw: 12.5, hd: 6.5, ry, top: g.position.y + 14 });
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); g.remove(MAYOR.gate); MAYOR.g = lod(bake(g, [MAYOR.rotor, MAYOR.statue, ...(MAYOR.flags || [])]), P0.x, P0.z, 260); MAYOR.g.add(MAYOR.gate); colliders.push({ x: P0.x, z: P0.z, hw: 12.5, hd: 6.5, ry, top: g.position.y + 14 });
   // Securitys am Tor
   for (const s of [-1, 1]) { const p2 = new THREE.Vector3(s * 4.5, 0, R + 1.5).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry); const a = mkActor({ coat: 0x111111, hat: 0x111111, beard: false }, P0.x + p2.x, P0.z + p2.z, { guard: 1, home: P0.clone().add(p2), name: s < 0 ? 'Security Brutus' : 'Security Grimm' }); a.m.scale.setScalar(1.25); const gl = new THREE.Mesh(new THREE.BoxGeometry(.26, .06, .04), new THREE.MeshStandardMaterial({ color: 0x050505, roughness: .1, metalness: .6 })); gl.position.set(0, 1.2, .12); a.m.add(gl); MAYOR.guards.push(a); } }
-function palaceNear() { if (P.scene !== village || !MAYOR.gatePos) return null; if (Math.hypot(P.pos.x - MAYOR.gatePos.x, P.pos.z - MAYOR.gatePos.z) < 3) return { t: 'hspot', s: { fn: ringPalace }, label: '🔔 Am Palast klingeln' }; for (const b of MAYOR.beggars) if (P.pos.distanceTo(b.m.position) < 2.2) return { t: 'hspot', s: { fn: () => beggarTalk(b) }, label: '🪙 ' + b.name + ' etwas geben' }; return null; }
-function ringPalace() { sfx('bell'); const p = panel(`<h2>🎩 Bürgermeister Bommel</h2><p class="say">«Was willst DU denn hier? Das ist MEIN Palast! Bezahlt von EUREN Steuern, hehehe. Jeder im Dorf zahlt mir jeden Tag Steuern, sonst holen dich meine Securitys. Und wer nicht zahlt … dessen Haus … nun ja, Häuser brennen manchmal.»</p><p>💰 Bezahlte Steuern bisher: <b>${S.taxPaid || 0} 🍬</b></p><div class="shop"><button class="buy" data-t>💰 Freiwillig Steuern zahlen (10 🍬)</button><button class="buy" data-r>✊ «Du bist ein gemeiner Bürgermeister!»</button></div><button class="btn ghost" data-close>Gehen</button>`);
+function palaceNear() { if (P.scene !== village || !MAYOR.gatePos) return null; if (Math.hypot(P.pos.x - MAYOR.gatePos.x, P.pos.z - MAYOR.gatePos.z) < 3) return { t: 'hspot', s: { fn: ringPalace }, label: S.mayorDown ? '🏰 Deinen Palast verwalten' : '🔔 Am Palast klingeln' }; for (const b of MAYOR.beggars) if (P.pos.distanceTo(b.m.position) < 2.2) return { t: 'hspot', s: { fn: () => beggarTalk(b) }, label: '🪙 ' + b.name + ' etwas geben' }; return null; }
+function ringPalace() { if (S.mayorDown) return mayorEstatePanel(); sfx('bell'); const p = panel(`<h2>🎩 Bürgermeister Bommel</h2><p class="say">«Was willst DU denn hier? Das ist MEIN Palast! Bezahlt von EUREN Steuern, hehehe. Jeder im Dorf zahlt mir jeden Tag Steuern, sonst holen dich meine Securitys. Und wer nicht zahlt … dessen Haus … nun ja, Häuser brennen manchmal.»</p><p>💰 Bezahlte Steuern bisher: <b>${S.taxPaid || 0} 🍬</b></p><div class="shop"><button class="buy" data-t>💰 Freiwillig Steuern zahlen (10 🍬)</button><button class="buy" data-r>✊ «Du bist ein gemeiner Bürgermeister!»</button></div><button class="btn ghost" data-close>Gehen</button>`);
   p.addEventListener('click', e => { if (e.target.closest('[data-t]')) { if (S.candy < 10) { toast('Zu wenig Zuckerstangen.'); return; } addCandy(-10); S.taxPaid = (S.taxPaid || 0) + 10; toast('🎩 «Brav, brav!»', 2000); save(); closePanel(); } if (e.target.closest('[data-r]')) { closePanel(); for (const a of MAYOR.guards) sayA(a, 'Verschwinde, Kleiner!'); toast('🎩 «Securitys! Werft ihn raus!»', 2500); } }); }
 // Steuereintreiber kommt
 function updateMayor(dt) { if (S.mayorDown) { for (const b of MAYOR.beggars) b.m.visible = false; updateFires(dt); return; } if (UP.on) { updateFires(dt); return; } if (!MAYOR.guards.length) return; if (MAYOR.rotor) MAYOR.rotor.rotation.y += dt * (MAYOR.heliOn ? 25 : .3); for (const f of MAYOR.flags || []) f.rotation.y = Math.sin(T * 2) * .3;
@@ -2071,13 +2083,32 @@ function findClue(i) { const c = TCLUES[i]; if (c.need && !c.need()) { toast('�
   S.notes = S.notes || []; S.notes.push('Schatz-Zeichen ' + (i + 1) + ': ' + c.txt);
   panel(`<h2>✨ Zeichen ${i + 1} von 7: ${c.n}</h2><p class="say">Runen leuchten blau auf. Du liest:<br><b>«${c.txt}»</b></p><p style="font-size:.8rem">Steht jetzt auch in deinem Buch (🔎 Fall).</p><button class="btn" data-close>Weiter suchen</button>`); save(); }
 function gottfriedTalk() { const n = (S.tclues || []).length; S.tipGott = 1; save();
+  speakWichtel('Gottfried', 'Eine alte Karte führt durch fünf Dörfer. Gute Reise!');
   panel(`<h2>🗺️ Schatzsucher Gottfried</h2><p class="say">«${n >= 7 ? 'Du hast alle sieben Zeichen?! Dann geh zum Herzen des Dorfes. Ich bin zu alt, aber du schaffst das!' : n ? 'Du hast schon ' + n + ' Zeichen gefunden! Weiter so. Ich habe in 60 Jahren nur das erste gefunden …' : 'Ah, ein junger Wichtel! Seit 1000 Jahren sucht man den Schatz von König Nordbart. Auch deine Vorfahren haben ihn gesucht, das weiss ich von ihrem alten Tagebuch hier. Ich selbst suche seit 60 Jahren. Einen Tipp gebe ich dir: Mein Grossvater sagte immer: «Der Weg beginnt beim ältesten Lebewesen des Waldes.» Das ist die uralte Riesentanne im Nordosten, viel grösser als alle anderen Bäume. Such an ihren Wurzeln nach einem Stein, der anders aussieht. Viel Glück!'}»</p><p style="font-size:.8rem">🗒️ Im Tagebuch deiner Vorfahren steht nur ein Satz: «Wir waren die Hüter des ersten Zeichens.»</p><button class="btn" data-maps>📜 Weitere Schatzkarten</button><button class="btn ghost" data-close>Danke</button>`).querySelector('[data-maps]').onclick = huntPanel; }
 // Schatzkammer
 function openVault() { if (S.treasure) { toast('Die Schatzkammer ist leer. Den Schatz hast du schon!', 2500); } sfx('creak'); toast('⛏️ Du gräbst … KLONG! Eine alte Falltür!', 2500); setTimeout(() => { ROOMS.vault = ROOMS.vault || TRE.buildVault(); const d = { id: 'vault', name: 'Schatzkammer', pos: new THREE.Vector3(6.5, 0, 0), ry: Math.PI / 2 }; enterBuilding(d); setTimeout(loreRide, 1200); }, 1500); }
 function loreRide() { const slides = ['Vor 1000 Jahren lebte im hohen Norden König Nordbart. Er fand den Nordstern, das hellste Licht der Welt.', 'Viele wollten seinen Schatz stehlen. Darum baute er tief unter dem Dorf eine Kammer voller Fallen.', 'Sieben Wächter-Familien bekamen je ein Zeichen. Eine davon war deine Familie. Seit 1000 Jahren haben alle danach gesucht …', 'Und jetzt stehst DU hier. Pass auf die Pendel, die Eiszapfen und die Stacheln auf!']; let i = 0;
   const ov = document.createElement('div'); ov.style.cssText = 'position:fixed;inset:0;z-index:60;background:#000c;color:#f2e2b8;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:30px;text-align:center;font:600 1.25rem Georgia,serif;gap:20px'; document.body.appendChild(ov); P.mode = 'ui';
   const show = () => { ov.innerHTML = `<div style="font-size:2.6rem">${['👑', '🏰', '🛡️', '⚔️'][i]}</div><div style="max-width:560px">${slides[i]}</div><button class="btn" id="loreBtn">${i < 3 ? 'Weiter ▶' : 'Los geht’s!'}</button>`; ov.querySelector('button').onclick = () => { i++; if (i < 4) show(); else { ov.remove(); P.mode = 'inside'; } }; }; show(); }
-function updateVaultMain(dt) { const Vv = IN.vault, hit = P.pos.x > 20 ? null : TRE.updateVault(Vv, T, dt, P.pos); if (P.pos.x > 20) TRE.updateVault(Vv, T, dt, new THREE.Vector3(999, 0, 999)); if (hit && P.mode === 'inside' && !(Vv.hurtT > 0)) { Vv.hurtT = 2; sfx('fail'); haptic([200, 80, 200]); S.energy = Math.max(0, (S.energy || 0) - 10); needs(); Vv.cp = 0; fade(() => { P.pos.set(Vv.kx, 0, -IN.D + 3); }); toast('💥 ' + hit + '! Eine Falltür öffnet sich … du fällst tief in den Kerker! Such die Leiter am anderen Ende.', 4500); } if (Vv.hurtT > 0) Vv.hurtT -= dt; }
+function updateVaultMain(dt) {
+  const room = IN, vault = room.vault;
+  vault.hurtT = Math.max(0, (vault.hurtT || 0) - dt);
+  const hit = TRE.updateVault(vault, T, dt, P.pos);
+  if (!hit || P.mode !== 'inside' || vault.hurtT > 0 || vault.falling) return;
+  vault.falling = true;
+  vault.hurtT = 2;
+  sfx('fail');
+  haptic([200, 80, 200]);
+  S.energy = Math.max(0, (S.energy || 0) - 10);
+  needs();
+  vault.cp = 0;
+  fade(() => {
+    vault.falling = false;
+    if (IN !== room || P.scene !== room.scene) return;
+    expansionTeleport(new THREE.Vector3(vault.kx, 0, -room.D + 3), Math.PI);
+  });
+  toast('💥 ' + hit + '! Du fällst in den Kerker. Die Leiter ist am anderen Ende.', 4500);
+}
 function vaultChest() { const C = IN.vault.chest; if (S.treasure) { toast('Die Truhe ist leer.', 1500); return; } S.treasure = 1; C.lid.rotation.x = -1.9; C.crown.visible = true; C.glow.intensity = 40; addCandy(2000); addXP(1500); S.jewels = S.jewels || {}; S.jewels.krone = (S.jewels.krone || 0) + 1; S.jewels.diamant = (S.jewels.diamant || 0) + 3; S.costumes = S.costumes || []; if (!S.costumes.includes('koenig')) S.costumes.push('koenig'); fireworks(); sfx('rank'); P.cheer = 3;
   FX.emit(new THREE.Vector3(0, 1.5, -36.5), 120, { speed: 4, life: 2, size: .25, glow: 1, color: 0xffd24a, grav: 2 });
   panel(`<h2>👑 DU HAST DEN SCHATZ GEFUNDEN!</h2><p class="say">Nach 1000 Jahren! In der Truhe: <b>2000 Zuckerstangen</b>, <b>3 Diamanten</b>, <b>eine goldene Krone</b>, die <b>Krone von König Nordbart</b> (im Spiegel als Kostüm) und ein Brief:</p><p class="say" style="font-family:Georgia,serif">«An den Nachfahren der Hüter-Familie: Wer diesen Brief liest, ist mutig, klug und geduldig. Teile den Schatz mit denen, die nichts haben. – König Nordbart»</p><button class="btn" data-close>Juhuuu!</button>`); S.notes = S.notes || []; S.notes.push('Den Nordstern-Schatz gefunden!'); save(); }
@@ -2090,13 +2121,17 @@ const DORF_INFO = {
   eisfels: { wall: ['woodBlue', 'woodCream', 'stone'], roof: 'roofDark', land: 'schloss', people: ['Eismeister Sven', 'Zauberer Merlin', 'Eishockey-Trainer Olaf', 'Glaser Henrik', 'Wächter Ivo'], say: ['Eisfels liegt am höchsten von allen Wichteldörfern.', 'Im Eisschloss wohnt der Zauberer. Er kann dich stark machen!', 'Lust auf eine Runde Eishockey?'] },
   lichterhof: { wall: ['woodCream', 'brick', 'woodRed'], roof: 'roofGreen', land: 'lichter', people: ['Lampenmacher Luzius', 'Kerzenzieher Beni', 'Musikant Raffael', 'Marktfrau-los: Händler Kaspar', 'Laternenwart Pius'], say: ['In Lichterhof brennen tausend Laternen!', 'Jeden Abend spielt hier Musik auf dem Platz.', 'Kauf eine Laterne, dann findest du nachts immer heim.'] },
 };
+Object.assign(DORF_INFO, {
+  gipfelhof: { wall: ['woodBlue', 'woodRed', 'woodCream'], roof: 'roofDark', people: ['Skilehrerin Alina', 'Liftwart Beat', 'Pistenchef Flurin', 'Rennfahrer Nico', 'Hüttenwirt Reto'], say: ['Der Winterpass führt bis zu unserem Skidorf.', 'Beim Lift beginnt die Abfahrt.'] },
+  sonnental: { wall: ['brick', 'woodCream', 'woodRed'], roof: 'roofRed', people: ['Burgherrin Emma', 'Steinmetz Hugo', 'Bäckerin Ida', 'Gärtner Leo', 'Chronistin Mira'], say: ['Über Sonnental wacht die Burg Sonnenstein.', 'Gottfried erzählt von einer Karte, die durch alle fünf Dörfer führt.'] }
+});
 const DORF_NPC = [];
 function buildDorf(d) { const I = DORF_INFO[d.id], cx = d.x, cz = d.z, gy = x => W.H(x[0], x[1]); const town = new THREE.Group(); village.add(town);
   // Platz mit Baum
   const plaza = new THREE.Mesh(new THREE.CircleGeometry(11, 40), new THREE.MeshStandardMaterial({ map: MD.T.stone, roughness: .95, polygonOffset: true, polygonOffsetFactor: -2 })); plaza.rotation.x = -Math.PI / 2; plaza.position.set(cx, W.H(cx, cz) + .05, cz); plaza.receiveShadow = true; village.add(plaza);
   const tr = MD.makeXmasTree(9); tr.position.set(cx, W.H(cx, cz), cz); village.add(tr); circles.push({ x: cx, z: cz, r: 2.6 });
   // Häuser im Kreis, Eingang zum Platz
-  const N = 9; for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2 + .3; const toV = Math.atan2(Math.sin(a - (d.a + Math.PI)), Math.cos(a - (d.a + Math.PI))); if (Math.abs(toV) < .35) continue; const rr = 22 + (i % 2) * 3, x = cx + Math.cos(a) * rr, z = cz + Math.sin(a) * rr, w = 6 + (i % 3), dp = 5 + (i % 2), h = 3.6 + (i % 3) * .6;
+  const N = 9; for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2 + .3; const toV = Math.atan2(Math.sin(a - (d.a + Math.PI)), Math.cos(a - (d.a + Math.PI))); if (Math.abs(toV) < .35 && i !== 1) continue; const rr = 22 + (i % 2) * 3, x = cx + Math.cos(a) * rr, z = cz + Math.sin(a) * rr, w = 6 + (i % 3), dp = 5 + (i % 2), h = 3.6 + (i % 3) * .6;
     const g = MD.makeBuilding({ w, d: dp, h, wall: I.wall[i % 3], roof: I.roof, floors: i % 4 === 0 ? 2 : 1, door: i % 4, seed: i * 13 + d.r, sign: i === 1 ? 'Dorfladen ' + d.n : '' }); const ry = Math.atan2(cx - x, cz - z); g.position.set(x, W.H(x, z) - .2, z); g.rotation.y = ry; town.add(g); colliders.push({ x, z, hw: w / 2 + .35, hd: dp / 2 + .35, ry, top: W.H(x, z) + .7 + h * (i % 4 === 0 ? 2 : 1) });
     if (i === 1) { const fr = [x + Math.sin(ry) * (dp / 2 + 1.6), z + Math.cos(ry) * (dp / 2 + 1.6)]; V.doors.push({ id: 'dorfladen_' + d.id, name: 'Dorfladen ' + d.n, job: 'dorfladen', x, z, ry, far: 1, pos: new THREE.Vector3(fr[0], W.H(fr[0], fr[1]), fr[1]), dorf: d.id }); } }
   // Ortsschild am Dorfeingang
@@ -2109,15 +2144,17 @@ function buildDorf(d) { const I = DORF_INFO[d.id], cx = d.x, cz = d.z, gy = x =>
     const rink = new THREE.Mesh(new THREE.PlaneGeometry(16, 9), new THREE.MeshStandardMaterial({ map: MD.T.ice, color: 0xcfeaff, roughness: .05, metalness: .4 })); rink.rotation.x = -Math.PI / 2; const rx = cx - Math.sin(d.a) * 14, rz = cz + Math.cos(d.a) * 14; rink.position.set(rx, W.H(rx, rz) + .06, rz); rink.rotation.z = d.a; village.add(rink); }
   if (I.land === 'lichter') { const lamps = new THREE.InstancedMesh(new THREE.SphereGeometry(.22, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), 160); for (let i = 0; i < 160; i++) { const a = i / 160 * Math.PI * 2, r = 12 + (i % 4) * 4.5, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; lamps.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, W.H(x, z) + 3.2 + Math.sin(i) * .4, z)); lamps.setColorAt(i, new THREE.Color([0xffc040, 0xff6a40, 0xfff0a0, 0x60c0ff][i % 4])); } village.add(lamps);
     const fw = new THREE.Group(); const rim = new THREE.Mesh(new THREE.TorusGeometry(7, .15, 6, 40), M(0xf2f2f2, { metalness: .6 })); fw.add(rim); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.28; const sp = new THREE.Mesh(new THREE.BoxGeometry(.1, 7, .1), rim.material); sp.rotation.z = a; sp.position.set(Math.cos(a + Math.PI / 2) * 3.5, Math.sin(a + Math.PI / 2) * 3.5, 0); fw.add(sp); const gd = new THREE.Mesh(new THREE.BoxGeometry(1, .9, .9), M([0xc4161c, 0xf2d21a, 0x2a6ad8, 0x2f8a4e][i % 4])); gd.position.set(Math.cos(a) * 7, Math.sin(a) * 7 - .6, 0); fw.add(gd); } fw.position.set(lx, W.H(lx, lz) + 8, lz); fw.rotation.y = d.a + Math.PI / 2; village.add(fw); DORFX.push(t => fw.rotateZ(.003)); circles.push({ x: lx, z: lz, r: 1.5 }); }
+  buildVillageQuarter(d, town);
   town.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); village.add(W.mergeStatic(town)); village.remove(town);
   // Bewohner, die auf dem Platz herumlaufen
-  I.people.forEach((n, i) => { const a = i / 5 * 6.28, x = cx + Math.cos(a) * 8, z = cz + Math.sin(a) * 8; const ac = mkActor({ coat: ['coatRed', 'coatGreen', 'coatBlue'][i % 3], hat: [0xc4161c, 0x2f8a4e, 0x2a6ad8, 0xd8a62a, 0x5a3a24][i], beard: i % 2 === 0 }, x, z, { name: n, dorf: d, ph: a, say: I.say }); DORF_NPC.push(ac); });
+  const residents = [...I.people, 'Wirtin ' + d.n, 'Marktwächter ' + d.n, 'Postbotin ' + d.n];
+  residents.forEach((n, i) => { const a = i / residents.length * Math.PI * 2, r = i < 5 ? 8 : 34, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; const ac = mkActor({ coat: ['coatRed', 'coatGreen', 'coatBlue'][i % 3], hat: [0xc4161c, 0x2f8a4e, 0x2a6ad8, 0xd8a62a, 0x5a3a24][i % 5], beard: i % 2 === 0 }, x, z, { name: n, dorf: d, ph: a, patrol: r, say: I.say }); DORF_NPC.push(ac); });
 }
 const DORFX = [];
-function updateDorfer(dt) { for (const f of DORFX) f(T); const nacht = PHASE === 'nacht'; for (const a of DORF_NPC) { a.m.visible = !nacht || a === DORF_NPC[0]; if (!a.m.visible || P.scene !== village || P.pos.distanceTo(a.m.position) > 90) continue; const near = P.pos.distanceTo(a.m.position) < 3; if (near) { a.spd = 0; a.m.rotation.y = Math.atan2(P.pos.x - a.m.position.x, P.pos.z - a.m.position.z); } else { a.ph += dt * .12; const r = 8 + Math.sin(a.ph * 3) * 3; moveA(a, a.dorf.x + Math.cos(a.ph) * r, a.dorf.z + Math.sin(a.ph) * r, 1.6, dt); } tickA(a, dt, { talk: near }); } }
-function dorfNear() { if (P.scene !== village) return null; for (const a of DORF_NPC) if (P.pos.distanceTo(a.m.position) < 2.2) return { t: 'hspot', s: { fn: () => { if (mayorLv() >= 5 && !S.mayorDown && !(S.allies || []).includes(a.name)) { dorfRecruitHook(a); return; } sayA(a, a.say[Math.floor(Math.random() * a.say.length)], 4); S.visited = S.visited || []; if (!S.visited.includes(a.dorf.id)) { S.visited.push(a.dorf.id); addXP(30); addCandy(10); toast('🗺️ Neues Dorf entdeckt: ' + a.dorf.n + '! +30 XP, +10 🍬', 3500); save(); } } }, label: '💬 Mit ' + a.name + ' reden' }; return null; }
+function updateDorfer(dt) { for (const f of DORFX) f(T); const nacht = PHASE === 'nacht'; for (const a of DORF_NPC) { a.m.visible = P.pos.distanceToSquared(a.m.position) < 145 ** 2 && (!nacht || a.patrol === 8); if (!a.m.visible || P.pos.distanceToSquared(a.m.position) > 90 ** 2) continue; const near = P.pos.distanceTo(a.m.position) < 3; if (near) { a.spd = 0; a.m.rotation.y = Math.atan2(P.pos.x - a.m.position.x, P.pos.z - a.m.position.z); } else { a.ph += dt * .12; const r = a.patrol + Math.sin(a.ph * 3) * 2; moveA(a, a.dorf.x + Math.cos(a.ph) * r, a.dorf.z + Math.sin(a.ph) * r, 1.6, dt); } tickA(a, dt, { talk: near }); } }
+function dorfNear() { if (P.scene !== village) return null; for (const a of DORF_NPC) if (a.m.visible && P.pos.distanceTo(a.m.position) < 2.2) return { t: 'hspot', s: { fn: () => { if (mayorLv() >= 5 && !S.mayorDown && !(S.allies || []).includes(a.name)) { dorfRecruitHook(a); return; } sayA(a, a.say[Math.floor(Math.random() * a.say.length)], 4); S.visited = S.visited || []; if (!S.visited.includes(a.dorf.id)) { S.visited.push(a.dorf.id); addXP(30); addCandy(10); toast('🗺️ Neues Dorf entdeckt: ' + a.dorf.n + '! +30 XP, +10 🍬', 3500); save(); } } }, label: '💬 Mit ' + a.name + ' reden' }; return null; }
 function dorfRecruitHook(a) { if (recruit(a.name)) sayA(a, 'Gegen Bommel? Ich bin dabei!', 4); }
-function dorfladenPanel(d) { const dn = W.DORFER.find(x => x.id === d.dorf); const items = { tannenbach: [['holzpferd', '🐴 Holzpferd (für dein Haus)', 30, 'm'], ['kakao', '☕ Bergkakao', 3, 'e', 10, 20]], eisfels: [['schlitt', '⛸️ Profi-Schlittschuhe', 60, 's'], ['glace', '🍦 Gletscher-Glace', 4, 'e', 15, 15]], lichterhof: [['laterne', '🏮 Laterne (für dein Haus)', 25, 'm'], ['lebkuchen', '🍪 Lebkuchen', 3, 'e', 20, 5]] }[d.dorf];
+function dorfladenPanel(d) { const dn = W.DORFER.find(x => x.id === d.dorf); const items = { tannenbach: [['holzpferd', '🐴 Holzpferd (für dein Haus)', 30, 'm'], ['kakao', '☕ Bergkakao', 3, 'e', 10, 20]], eisfels: [['schlitt', '⛸️ Profi-Schlittschuhe', 60, 's'], ['glace', '🍦 Gletscher-Glace', 4, 'e', 15, 15]], lichterhof: [['laterne', '🏮 Laterne (für dein Haus)', 25, 'm'], ['lebkuchen', '🍪 Lebkuchen', 3, 'e', 20, 5]], gipfelhof: [['ovo', '🥛 Ovomaltine', 5, 'e', 12, 24]], sonnental: [['brezel', '🥨 Riesenbrezel', 5, 'e', 28, 6]] }[d.dorf];
   const p = panel(`<h2>🛒 Dorfladen ${dn.n}</h2><p class="say">«Grüezi! Das gibt es nur bei uns in ${dn.n}.»</p><div class="shop">${items.map((it, i) => `<button class="buy" data-i="${i}">${it[1]} · ${it[2]} 🍬</button>`).join('')}</div><button class="btn ghost" data-close>Tschüss</button>`);
   p.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; const it = items[+b.dataset.i]; if (it[3] === 'e') { eatNow([it[0], it[1], it[2], it[4], it[5], 'Fein!']); return; } if (S.candy < it[2]) { toast('Zu wenig Zuckerstangen.'); return; } addCandy(-it[2]); if (it[3] === 'm') { S.finv = S.finv || {}; S.finv[it[0]] = (S.finv[it[0]] || 0) + 1; } else { S.skates = 1; } sfx('coin'); toast(it[1] + ' gekauft!', 2000); save(); }); }
 
@@ -2132,7 +2169,7 @@ const POWERS = [
   ['flug', '🦸 Flug-Umhang', 600, '30 Sekunden fliegen: Sprung-Taste gedrückt halten, um hochzusteigen.', 80],
 ];
 const POW = { cd: {}, unsichtT: 0, schildT: 0, riesT: 0, flugT: 0 };
-function zauberPanel() { S.pw = S.pw || {};
+function zauberPanel() { speakWichtel('Merlin', 'Im Eis wohnen alte Zauber. Sieh dich um.'); S.pw = S.pw || {};
   const p = panel(`<h2>🧙 Zauberer Merlin</h2><p class="say">«Ah, ein mutiger Wichtel! Ich kann dir Kräfte geben, die kein anderer Wichtel hat. Aber Magie kostet Zuckerstangen.»</p><div class="shop">${POWERS.map(w => `<button class="buy ${S.pw[w[0]] ? 'on' : ''}" data-p="${w[0]}" ${S.pw[w[0]] ? 'disabled' : ''}>${w[1]} · ${S.pw[w[0]] ? 'hast du' : w[2] + ' 🍬'}<small>${w[3]}</small></button>`).join('')}</div><button class="btn ghost" data-close>Tschüss</button>`, 'wide');
   p.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b || b.disabled) return; const w = POWERS.find(x => x[0] === b.dataset.p); if (S.candy < w[2]) { toast('Zu wenig Zuckerstangen. Magie ist teuer!'); return; } addCandy(-w[2]); S.pw[w[0]] = 1; sfx('rank'); FX.emit(P.pos.clone().setY(P.pos.y + 1), 50, { speed: 3, life: 1.2, size: .3, glow: 1, color: 0xb070ff, grav: -1 }); toast('✨ Neue Superkraft: ' + w[1] + '! ' + (w[4] ? 'Aktivieren mit der ⚡-Taste.' : 'Sie ist ab jetzt immer an.'), 4000); powBtn(); save(); zauberPanel(); }); }
 function powBtn() { quickBtn(); return; if (!S.pw || !POWERS.some(w => w[4] && S.pw[w[0]])) return; let b = $('#powBtn'); if (b) return; b = document.createElement('button'); b.id = 'powBtn'; b.className = 'card icon'; b.textContent = '⚡'; b.setAttribute('aria-label', 'Superkräfte'); b.style.cssText = 'position:fixed;right:14px;bottom:150px;z-index:25;width:52px;height:52px;border-radius:50%;font-size:1.5rem'; document.body.appendChild(b); b.onclick = () => powMenu(); }
@@ -2226,7 +2263,7 @@ function petRefresh() { if (PET.m) { if (PET.m.parent) PET.m.parent.remove(PET.m
 function updatePet(dt) { if (!S.pet) return; if (!PET.m || PET.kind !== S.pet) petRefresh(); const m = PET.m; if (m.parent !== P.scene) { if (m.parent) m.parent.remove(m); P.scene.add(m); m.position.copy(P.pos).add(new THREE.Vector3(1.2, 0, 1.2)); }
   S.petFood = Math.max(0, (S.petFood || 0) - dt / 25); const hungry = S.petFood < 20; const tgt = P.pos.clone().add(new THREE.Vector3(Math.sin(player.rotation.y + 2.4) * 1.6, 0, Math.cos(player.rotation.y + 2.4) * 1.6)); const d = tgt.clone().sub(m.position).setY(0), l = d.length();
   let sp = 0; if (l > .4) { sp = Math.min(l * 2.5, l > 8 ? 12 : 6) * (hungry ? .6 : 1); m.position.addScaledVector(d.normalize(), Math.min(l, sp * dt)); m.rotation.y = Math.atan2(d.x, d.z); } if (l > 25) m.position.copy(tgt);
-  const gy = P.scene === village ? W.H(m.position.x, m.position.z) : (P.scene === (IN && IN.scene) ? 0 : m.position.y); PET.t += dt * (sp > .5 ? 10 : 2); PET.hop = Math.max(0, PET.hop - dt);
+  const gy = P.scene === village ? W.H(m.position.x, m.position.z) : (P.scene === (IN && IN.scene) ? supportY(P.pos, IN.colliders, IN.circles, 0) : m.position.y); PET.t += dt * (sp > .5 ? 10 : 2); PET.hop = Math.max(0, PET.hop - dt);
   m.position.y = gy + (PET.kind === 'pinguin' ? Math.abs(Math.sin(PET.t)) * .05 : 0) + (PET.hop > 0 ? Math.sin(PET.hop * Math.PI) * .5 : 0); const u = m.userData;
   if (u.legs) u.legs.forEach((lg, i) => lg.rotation.x = sp > .5 ? Math.sin(PET.t + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI : 0)) * .7 : 0); if (u.tail) u.tail.rotation.z = Math.sin(T * (PET.kind === 'hund' ? 14 : 4)) * (hungry ? .1 : .6); if (u.w1) { u.w1.rotation.z = .3 + Math.sin(PET.t) * .3; u['w-1'].rotation.z = -.3 - Math.sin(PET.t) * .3; } if (u.head) u.head.rotation.x = hungry ? .4 : Math.sin(T * 1.5) * .1;
   if (sp < .5 && Math.random() < dt * .05) { PET.hop = 1; sfx(PET.kind === 'katze' ? 'meow' : PET.kind === 'hund' ? 'bark' : 'jump'); } if (hungry && Math.random() < dt * .03) toast('🐾 Dein ' + { katze: 'Kätzchen', hund: 'Hund', pinguin: 'Pinguin', rentier: 'Rentier-Baby' }[PET.kind] + ' hat Hunger! Kauf Futter in der Zoohandlung.', 3000); }
@@ -2315,22 +2352,25 @@ function resistPanel() { const al = (S.allies || []).length, ready = S.ev1 && S.
   panel(`<h2>✊ Der Widerstand</h2><p class="say">${S.mayorDown ? 'Bommel sitzt im Gefängnis. Das Dorf ist frei!' : mayorLv() < 5 ? 'Noch ist Bommel nicht mächtig genug, dass die Leute aufstehen. Beobachte ihn, sammle Beweise und Geld. (Bommels Macht: Stufe ' + mayorLv() + ' von 6, ab Stufe 5 geht es los.)' : ready ? 'Alles bereit! Geh zum Polizeichef Brummer und zeig ihm die Beweise. Dann beginnt der Aufstand!' : 'Bommel gehört fast alles. Jetzt ist es Zeit! Du brauchst: den geheimen Brief (Beutehaufen im Räuberversteck), das Geheimbuch (nachts im Palast) und 6 Verbündete (rede mit den Leuten in den anderen Dörfern und mit den Bettlern).'}</p><button class="btn" data-close>OK</button>`); }
 function recruit(name) { if (mayorLv() < 5 || S.mayorDown) return false; S.allies = S.allies || []; if (S.allies.includes(name)) return false; S.allies.push(name); addXP(20); toast('✊ ' + name + ' macht beim Widerstand mit! (' + S.allies.length + ' / 6)', 3000); save(); return true; }
 const UP = { on: false, guards: [], allies: [], boss: null };
-function startUprising() { closePanel(); UP.on = true; newsBanner('✊ DER AUFSTAND BEGINNT! Alle zum Palast!', 15); fireworks(); sfx('rank');
+function startUprising() { if (UP.on || S.mayorDown) return; closePanel(); UP.on = true; newsBanner('✊ DER AUFSTAND BEGINNT! Alle zum Palast!', 15); fireworks(); sfx('rank');
   for (let i = 0; i < 6; i++) { const a = Math.random() * 6.28, x = PALACE.x + Math.cos(a) * 14, z = PALACE.z + Math.sin(a) * 14; const g = mkActor({ coat: 0x111111, hat: 0x111111 }, x, z, { guard: 1, home: new THREE.Vector3(x, 0, z), name: 'Security', hp: 3, up: 1 }); g.m.scale.setScalar(1.25); UP.guards.push(g); }
   for (const g of MAYOR.guards) { g.hp = 3; g.up = 1; UP.guards.push(g); }
   (S.allies || []).forEach((n, i) => { const a = mkActor({ coat: ['coatRed', 'coatGreen', 'coatBlue'][i % 3], hat: 0xd8a62a, beard: i % 2 === 0 }, P.pos.x + Math.cos(i) * 3, P.pos.z + Math.sin(i) * 3, { name: n, ally: 1 }); UP.allies.push(a); sayA(a, 'Nieder mit Bommel!', 3); });
   toast('⚔️ Friere alle Securitys ein oder fang sie im Netz (je 3 Treffer). Deine Verbündeten helfen dir!', 6000); }
 function updateUprising(dt) { if (!UP.on) return;
   for (const g of UP.guards) { if (g.caught) { tickA(g, dt, { ride: true }); continue; } if (g.frozenT > 0) { g.frozenT -= dt; g.spd = 0; tickA(g, dt); continue; } const d = moveA(g, P.pos.x, P.pos.z, 4.2, dt); if (d < 1.2 && !(POW.schildT > 0)) { P.vy = 5; P.pos.addScaledVector(P.pos.clone().sub(g.m.position).setY(0).normalize(), 3); S.energy = Math.max(0, S.energy - 8); sfx('fail'); } g.thT = (g.thT || 2) - dt; if (g.thT <= 0 && d < 15) { g.thT = 2 + Math.random(); npcThrow(g.m); } tickA(g, dt); }
-  for (const a of UP.allies) { const tgt = UP.guards.find(g => !g.caught) || UP.boss; if (tgt) { const d = moveA(a, tgt.m.position.x + 2, tgt.m.position.z + 2, 4.5, dt); a.thT = (a.thT || 1.5) - dt; if (a.thT <= 0 && d < 12 && tgt.hp) { a.thT = 2.5; if (Math.random() < .4) { tgt.hp--; sayA(tgt, 'Au!'); if (tgt.hp <= 0) upCatch(tgt); } } } tickA(a, dt); }
-  if (!UP.boss && UP.guards.every(g => g.caught)) { UP.boss = mkActor({ coat: 'coatRed', hat: 0x1f1f1f, beard: true }, PALACE.x, PALACE.z + 8, { name: 'Bürgermeister Bommel', boss: 1, hp: 6 }); sayA(UP.boss, 'NEIN! Meine Securitys! Ich hau ab!', 4); newsBanner('🏃 Bommel flieht! Schnapp ihn!', 10); }
-  if (UP.boss && !UP.boss.caught) { const b = UP.boss, away = b.m.position.clone().sub(P.pos).setY(0); const run = away.length() < 30 ? away.normalize().multiplyScalar(30).add(b.m.position) : b.m.position; moveA(b, run.x, run.z, 6.6, dt); tickA(b, dt); if (b.m.position.distanceTo(P.pos) < 1.6) upWin(); } }
+  for (const a of UP.allies) { const tgt = UP.guards.find(g => !g.caught); if (tgt) { const d = moveA(a, tgt.m.position.x + 2, tgt.m.position.z + 2, 4.5, dt); a.thT = (a.thT || 1.5) - dt; if (a.thT <= 0 && d < 12 && tgt.hp) { a.thT = 2.5; if (Math.random() < .4) { tgt.hp--; sayA(tgt, 'Au!'); if (tgt.hp <= 0) upCatch(tgt); } } } tickA(a, dt); }
+  if (!UP.boss && UP.guards.every(g => g.caught) && !UP.tower) { UP.tower = true; openTower(); toast('🏰 Die Wachen geben auf. Nimm den Aufzug auf den Bommel-Tower!', 6000); }
+  if (UP.tower && !UP.boss) return;
+  if (UP.tower) { updateTowerFight(dt); return; }
+}
+
 function upCatch(g) { g.caught = 1; g.spd = 0; sayA(g, 'Ich gebe auf!'); addCandy(15); S.caught = (S.caught || 0) + 1; }
-function upHit(a, k) { if (!a.up && !a.boss) return false; a.hp = (a.hp || 3) - (k === 'netz' || k === 'netzbazooka' || k === 'eiskanone' ? 3 : 1); weaponHitNpc(a, k || 'snow'); if (a.hp <= 0 && !a.boss) upCatch(a); else if (a.boss) { a.frozenT = 1.5; sayA(a, 'Lass mich in Ruhe!'); } return true; }
-function upWin() { UP.on = false; S.mayorDown = 1; S.mayorTitle = 1; const b = UP.boss; sayA(b, 'Neeeein! Mein ganzes Gold …', 4); fireworks(); setTimeout(fireworks, 1500); sfx('rank'); addCandy(3000); addXP(800);
-  for (const g of [...UP.guards, ...MAYOR.guards]) { village.remove(g.m); CH.forget(g.m); } MAYOR.guards.length = 0; UP.guards = []; setTimeout(() => { for (const a of UP.allies) { village.remove(a.m); CH.forget(a.m); } UP.allies = []; if (UP.boss) { village.remove(UP.boss.m); UP.boss = null; } }, 8000);
+function upHit(a, k) { if (!a.up && !a.boss) return false; if (a.boss && UP.tower) return towerHit(a); a.hp = (a.hp || 3) - (k === 'netz' || k === 'netzbazooka' || k === 'eiskanone' ? 3 : 1); weaponHitNpc(a, k || 'snow'); if (a.hp <= 0 && !a.boss) upCatch(a); else if (a.boss) { a.frozenT = 1.5; sayA(a, 'Lass mich in Ruhe!'); } return true; }
+function upWin() { if (!UP.on || !UP.boss?.caught) return; finishTowerFight(); UP.on = false; UP.tower = false; S.mayorDown = 1; S.mayorTitle = 1; openMayorEstate(); payMayorSalary(); const b = UP.boss; sayA(b, 'Neeeein! Mein ganzes Gold …', 4); fireworks(); setTimeout(fireworks, 1500); sfx('rank'); addCandy(3000); addXP(800);
+  for (const g of new Set([...UP.guards, ...MAYOR.guards])) { village.remove(g.m); CH.forget(g.m); } MAYOR.guards.length = 0; UP.guards = []; setTimeout(() => { for (const a of UP.allies) { village.remove(a.m); CH.forget(a.m); } UP.allies = []; if (UP.boss) { village.remove(UP.boss.m); CH.forget(UP.boss.m); UP.boss = null; } }, 8000);
   newsBanner('🎉 BOMMEL IST VERHAFTET! ' + (S.name || 'Du') + ' ist der neue Bürgermeister!', 20); save();
-  panel(`<h2>🎉 Das Dorf ist frei!</h2><p class="say">Polizeichef Brummer legt Bommel Handschellen an. «Mit diesen Beweisen kommst du nie wieder raus, Bommel!» Alle Wichtel jubeln. Und dann rufen sie: «${S.name || 'Wichtel'} soll unser neuer Bürgermeister sein!»</p><p>👑 Du bist jetzt <b>Bürgermeister</b>! Keine Steuern mehr, der Palast gehört allen, und die Bettler bekommen Häuser. Belohnung: 3000 🍬.</p><button class="btn" data-close>Juhuuu!</button>`); }
+  panel(`<h2>🎉 Das Dorf ist frei!</h2><p class="say">Polizeichef Brummer legt Bommel Handschellen an. «Mit diesen Beweisen kommst du nie wieder raus, Bommel!» Alle Wichtel jubeln. Und dann rufen sie: «${S.name || 'Wichtel'} soll unser neuer Bürgermeister sein!»</p><p>👑 Du bist jetzt <b>Bürgermeister</b>! Der Palast und sein Gelände gehören dir. Dein Tageslohn beträgt 10’000 🍬. Dazu kommen 3’000 🍬 für den Sieg.</p><button class="btn" data-close>Juhuuu!</button>`); }
 
 setTimeout(phoneBtn, 700);
 
@@ -2339,9 +2379,18 @@ const VEH = { list: [], cur: null, yaw: 0, sp: 0, sirenT: 0 };
 function fireTruck() { const g = new THREE.Group(), M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .45, ...o }); const b = new THREE.Mesh(MD.roundBox(2.2, 1.6, 6, .2), M(0xc4161c, { metalness: .3 })); b.position.y = 1.3; g.add(b); const cab = new THREE.Mesh(MD.roundBox(2.1, 1, 1.8, .15), M(0x1a2430, { roughness: .1, metalness: .7 })); cab.position.set(0, 2.3, 2); g.add(cab); const lad = new THREE.Mesh(new THREE.BoxGeometry(.7, .2, 5), M(0xdddddd, { metalness: .8 })); lad.position.set(0, 2.25, -.6); g.add(lad); const can = new THREE.Mesh(new THREE.CylinderGeometry(.12, .16, 1.2, 10), M(0xdddddd, { metalness: .8 })); can.rotation.x = Math.PI / 2 - .3; can.position.set(0, 2.6, 1); g.add(can); g.userData.can = can; for (const s of [-1, 1]) for (const z of [-2, 0, 2]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.5, .5, .35, 16), M(0x111111)); w.rotation.z = Math.PI / 2; w.position.set(s * 1.1, .5, z); g.add(w); } const lb = new THREE.Mesh(new THREE.BoxGeometry(1.6, .18, .3), M(0x2040ff, { emissive: 0x2040ff, emissiveIntensity: .4 })); lb.position.set(0, 2.9, 2); g.add(lb); g.userData.lb = [lb]; return g; }
 function snowmobile() { const g = new THREE.Group(), M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .4, ...o }); const b = new THREE.Mesh(MD.roundBox(1, .6, 2.4, .2), M(0xf2d21a, { metalness: .3 })); b.position.y = .6; g.add(b); const seat = new THREE.Mesh(MD.roundBox(.7, .25, 1, .1), M(0x1a1a1a)); seat.position.set(0, 1, -.3); g.add(seat); const sc = new THREE.Mesh(new THREE.PlaneGeometry(.8, .5), M(0x88aacc, { transparent: true, opacity: .5, roughness: .05 })); sc.position.set(0, 1.15, .75); sc.rotation.x = -.5; g.add(sc); for (const s of [-1, 1]) { const ski = new THREE.Mesh(new THREE.BoxGeometry(.15, .08, 1.4), M(0x222222)); ski.position.set(s * .45, .1, .8); g.add(ski); } const tr = new THREE.Mesh(new THREE.BoxGeometry(.7, .35, 1.4), M(0x222222)); tr.position.set(0, .25, -.6); g.add(tr); return g; }
 function pistenbully() { const g = new THREE.Group(), M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .5, ...o }); const b = new THREE.Mesh(MD.roundBox(2.6, 1.4, 3.6, .2), M(0xe8301a)); b.position.y = 1.6; g.add(b); const cab = new THREE.Mesh(MD.roundBox(2.4, 1.2, 1.8, .15), M(0x1a2430, { roughness: .1, metalness: .7 })); cab.position.set(0, 2.8, .4); g.add(cab); for (const s of [-1, 1]) { const tr = new THREE.Mesh(MD.roundBox(.8, 1, 4.4, .35), M(0x222222)); tr.position.set(s * 1.5, .55, 0); g.add(tr); } const bl = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1, .25), M(0xdddddd, { metalness: .6 })); bl.position.set(0, .6, 2.6); g.add(bl); const fr = new THREE.Mesh(new THREE.BoxGeometry(3.2, .3, 1), M(0x555555)); fr.position.set(0, .3, -2.6); g.add(fr); return g; }
-const VEHT = { feuer: { n: '🚒 Feuerwehrauto', mk: fireTruck, max: 17, acc: 9, turn: 1.6, r: 1.6 }, polizei: { n: '🚓 Polizeiauto', mk: policeCar, max: 21, acc: 12, turn: 2, r: 1.2 }, toef: { n: '🛷 Schneetöff', mk: snowmobile, max: 25, acc: 15, turn: 2.4, r: .9 }, bully: { n: '🚜 Pistenbully', mk: pistenbully, max: 11, acc: 6, turn: 1.3, r: 2 } };
+function racingSnowmobile() {
+  const model = snowmobile();
+  model.children[0].material.color.setHex(0x227ee0);
+  model.scale.set(1.08, 1, 1.22);
+  return model;
+}
+const VEHT = { renn: { n: '🏁 Renn-Schneetöff', mk: racingSnowmobile, max: 34, acc: 21, turn: 2.55, r: 1 }, feuer: { n: '🚒 Feuerwehrauto', mk: fireTruck, max: 17, acc: 9, turn: 1.6, r: 1.6 }, polizei: { n: '🚓 Polizeiauto', mk: policeCar, max: 21, acc: 12, turn: 2, r: 1.2 }, toef: { n: '🛷 Schneetöff', mk: snowmobile, max: 25, acc: 15, turn: 2.4, r: .9 }, bully: { n: '🚜 Pistenbully', mk: pistenbully, max: 11, acc: 6, turn: 1.3, r: 2 } };
 function buildVehicles() { const add = (k, x, z, ry) => { const m = VEHT[k].mk(); m.position.set(x, W.H(x, z), z); m.rotation.y = ry; m.traverse(o => { if (o.isMesh) o.castShadow = true; }); village.add(m); VEH.list.push({ k, m, home: [x, z, ry] }); };
-  add('feuer', NEU.polizei.x + 16, NEU.polizei.z - 4, Math.PI); add('polizei', NEU.polizei.x - 6, NEU.polizei.z - 13, Math.PI); add('toef', NEU.mall.x - 26, NEU.mall.z - 4, Math.PI / 2); const d = W.DORFER[0]; add('bully', Math.cos(d.a) * 152 + 8, Math.sin(d.a) * 152, d.a + Math.PI / 2); add('toef', 60, -40, 0); }
+  add('feuer', NEU.polizei.x + 16, NEU.polizei.z - 4, Math.PI); add('polizei', NEU.polizei.x - 6, NEU.polizei.z - 13, Math.PI); add('toef', NEU.mall.x - 26, NEU.mall.z - 4, Math.PI / 2); const d = W.DORFER[0]; add('bully', Math.cos(d.a) * 152 + 8, Math.sin(d.a) * 152, d.a + Math.PI / 2); add('toef', 60, -40, 0);
+  const gipfel = W.DORFER[3], park = villageClue(gipfel);
+  add('renn', park.x + 6, park.z, gipfel.a);
+}
 function vehNear() { if (P.scene !== village || P.mode !== 'walk' || VEH.noEnterT > T) return null; for (const v of VEH.list) if (v.m.position.distanceTo(P.pos) < VEHT[v.k].r + 2.2) return { t: 'hspot', s: { fn: () => enterVeh(v) }, label: '🚗 In ' + VEHT[v.k].n.slice(3) + ' einsteigen' }; return null; }
 function enterVeh(v) { if (v.k === 'polizei' && !S.cop) { crime(2, 'Polizeiauto geklaut'); } if (v.bommel && !S.mayorDown) { crime(4, 'Bommels ' + v.name + ' geklaut'); } if (v.civ && !v.mine) { v.mine = 1; crime(2, 'Auto geklaut'); } VEH.cur = v; VEH.yaw = v.m.rotation.y; VEH.sp = 0; P.mode = 'veh'; player.visible = false; if (PET.m) PET.m.visible = false; vehHud(true); toast('🚗 ' + VEHT[v.k].n + ': fahren mit WASD oder Joystick.' + (v.k === 'feuer' ? ' 💦 löscht Feuer.' : '') + (v.k === 'polizei' ? ' 🚨 Sirene!' : ''), 3500); }
 function exitVeh() { const v = VEH.cur; if (!v) return; VEH.cur = null; actionPressed = false; VEH.noEnterT = T + 1; P.mode = 'walk'; player.visible = true; if (PET.m) PET.m.visible = true; const s = new THREE.Vector3(Math.cos(VEH.yaw), 0, -Math.sin(VEH.yaw)).multiplyScalar(VEHT[v.k].r + 1.4); P.pos.copy(v.m.position).add(s); P.pos.y = W.H(P.pos.x, P.pos.z); vehHud(false); save(); }
@@ -2350,11 +2399,12 @@ function vehHud(on) { let e = $('#vehHud'); if (e) e.remove(); if (!on) return; 
 addEventListener('keydown', e => { if (P.mode !== 'veh') return; if (e.code === 'KeyE') exitVeh(); if (e.code === 'Space') VEH.spray = .4; if (e.code === 'KeyH') VEH.sirenT = VEH.sirenT > 0 ? 0 : 30; });
 function updateVeh(dt) { for (const v of VEH.list) { const lb = v.m.userData.lb; if (lb) { const on = VEH.cur === v && VEH.sirenT > 0 && (T * 4 | 0) % 2; lb.forEach((l, i) => l.material.emissiveIntensity = on ? (i % 2 ? .3 : 3) : (VEH.cur === v && VEH.sirenT > 0 ? 3 : .3)); } }
   const v = VEH.cur; if (!v || P.mode !== 'veh') return; const D = VEHT[v.k]; const ix = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0) + joy.x, iy = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0) + joy.y;
-  VEH.sp += (iy * D.max - VEH.sp) * Math.min(1, dt * (iy ? D.acc / D.max : 1.2)); if (Math.abs(VEH.sp) > .5) VEH.yaw -= ix * D.turn * dt * Math.sign(VEH.sp) * Math.min(1, Math.abs(VEH.sp) / 6);
-  const m = v.m, old = m.position.clone(); m.position.x += Math.sin(VEH.yaw) * VEH.sp * dt; m.position.z += Math.cos(VEH.yaw) * VEH.sp * dt; const pp = new THREE.Vector3(m.position.x, 0, m.position.z); collide(pp, colliders, circles, D.r); if (pp.distanceTo(new THREE.Vector3(m.position.x, 0, m.position.z)) > .05) { VEH.sp *= .5; if (Math.abs(VEH.sp) > 6) { CRASH.shake = .3; sfx('fail'); } } m.position.x = pp.x; m.position.z = pp.z; const r = Math.hypot(m.position.x, m.position.z); if (r > 362) { m.position.multiplyScalar(362 / r); VEH.sp = 0; }
+  const grip = WX.kind === 'sturm' || WX.kind === 'gewitter' ? .8 : 1;
+  VEH.sp += (iy * D.max * grip - VEH.sp) * Math.min(1, dt * (iy ? D.acc / D.max : 1.2)); if (Math.abs(VEH.sp) > .5) VEH.yaw -= ix * D.turn * dt * Math.sign(VEH.sp) * Math.min(1, Math.abs(VEH.sp) / 6);
+  const m = v.m, old = m.position.clone(); m.position.x += Math.sin(VEH.yaw) * VEH.sp * dt; m.position.z += Math.cos(VEH.yaw) * VEH.sp * dt; const pp = new THREE.Vector3(m.position.x, 0, m.position.z); collide(pp, colliders, circles, D.r); if (pp.distanceTo(new THREE.Vector3(m.position.x, 0, m.position.z)) > .05) { VEH.sp *= .5; if (Math.abs(VEH.sp) > 6) { CRASH.shake = .3; sfx('fail'); } } m.position.x = pp.x; m.position.z = pp.z; const r = Math.hypot(m.position.x, m.position.z); if (r > W.WORLD_RADIUS - 18) { m.position.multiplyScalar((W.WORLD_RADIUS - 18) / r); VEH.sp = 0; }
   const h = W.H(m.position.x, m.position.z), hf = W.H(m.position.x + Math.sin(VEH.yaw) * 1.5, m.position.z + Math.cos(VEH.yaw) * 1.5); m.position.y += (h - m.position.y) * Math.min(1, dt * 12); m.rotation.set(0, 0, 0); m.rotateY(VEH.yaw); m.rotateX(-Math.atan2(hf - h, 1.5) * .8);
   P.pos.copy(m.position); P.pos.y = h; player.position.copy(P.pos);
-  if (v.k === 'toef' || v.k === 'bully') { if (Math.abs(VEH.sp) > 3 && Math.random() < dt * 20) FX.emit(m.position.clone().add(new THREE.Vector3(-Math.sin(VEH.yaw) * 1.5, .3, -Math.cos(VEH.yaw) * 1.5)), 3, { speed: 2, life: .6, size: .3, color: 0xffffff, grav: 3 }); if (v.k === 'bully' && Math.random() < dt * 4) trackAt(m.position.x, m.position.z, VEH.yaw, 0); }
+  if (v.k === 'toef' || v.k === 'renn' || v.k === 'bully') { if (Math.abs(VEH.sp) > 3 && Math.random() < dt * 20) FX.emit(m.position.clone().add(new THREE.Vector3(-Math.sin(VEH.yaw) * 1.5, .3, -Math.cos(VEH.yaw) * 1.5)), 3, { speed: 2, life: .6, size: .3, color: 0xffffff, grav: 3 }); if (v.k === 'bully' && Math.random() < dt * 4) trackAt(m.position.x, m.position.z, VEH.yaw, 0); }
   if (VEH.sirenT > 0) { VEH.sirenT -= dt; if (((VEH.sirenT * 2.5) | 0) !== (((VEH.sirenT + dt) * 2.5) | 0)) tone((VEH.sirenT * 2.5 | 0) % 2 ? 880 : 660, .35, 'square', .02); if (v.k === 'polizei') for (const a of [GANG.boss, ...GANG.men]) if (a && !a.caught && a.m.position.distanceTo(m.position) < 4 && S.cop) { a.hp = 0; gangHit(a); } }
   if (VEH.spray > 0) { VEH.spray -= dt; const dir = new THREE.Vector3(Math.sin(VEH.yaw), .25, Math.cos(VEH.yaw)); FX.emit(m.position.clone().add(new THREE.Vector3(0, 2.8, 0)).addScaledVector(dir, 1.5), 8, { speed: 12, life: .8, size: .3, color: 0x9ad8ff, grav: 8, dir }); if (Math.random() < dt * 8) sfx('splash');
     for (const f of MAYOR.fires) if (f.pos.distanceTo(m.position) < 14) { f.t -= dt * 4; if (f.t <= 0 && !f.saved) { f.saved = 1; f.home = false; addCandy(40); addXP(30); toast('🚒 Feuer gelöscht! +40 🍬', 2500); } } if (JOB.on && JOB.on.id === 'feuer' && JOB.on.pts[0] && Math.hypot(JOB.on.pts[0].x - m.position.x, JOB.on.pts[0].z - m.position.z) < 14) { JOB.on.need = Math.max(0, (JOB.on.need || 0) - dt * 6); if (JOB.on.need <= 0) jobAct(JOB.on.pts[0]); } } }
@@ -2424,9 +2474,9 @@ buildGondel(); setTimeout(fwBtn, 800);
 
 // ================= Übersicht: ein Menü-Knopf statt vieler =================
 function quickBtn() { if ($('#quickBtn')) return; const b = document.createElement('button'); b.id = 'quickBtn'; b.className = 'card icon'; b.textContent = '⭐'; b.setAttribute('aria-label', 'Mehr'); b.style.cssText = 'position:fixed;right:14px;bottom:150px;z-index:25;width:54px;height:54px;border-radius:50%;font-size:1.5rem'; document.body.appendChild(b); b.onclick = quickMenu; }
-function quickMenu() { if (P.mode === 'ui') return; const it = [['map', '🗺️ Karte'], ['ideen', '🧭 Was kann ich machen?']]; if (S.phone) it.push(['phone', '📱 Handy']); if (S.pw && POWERS.some(w => w[4] && S.pw[w[0]])) it.push(['pow', '⚡ Superkräfte']); if (Object.values(S.fw || {}).some(n => n > 0)) it.push(['fw', '🎆 Feuerwerk zünden']); if (S.pet) it.push(['pet', '🐾 Haustier-Fähigkeit']); it.push(['zeit', '⏩ Zeit vorspulen'], ['ach', '🏆 Erfolge'], ['save', '💾 Spielstand sichern']);
+function quickMenu() { if (P.mode === 'ui') return; const it = [['map', '🗺️ Karte'], ['ideen', '🧭 Was kann ich machen?']]; if (S.mayorDown) it.push(['mayor', '👑 Bürgermeisterbüro']); if (S.phone) it.push(['phone', '📱 Handy']); if (S.pw && POWERS.some(w => w[4] && S.pw[w[0]])) it.push(['pow', '⚡ Superkräfte']); if (Object.values(S.fw || {}).some(n => n > 0)) it.push(['fw', '🎆 Feuerwerk zünden']); if (S.pet) it.push(['pet', '🐾 Haustier-Fähigkeit']); it.push(['zeit', '⏩ Zeit vorspulen'], ['ach', '🏆 Erfolge'], ['save', '💾 Spielstand sichern'], ['restart', '🔄 Neues Spiel beginnen'], ['voices', '🗣️ Stimmen ' + (S.voices ? 'ausschalten' : 'einschalten')]);
   const p = panel(`<h2>⭐ Menü</h2><div class="shop">${it.map(([k, n]) => `<button class="buy" data-q="${k}">${n}</button>`).join('')}</div><button class="btn ghost" data-close>Zu</button>`);
-  p.addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; const k = b.dataset.q; if (k !== 'ideen' && k !== 'ach' && k !== 'phone' && k !== 'pow' && k !== 'zeit') closePanel(); ({ zeit: timePanel, map: () => toggleMap(), ideen: ideasPanel, phone: () => { closePanel(); phoneOpen(); }, pow: () => { closePanel(); powMenu(); }, fw: fwLaunch, pet: petSkill, ach: achPanel, save: exportSave })[k](); }); }
+  p.addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; const k = b.dataset.q; if (k !== 'ideen' && k !== 'ach' && k !== 'phone' && k !== 'pow' && k !== 'zeit') closePanel(); ({ zeit: timePanel, map: () => toggleMap(), ideen: ideasPanel, phone: () => { closePanel(); phoneOpen(); }, pow: () => { closePanel(); powMenu(); }, fw: fwLaunch, pet: petSkill, ach: achPanel, save: exportSave, restart: () => saveChangePanel(false), mayor: mayorEstatePanel, voices: toggleVoices })[k](); }); }
 function timePanel() { const p = panel(`<h2>⏩ Zeit vorspulen</h2><p>Jetzt ist es ${String(Math.floor(gameHour())).padStart(2, '0')}:${String(Math.floor(gameHour() % 1 * 60)).padStart(2, '0')} Uhr.</p><div class="shop">${[[7, '🌅 Morgen (7:00)'], [12, '☀️ Mittag (12:00)'], [17, '🌇 Abend (17:00)'], [22, '🌙 Nacht (22:00)'], [1, '🌌 Mitternacht (1:00)']].map(([h, n]) => `<button class="buy" data-h="${h}">${n}</button>`).join('')}</div><button class="btn ghost" data-close>Zu</button>`);
   p.addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (!b) return; const h = +b.dataset.h; closePanel(); fade(() => { dayT = (((h - 6) % 24 + 24) % 24) / 24 + .001; S.dayT = dayT; }); toast('⏩ Die Zeit fliegt … jetzt ist es ' + h + ':00 Uhr.', 2500); save(); }); }
 function exportSave() { const blob = new Blob([JSON.stringify(S)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'wichtel3d-spielstand-' + today() + '.json'; a.click(); toast('💾 Spielstand als Datei gespeichert.', 2500); }
@@ -2445,12 +2495,12 @@ function ideas() { const L = [], add = (ok, t) => { if (ok) L.push(t); };
 function ideasPanel() { const L = ideas(); panel(`<h2>🧭 Was kann ich machen?</h2><p style="line-height:1.6">${L.length ? L.join('<br>') : 'Du hast fast alles geschafft! 🎉'}</p><button class="btn" data-close>Los!</button>`); }
 // ================= Grosse Weltkarte =================
 let MAPZ = 0;
-const MAPPLACES = () => [[NEU.mall, '🏬 Nordstern'], [NEU.bank, '🏦 Bank'], [NEU.polizei, '🚓 Polizei'], [NEU.juwelier, '💎 Juwelier'], [new THREE.Vector3(86, 0, 138), '👷 Baufirma'], [new THREE.Vector3(-36, 0, 162), '🎯 Waffen'], [PALACE, '🎩 Palast'], [SCHATZHAUS, '🗺️ Schatzsucher'], [GONDEL.a, '🚡 Seilbahn'], [GONDEL.b, '🏔️ Gipfel'], [JOB.board, '💼 Jobs'], [TREAS.oldTree, '🌲 Riesentanne'], ...W.DORFER.map(d => [new THREE.Vector3(d.x, 0, d.z), '🏘️ ' + d.n]), ...(S.hideKnown ? [[HIDEOUT, '🦹 Versteck']] : []), ...ESTATES.filter(e => (S.estates || []).includes(e.id)).map(e => [new THREE.Vector3(e.x, 0, e.z), '🏡 Dein Haus'])];
-function drawWorldMap() { const c = $('#mapc'), x = c.getContext('2d'), R = 380, s = c.width / (2 * R), tx = v => (v + R) * s; x.fillStyle = '#dfe8f2'; x.fillRect(0, 0, c.width, c.height);
-  const g = x.createRadialGradient(tx(0), tx(0), 160 * s, tx(0), tx(0), 360 * s); g.addColorStop(0, '#e9f1fb'); g.addColorStop(1, '#a8b4c4'); x.fillStyle = g; x.beginPath(); x.arc(tx(0), tx(0), 365 * s, 0, 7); x.fill();
+const MAPPLACES = () => [[NEU.mall, '🏬 Nordstern'], [NEU.bank, '🏦 Bank'], [NEU.polizei, '🚓 Polizei'], [NEU.juwelier, '💎 Juwelier'], [new THREE.Vector3(86, 0, 138), '👷 Baufirma'], [new THREE.Vector3(-36, 0, 162), '🎯 Waffen'], [PALACE, '🎩 Palast'], [SCHATZHAUS, '🗺️ Schatzsucher'], [GONDEL.a, '🚡 Seilbahn'], [GONDEL.b, '🏔️ Gipfel'], [JOB.board, '💼 Jobs'], [TREAS.oldTree, '🌲 Riesentanne'], ...W.DORFER.map(d => [new THREE.Vector3(d.x, 0, d.z), '🏘️ ' + d.n]), [SKIPASS.start, '⛷️ Skigebiet'], ...GLACIER_LANDMARKS.map(site => [glacierPoint(site.x, site.z), site.name]), ...WINTER_PLOTS.map(p => [p.sign.position, S.winterPlots?.[p.id] ? '🏡' : '▫']), ...(S.hideKnown ? [[HIDEOUT, '🦹 Versteck']] : []), ...ESTATES.filter(e => (S.estates || []).includes(e.id)).map(e => [new THREE.Vector3(e.x, 0, e.z), '🏡 Dein Haus'])];
+function drawWorldMap() { const c = $('#mapc'), x = c.getContext('2d'), R = W.WORLD_RADIUS, s = c.width / (2 * R), tx = v => (v + R) * s; x.fillStyle = '#dfe8f2'; x.fillRect(0, 0, c.width, c.height);
+  const g = x.createRadialGradient(tx(0), tx(0), 160 * s, tx(0), tx(0), (R - 20) * s); g.addColorStop(0, '#e9f1fb'); g.addColorStop(1, '#a8b4c4'); x.fillStyle = g; x.beginPath(); x.arc(tx(0), tx(0), (R - 15) * s, 0, 7); x.fill();
   x.strokeStyle = '#c8b89a'; x.lineWidth = 14 * s; for (const d of W.DORFER) { x.beginPath(); x.moveTo(tx(Math.cos(d.a) * 140), tx(Math.sin(d.a) * 140)); x.lineTo(tx(d.x), tx(d.z)); x.stroke(); x.fillStyle = '#eef4fb'; x.beginPath(); x.arc(tx(d.x), tx(d.z), d.R * s, 0, 7); x.fill(); }
   x.fillStyle = '#eef4fb'; x.beginPath(); x.arc(tx(0), tx(0), 150 * s, 0, 7); x.fill(); x.fillStyle = '#9ac0dc'; x.beginPath(); x.arc(tx(W.LAKE.x), tx(W.LAKE.z), W.LAKE.r * s, 0, 7); x.fill();
-  x.fillStyle = '#c9cfd8'; for (const d of V.doors) if (Math.hypot(d.x || 0, d.z || 0) < 120) { x.fillRect(tx(d.x) - 2, tx(d.z) - 2, 5, 5); }
+  x.fillStyle = '#c9cfd8'; for (const d of V.doors) if (Number.isFinite(d.x) && Number.isFinite(d.z) && Math.hypot(d.x, d.z) < 120) { x.fillRect(tx(d.x) - 2, tx(d.z) - 2, 5, 5); }
   x.strokeStyle = '#555'; x.lineWidth = 1.5; x.setLineDash([4, 4]); x.beginPath(); x.moveTo(tx(GONDEL.a.x), tx(GONDEL.a.z)); x.lineTo(tx(GONDEL.b.x), tx(GONDEL.b.z)); x.stroke(); x.setLineDash([]);
   x.font = 'bold 15px system-ui'; x.textAlign = 'center'; for (const [p, n] of MAPPLACES()) { if (!p) continue; x.fillStyle = '#1a2440'; x.beginPath(); x.arc(tx(p.x), tx(p.z), 4, 0, 7); x.fill(); x.fillText(n, tx(p.x), tx(p.z) - 8); }
   x.fillStyle = '#2f8a4e'; x.fillText('🎄 Wichteldorf', tx(0), tx(0) + 4);
@@ -2520,14 +2570,78 @@ function huntCur() { S.hunts = S.hunts || {}; for (const h of HUNTS) { const i =
 function huntMarkers() { const c = huntCur(); const key = c ? c[0].id + c[1] : ''; if (key === HUNT.key) return; HUNT.key = key; if (HUNT.stone) { village.remove(HUNT.stone); HUNT.stone = null; } if (HUNT.chest) { village.remove(HUNT.chest); HUNT.chest = null; } if (!c) return; const [h, i] = c;
   if (i < h.clues.length) { const p = h.clues[i].at(); const s = new THREE.Mesh(new THREE.DodecahedronGeometry(.45), new THREE.MeshStandardMaterial({ color: 0x6a6a72, roughness: .9, emissive: 0x2a6aff, emissiveIntensity: .25 })); s.scale.set(1, .6, .8); s.position.set(p.x, W.H(p.x, p.z) + .1, p.z); village.add(s); HUNT.stone = s; }
   else { const p = h.chest(); const g = new THREE.Group(); const b = new THREE.Mesh(MD.roundBox(1.2, .7, .8, .06), new THREE.MeshStandardMaterial({ map: MD.T.wood, color: 0x8a5a2a })); b.position.y = .35; g.add(b); const lid = new THREE.Mesh(MD.roundBox(1.22, .3, .82, .06), b.material); lid.position.y = .8; g.add(lid); for (const s of [-.4, .4]) { const band = new THREE.Mesh(new THREE.BoxGeometry(.1, .75, .85), new THREE.MeshStandardMaterial({ color: 0xd8a62a, metalness: .9, roughness: .3 })); band.position.set(s, .38, 0); g.add(band); } g.position.set(p.x, W.H(p.x, p.z), p.z); g.traverse(o => { if (o.isMesh) o.castShadow = true; }); village.add(g); HUNT.chest = g; } }
-function huntNear() { if (P.scene !== village) return null; huntMarkers(); const c = huntCur(); if (!c) return null; const [h, i] = c; const p = i < h.clues.length ? (HUNT.stone && HUNT.stone.position) : (HUNT.chest && HUNT.chest.position); if (!p || Math.hypot(P.pos.x - p.x, P.pos.z - p.z) > 3.5) return null;
-  if (i < h.clues.length) return { t: 'hspot', s: { fn: () => { S.hunts[h.id] = i + 1; addXP(20); sfx('rank'); FX.emit(p.clone().setY(p.y + .5), 30, { speed: 2, life: 1, size: .3, glow: 1, color: 0x6ab8ff, grav: -1 }); panel(`<h2>✨ ${h.n}: Zeichen ${i + 1} von ${h.clues.length}</h2><p class="say">Auf dem Stein steht:<br><b>«${h.clues[i].txt}»</b></p><button class="btn" data-close>Weiter suchen</button>`); save(); } }, label: '🔍 Etwas Seltsames untersuchen' };
-  return { t: 'hspot', s: { fn: () => { S.hunts[h.id] = -1; addCandy(h.reward); addXP(100); fireworks(); sfx('rank'); S.huntsDone = (S.huntsDone || 0) + 1; huntEvent(h.id); panel(`<h2>🗝️ Schatz gefunden!</h2><p class="say">${h.n}: In der Kiste sind <b>${h.reward} Zuckerstangen</b>!</p><p>Bei Gottfried gibt es noch mehr Schatzkarten.</p><button class="btn" data-close>Juhuu!</button>`); save(); } }, label: '🗝️ Schatzkiste öffnen' }; }
+function huntNear() { if (P.scene !== village) return null; huntMarkers(); const c = huntCur(); if (!c) return null; const [h, i] = c; if (h.rival && i === h.clues.length && !RAS.active) return null; if (h.night && !isNight()) { if (HUNT.stone) HUNT.stone.visible = false; if (HUNT.chest) HUNT.chest.visible = false; return null; } const p = i < h.clues.length ? (HUNT.stone && HUNT.stone.position) : (HUNT.chest && HUNT.chest.position); if (!p || Math.hypot(P.pos.x - p.x, P.pos.z - p.z) > 3.5) return null;
+  if (i < h.clues.length) return { t: 'hspot', s: { fn: () => { S.hunts[h.id] = i + 1; if (h.rival && i + 1 === h.clues.length) startRasmus(p, h.chest()); addXP(20); sfx('rank'); FX.emit(p.clone().setY(p.y + .5), 30, { speed: 2, life: 1, size: .3, glow: 1, color: 0x6ab8ff, grav: -1 }); panel(`<h2>✨ ${h.n}: Zeichen ${i + 1} von ${h.clues.length}</h2><p class="say">Auf dem Stein steht:<br><b>«${h.clues[i].txt}»</b></p><button class="btn" data-close>Weiter suchen</button>`); save(); } }, label: '🔍 Etwas Seltsames untersuchen' };
+  return { t: 'hspot', s: { fn: () => h.code ? relicLock(h) : claimHunt(h) }, label: h.code ? '🔐 Runenschloss untersuchen' : '🗝️ Schatzkiste öffnen' };
+}
+
+function claimHunt(hunt) {
+  if (S.hunts[hunt.id] !== hunt.clues.length) return;
+  S.hunts[hunt.id] = -1;
+  S.huntsDone = (S.huntsDone || 0) + 1;
+  if (hunt.rival) stopRasmus();
+  addCandy(hunt.reward);
+  addXP(hunt.code ? 500 : 100);
+  fireworks();
+  sfx('rank');
+  huntEvent(hunt.id);
+  panel(`<h2>🗝️ Schatz gefunden!</h2><p class="say">${hunt.n}: In der Kiste sind <b>${formatCandy(hunt.reward)} Zuckerstangen</b>!</p><p>Bei Gottfried gibt es weitere Schatzkarten.</p><button class="btn" data-close>Juhuu!</button>`);
+}
+
+function formatCandy(amount) { return amount.toLocaleString('de-CH'); }
+
+function relicLock(hunt) {
+  const choices = RUNES.map((name, i) => ['❄️', '🔥', '👑', '🌙', '⭐', '💎'][i] + ' ' + name);
+  const p = panel(`<h2>🔐 ${hunt.n}</h2><p class="say">Drücke die ${hunt.code.length} Runen in der Reihenfolge der Wegsteine. Ein Fehler setzt die letzten zwei Hinweise zurück.</p><p data-code aria-live="polite">0 / ${hunt.code.length}</p><div class="shop">${choices.map((name, i) => `<button class="buy" data-rune="${i}">${name}</button>`).join('')}</div><button class="btn ghost" data-close>Später</button>`);
+  let step = 0;
+  p.addEventListener('click', e => {
+    const choice = e.target.closest('[data-rune]');
+    if (!choice || S.hunts[hunt.id] !== hunt.clues.length) return;
+    if (+choice.dataset.rune !== hunt.code[step]) {
+      S.hunts[hunt.id] = Math.max(0, hunt.clues.length - 2);
+      save();
+      sfx('fail');
+      panel('<h2>Das Schloss bleibt zu</h2><p>Der letzte Teil der Karte muss neu gelesen werden. Merk dir auch die ersten Runen.</p><button class="btn" data-close>Zurück zu den Wegsteinen</button>');
+      return;
+    }
+    step++;
+    sfx('bell');
+    p.querySelector('[data-code]').textContent = step + ' / ' + hunt.code.length;
+    if (step === hunt.code.length) claimHunt(hunt);
+  });
+}
 function huntEvent(id) { setTimeout(() => { if (id === 'see') { splash(P.pos, 60); CRASH.shake = .5; noiseBurst(.6, 300, .3); toast('🧊 KRACK! Das Eis bricht unter der Kiste! Schnell weg vom Ufer!', 4000); S.energy = Math.max(0, S.energy - 15); needs(); }
   if (id === 'raeuber') { GANG.fight = true; for (const a of [GANG.boss, ...GANG.men]) if (a && !a.caught && !a.inYard) { a.m.position.set(P.pos.x + (Math.random() - .5) * 16, 0, P.pos.z + (Math.random() - .5) * 16); a.m.position.y = W.H(a.m.position.x, a.m.position.z); } newsBanner('🦹 HINTERHALT! Rolfs Bande will das Gold ihrer Urgrossväter zurück!', 8); }
   if (id === 'merlin') { S.pw = S.pw || {}; const free = POWERS.filter(w => !S.pw[w[0]]); if (free.length) { const w = free[Math.floor(Math.random() * free.length)]; S.pw[w[0]] = 1; toast('✨ In Merlins Kiste liegt ein Zauber: ' + w[1] + ' gehört jetzt dir!', 5000); FX.emit(P.pos.clone().setY(P.pos.y + 1), 80, { speed: 4, life: 1.5, size: .35, glow: 1, color: 0xb070ff, grav: -1 }); save(); } } }, 1800); }
-function huntPanel() { S.hunts = S.hunts || {}; const cur = huntCur(); const p = panel(`<h2>📜 Schatzkarten</h2><p class="say">«Ich habe noch mehr alte Karten gefunden! Du kannst immer eine Suche gleichzeitig machen.»</p><div class="shop">${HUNTS.map(h => { const st = S.hunts[h.id]; const done = st === -1, on = st !== undefined && st >= 0; return `<button class="buy ${done ? 'on' : ''}" data-h="${h.id}" ${done || (cur && !on) ? 'disabled' : ''}>${h.n} ${done ? '✅' : on ? '(läuft, Zeichen ' + (st + 1) + ')' : '· ' + h.reward + ' 🍬'}</button>`; }).join('')}</div><button class="btn ghost" data-close>Zu</button>`);
-  p.addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (!b || b.disabled) return; const h = HUNTS.find(x => x.id === b.dataset.h); if (S.hunts[h.id] === undefined) S.hunts[h.id] = 0; save(); HUNT.key = '?'; panel(`<h2>${h.n}</h2><p class="say">Auf der Karte steht:<br><b>«${S.hunts[h.id] < h.clues.length ? (S.hunts[h.id] === 0 ? h.start : h.clues[S.hunts[h.id] - 1].txt) : 'Die Kiste wartet!'}»</b></p><button class="btn" data-close>Los!</button>`); }); }
+function huntPanel() {
+  S.hunts ||= {};
+  const current = huntCur();
+  const p = panel(`<h2>📜 Schatzkarten von Gottfried</h2><p class="say">Wähle eine Karte. Die schwierigsten Suchen haben ein Runenschloss und Hinweise ohne Zielpfeil.</p><div class="shop">${HUNTS.map(hunt => {
+    const step = S.hunts[hunt.id];
+    const done = step === -1, active = step >= 0;
+    const locked = hunt.requires?.some(id => S.hunts[id] !== -1);
+    const status = done ? '✅ gefunden' : active ? 'läuft' : formatCandy(hunt.reward) + ' 🍬';
+    return `<button class="buy ${done ? 'on' : ''}" data-h="${hunt.id}" ${done || locked || (current && !active) ? 'disabled' : ''}>${hunt.n} · ${status}${locked ? '<small>Erst die drei Runenschätze am Nordrand finden</small>' : ''}</button>`;
+  }).join('')}</div>${current ? '<button class="btn ghost" data-drop>Aktuelle Suche abbrechen</button>' : ''}<button class="btn ghost" data-close>Zu</button>`, 'wide');
+  p.querySelector('[data-drop]')?.addEventListener('click', () => {
+    delete S.hunts[current[0].id];
+    stopRasmus();
+    huntMarkers();
+    save();
+    huntPanel();
+  });
+  p.addEventListener('click', e => {
+    const button = e.target.closest('[data-h]');
+    if (!button || button.disabled) return;
+    const hunt = HUNTS.find(x => x.id === button.dataset.h);
+    S.hunts[hunt.id] ??= 0;
+    const step = S.hunts[hunt.id];
+    save();
+    HUNT.key = '?';
+    const hint = step === 0 ? hunt.start : hunt.clues[Math.min(step, hunt.clues.length) - 1].txt;
+    panel(`<h2>${hunt.n}</h2><p class="say">«${hint}»</p><button class="btn" data-close>Los!</button>`);
+  });
+}
 
 // ================= Überall einbrechen: Läden, Rathaus, Post, Wohnhäuser =================
 const LOOTSPOT = { rathaus: ['🏛️ Rathaus-Tresor knacken', 200, 2, 3], post: ['📦 Geschenkpakete durchwühlen', 60, 1, 2] };
@@ -2642,7 +2756,7 @@ function mallShop(id) {
     else if (it[3] === 'p') { S.phone = 1; sfx('rank'); toast('📱 Du hast jetzt ein Wichtel-Handy! Öffne es mit der 📱-Taste.', 3500); if (typeof phoneBtn === 'function') phoneBtn(); }
     else if (it[3] === 's') { S[it[0]] = 1; sfx('rank'); toast(it[1] + ': sofort an!', 2600); }
     else if (it[3] === 'b') { S.books.push(it[0]); addXP(it[4]); toast(it[0] === 'legende' ? '📜 «Vor 1000 Jahren versteckte König Nordbart seinen Schatz. Sieben Zeichen führen hin. Das erste steht am ältesten Baum des Waldes …»' : '📖 Spannend! +' + it[4] + ' XP', it[0] === 'legende' ? 7000 : 2200); }
-    else if (it[3] === 't') { S.pets.push(it[0]); S.pet = it[0]; sfx('rank'); toast('🐾 Dein neues Haustier folgt dir jetzt überall hin!', 3200); if (typeof petRefresh === 'function') petRefresh(); }
+    else if (it[3] === 't') { S.pets.push(it[0]); S.pet = it[0]; S.petName = ''; S.petFood = 100; sfx('rank'); toast('🐾 Dein neues Haustier folgt dir jetzt überall hin!', 3200); if (typeof petRefresh === 'function') petRefresh(); }
     else if (it[3] === 'pf') { S.petFoodN = (S.petFoodN || 0) + 5; toast('🍖 5 Portionen Futter gekauft.', 1800); }
     else if (it[3] === 'x') { P.cheer = 1; toast('🩹 Ein Rentier-Pflaster auf die Nase. Sieht lustig aus!', 2200); }
     hud(); save(); mallShop(id); }); }
@@ -2904,13 +3018,22 @@ function renderQuest() { const s = curStep(), q = qState(), el = $('#quest'); if
 function renderQuestTimer() { const e = $('#qtimer'); if (e) e.textContent = Math.max(0, Math.ceil(QS.timer)) + ' s'; }
 // ================= Wetter =================
 const WX = { kind: 'schnee', t: 90, fog: .0075, snowMul: 1, wind: 0, tgt: { fog: .0075, snowMul: 1, wind: 0 } };
-const WXK = { leicht: { fog: .006, snowMul: .5, wind: .1, txt: '🌨️ Leichter Schneefall.' }, nordlicht: { fog: .0038, snowMul: .05, wind: 0, txt: '🌌 Nordlicht! Schau in den Himmel!' }, klar: { fog: .0045, snowMul: .15, wind: 0, txt: '🌌 Klare Polarnacht – perfekt für Nordlichter!' }, schnee: { fog: .0075, snowMul: 1, wind: .3, txt: '❄️ Es schneit leise im Wichteldorf.' }, sturm: { fog: .02, snowMul: 3.2, wind: 5, txt: '🌨️ Schneesturm! Kaum Sicht – bleib in der Nähe der Häuser.' }, nebel: { fog: .03, snowMul: .3, wind: .2, txt: '🌫️ Dichter Nebel zieht über den See.' } };
+const WXK = { leicht: { fog: .006, snowMul: .5, wind: .1, txt: '🌨️ Leichter Schneefall.' }, nordlicht: { fog: .0038, snowMul: .05, wind: 0, txt: '🌌 Nordlicht! Schau in den Himmel!' }, klar: { fog: .0045, snowMul: .15, wind: 0, txt: '🌌 Klare Polarnacht – perfekt für Nordlichter!' }, schnee: { fog: .0075, snowMul: 1, wind: .3, txt: '❄️ Es schneit leise im Wichteldorf.' }, sturm: { fog: .02, snowMul: 3.2, wind: 5, txt: '🌨️ Schneesturm! Kaum Sicht – bleib in der Nähe der Häuser.' }, nebel: { fog: .03, snowMul: .3, wind: .2, txt: '🌫️ Dichter Nebel zieht über den See.' }, gewitter: { fog: .014, snowMul: 1.3, wind: 2.3, txt: '⛈️ Schneegewitter über den Winterpässen.' } };
 function updateWeather(dt) {
   if (!WX.queue) { WX.queue = []; } while (WX.queue.length < 4) { const ks = Object.keys(WXK), prev = WX.queue.length ? WX.queue[WX.queue.length - 1][0] : WX.kind; let k; do k = ks[Math.floor(Math.random() * ks.length)]; while (k === prev); if (k === 'sturm' && Math.random() < .5) k = 'schnee'; if (k === 'nordlicht' && Math.random() < .4) k = 'klar'; WX.queue.push([k, 150 + Math.random() * 180]); }
   WX.t -= dt; if (WX.t <= 0) { const [k, dur] = WX.queue.shift(); WX.kind = k; WX.t = dur; Object.assign(WX.tgt, WXK[k]); if (P.scene === village && P.mode !== 'title') toast(WXK[k].txt, 3500); }
   const L = (a, b) => a + (b - a) * Math.min(1, dt * .25);
   WX.fog = L(WX.fog, WX.tgt.fog); WX.snowMul = L(WX.snowMul, WX.tgt.snowMul); WX.wind = L(WX.wind, WX.tgt.wind);
-  village.fog.density = WX.fog; snow.userData.mul = WX.snowMul; snow.userData.wind = WX.wind;
+  WX.flash = Math.max(0, (WX.flash || 0) - dt * 2.8);
+  if (WX.kind === 'gewitter' && P.scene === village && P.mode !== 'title') {
+    WX.thunderIn = (WX.thunderIn ?? 3) - dt;
+    if (WX.thunderIn <= 0) {
+      WX.thunderIn = 8 + Math.random() * 13;
+      WX.flash = .45;
+      noiseBurst(.85, 190, .09);
+    }
+  } else WX.thunderIn = undefined;
+  village.fog.density = KAT.on?.k === 'sturm' ? Math.max(.026, WX.fog) : WX.fog; snow.userData.mul = WX.snowMul; snow.userData.wind = WX.wind;
   snow.material.opacity = Math.min(1, .35 + WX.snowMul * .3);
 }
 
@@ -2946,18 +3069,47 @@ function fireworks() {
 
 QUEST = { ev: questEvent };
 
+function restartBackup() {
+  try {
+    const old = JSON.parse(localStorage.getItem(BACKUP_KEY));
+    return old && typeof old === 'object' && typeof old.name === 'string' && old.name ? old : null;
+  } catch { return null; }
+}
+
+function saveChangePanel(restore) {
+  const previous = restore ? restartBackup() : null;
+  if (restore && !previous) return;
+  const p = panel(restore
+    ? `<h2>💾 Sicherung laden?</h2><p>Der gesicherte Spielstand wird geladen. Dein aktuelles Spiel wird als Sicherung gespeichert, falls du bereits angefangen hast.</p><button class="btn" data-swap>Sicherung laden</button><button class="btn ghost" data-close>Abbrechen</button>`
+    : `<h2>🔄 Von vorne beginnen?</h2><p>Du beginnst wieder ohne Geld, Haus oder erledigte Aufgaben. Dein aktueller Spielstand bleibt als Sicherung erhalten. Die bisherige Neustart-Sicherung wird dabei ersetzt.</p><button class="btn" data-swap>Neues Spiel beginnen</button><button class="btn ghost" data-close>Abbrechen</button>`);
+  p.querySelector('[data-swap]').onclick = () => {
+    if (changingSave) return;
+    const next = previous || { gfx: S.gfx, sound: S.sound, music: S.music, voices: S.voices, coat: S.coat, hat: S.hat };
+    try {
+      if (S.name) localStorage.setItem(BACKUP_KEY, JSON.stringify(S));
+      localStorage.setItem(SKEY, JSON.stringify(next));
+      changingSave = true;
+      location.reload();
+    } catch {
+      toast('Der Browser konnte den Spielstand nicht speichern. Dein Spiel läuft weiter.', 5000);
+    }
+  };
+}
+
 // ================= Titel =================
 function title() {
   const has = !!S.name; $('#title').classList.add('on');
   $('#tname').value = S.name || '';
   $('#tcont').style.display = has ? '' : 'none';
+  $('#trestore').style.display = restartBackup() ? '' : 'none';
+  $('#trestore').onclick = () => saveChangePanel(true);
   const sel = (q, v) => [...document.querySelectorAll(q)].forEach(b => b.classList.toggle('on', b.dataset.v === String(v)));
   sel('[data-th]', S.hat); sel('[data-tc]', S.coat);
   document.querySelectorAll('[data-th]').forEach(b => b.onclick = () => { S.hat = +b.dataset.v; sel('[data-th]', S.hat); makePlayer(); village.add(player); });
   document.querySelectorAll('[data-tc]').forEach(b => b.onclick = () => { S.coat = b.dataset.v; sel('[data-tc]', S.coat); makePlayer(); village.add(player); });
   const go = () => { S.name = ($('#tname').value || '').trim().slice(0, 16) || S.name || 'Wichtel'; save(); $('#title').classList.remove('on'); audio(); P.mode = 'walk'; CAM.yaw = 0; hud(); renderTasks(); $('#hudwrap').classList.add('on'); const fin = () => { setupStep(); const t = tutTarget(); toast(t ? 'Hallo ' + S.name + '! ' + t.txt : 'Willkommen zurück, ' + S.name + '!', 4500); }; if (!QP.has('qa')) playIntro(fin); else fin(); };
   const land = () => { try { if (isTouch && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { })).catch(() => { }); } catch (e) { } };
-  $('#tstart').onclick = () => { land(); go(); }; $('#tcont').onclick = () => { land(); go(); };
+  $('#tstart').onclick = () => { if (has) { saveChangePanel(false); return; } land(); go(); }; $('#tcont').onclick = () => { land(); go(); };
 }
 
 // ================= Hauptschleife =================
@@ -2967,6 +3119,11 @@ P.speed = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(QP.has('qa') && window.__dtmax ? window.__dtmax : .05, (now - last) / 1000); last = now; T += dt; try { pollPad(dt); } catch (e) { }
+  if (S.mayorDown && P.mode !== 'title' && now >= MAYOR_ESTATE.nextCheck) {
+    MAYOR_ESTATE.nextCheck = now + 1000;
+    payMayorSalary();
+    for (const site of MAYOR_ESTATE.sites) if (site.readyAt && site.readyAt <= Date.now()) refreshMayorSite(site);
+  }
   if (kakaoT > 0) kakaoT -= dt;
   updateNeeds(dt); updateWeather(dt); updateFest(dt); updateGear(dt); updatePass(dt); updateAmb(dt);
   { const ws = (P.mode === 'town' || P.mode === 'mission') ? .72 : 1; if (P.mode !== 'express' && P.mode !== 'travel' && player.scale.x !== ws) player.scale.setScalar(ws); }
@@ -2976,9 +3133,9 @@ function frame(now) {
   dayT = (dayT + dt / 720) % 1; S.dayT = dayT; const day = Math.pow(Math.max(0, Math.sin(dayT * Math.PI * 2)), 1.2) * .8; DAYV = day;
   sky.material.uniforms.uTime.value = T; sky.material.uniforms.uNight.value = 1 - day; { const u = sky.material.uniforms.uAur; if (u) { const tg = WX.kind === 'nordlicht' ? 2.6 : WX.kind === 'klar' ? 1.1 : WX.kind === 'sturm' || WX.kind === 'nebel' ? 0 : .5; u.value += (tg - u.value) * Math.min(1, dt * .3); } }
   const SEL = Math.sin(dayT * Math.PI * 2) * .55, SAZ = dayT * Math.PI * 2 + 1.1; SUNDIR.set(Math.cos(SAZ) * Math.cos(SEL), Math.sin(SEL), Math.sin(SAZ) * Math.cos(SEL));
-  { const U = sky.material.uniforms; if (U.uSun) { U.uSun.value.copy(SUNDIR); const ct = { klar: 0, nordlicht: .05, leicht: .55, schnee: .8, sturm: 1, nebel: .95 }[WX.kind] ?? .5; U.uCloud.value += (ct - U.uCloud.value) * Math.min(1, dt * .2); } }
+  { const U = sky.material.uniforms; if (U.uSun) { U.uSun.value.copy(SUNDIR); const ct = { klar: 0, nordlicht: .05, leicht: .55, schnee: .8, sturm: 1, nebel: .95, gewitter: 1 }[WX.kind] ?? .5; U.uCloud.value += (ct - U.uCloud.value) * Math.min(1, dt * .2); } }
   const low = 1 - Math.min(1, Math.abs(SEL) / .2);
-  hemi.intensity = .75 + day * .9; sun.intensity = 1.2 + day * 1.4; if (SEL > 0) sun.color.setRGB(.75 + day * .25 + low * .25, .82 + day * .1 - low * .2, 1 - day * .15 - low * .45); else sun.color.setRGB(.62, .72, 1);
+  hemi.intensity = .75 + day * .9; sun.intensity = 1.2 + day * 1.4 + (WX.flash || 0); if (SEL > 0) sun.color.setRGB(.75 + day * .25 + low * .25, .82 + day * .1 - low * .2, 1 - day * .15 - low * .45); else sun.color.setRGB(.62, .72, 1);
   village.fog.color.setRGB(.05 + day * .35, .1 + day * .3, .21 + day * .3);
   const inVillage = P.scene === village;
   // Eingabe → Bewegung
@@ -2993,6 +3150,7 @@ function frame(now) {
     if (S.food < 15 || S.energy < 15) sp *= .75;
     if (S.shoes) sp *= 1.15; if (S.pw && S.pw.turbo && P.scene === village) sp *= 1.6; if (POW.riesT > 0) sp *= 1.5; if (S.skates && P.scene === village && W.onIce(P.pos.x, P.pos.z)) sp *= 2; if (S.ski && P.scene === village && Math.hypot(P.pos.x, P.pos.z) > 75) sp *= 1.25;
     sp *= speedMul();
+    if (inVillage && (WX.kind === 'sturm' || KAT.on?.k === 'sturm')) sp *= .82;
     if (P.mode === 'mission') sp *= 1.6;
     const fx = -Math.sin(CAM.yaw), fz = -Math.cos(CAM.yaw);
     const mx = (fx * iy + -fz * ix) * mag * sp, mz = (fz * iy + fx * ix) * mag * sp;
@@ -3003,7 +3161,7 @@ function frame(now) {
     P.speed = Math.hypot(P.vel.x, P.vel.z);
     if (P.speed > .3) { const a = Math.atan2(P.vel.x, P.vel.z); let d = a - player.rotation.y; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; player.rotation.y += d * Math.min(1, dt * 10); }
     const bx0 = P.pos.x, bz0 = P.pos.z;
-    if (inVillage) { collide(P.pos, colliders, circles); const r = Math.hypot(P.pos.x, P.pos.z); if (r > 365) { P.pos.x *= 365 / r; P.pos.z *= 365 / r; } }
+    if (inVillage) { collide(P.pos, colliders, circles); const r = Math.hypot(P.pos.x, P.pos.z); if (r > W.WORLD_RADIUS - 15) { const k = (W.WORLD_RADIUS - 15) / r; P.pos.x *= k; P.pos.z *= k; } }
     else collide(P.pos, RM.colliders, RM.circles);
     const pushed0 = Math.hypot(P.pos.x - bx0, P.pos.z - bz0);
     const base = inVillage ? (ice ? .02 : W.H(P.pos.x, P.pos.z)) : P.mode === 'town' ? tgy(P.pos.x, P.pos.z) : 0;
@@ -3042,7 +3200,7 @@ function frame(now) {
   if (P.scene === village) { updateFauna(dt); updateSkate(dt); }
   if (P.scene === village) { for (const o of EXPL.objs) if (o.parent && o.userData.kind === 'cr') { o.rotation.y += dt * 1.5; o.position.y += Math.sin(T * 2 + o.userData.i) * .003; } if (P.mode === 'walk' && Math.random() < .2) viewCheck(); }
   // Sterne
-  updateBalls(dt); FX.update(dt); if (P.mode === 'walk' || P.mode === 'fly') updateQuest(dt); try { updateTeam(dt); } catch (e) { } try { snowOnFigures(dt); } catch (e) { } try { updateThinIce(dt); } catch (e) { console.error(e); } try { updateWishes(dt); updateSB(dt); updateHide(dt); if (P.scene === village) { updateSecrets(); updateFarm(dt); updateHouse(dt); updateGang(dt); updateAlarms(dt); updateMayor(dt); updateDorfer(dt); updateShow(dt); updateLod(dt); updateUprising(dt); updateKat(dt); updateTV(dt); updateChamp(dt); updateNight(dt); updateSpy(dt); updateHeli(dt); updateJob(dt); if (NEU.blue) NEU.blue.material.emissiveIntensity = Math.sin(T * 7) > 0 ? 3 : .2; } } catch (e) { console.error(e); } try { if (P.scene === village) { updateWood(dt); if (P.mode !== 'fly') mobEffects(dt, mobil); else mobEffects(dt, mobil); } } catch (e) { console.error(e); }
+  updateBalls(dt); FX.update(dt); if (P.mode === 'walk' || P.mode === 'fly') updateQuest(dt); updateExpansion(dt); try { updateTeam(dt); } catch (e) { } try { snowOnFigures(dt); } catch (e) { } try { updateThinIce(dt); } catch (e) { console.error(e); } try { updateWishes(dt); updateSB(dt); updateHide(dt); if (P.scene === village) { updateSecrets(); updateFarm(dt); updateHouse(dt); updateGang(dt); updateAlarms(dt); updateMayor(dt); updateDorfer(dt); updateShow(dt); updateLod(dt); updateUprising(dt); updateKat(dt); updateTV(dt); updateChamp(dt); updateNight(dt); updateSpy(dt); updateHeli(dt); updateJob(dt); if (NEU.blue) NEU.blue.material.emissiveIntensity = Math.sin(T * 7) > 0 ? 3 : .2; } } catch (e) { console.error(e); } try { if (P.scene === village) { updateWood(dt); if (P.mode !== 'fly') mobEffects(dt, mobil); else mobEffects(dt, mobil); } } catch (e) { console.error(e); }
   for (const s of starMeshes) if (s.visible) { s.rotation.y += dt * 2; s.position.y += Math.sin(T * 2 + s.userData.i) * .004; if (P.mode === 'walk' && s.position.distanceTo(player.position.clone().setY(player.position.y + .8)) < 1.4) collectStar(s); }
   // NPC
   { const ph = day > .3 ? 'tag' : day > .02 ? 'abend' : 'nacht'; if (ph !== PHASE) { PHASE = ph; npcs.forEach(n => { if (!n.d.stay) { n.target = null; n.wait = Math.random() * 3; } }); if (inVillage && P.mode === 'walk') toast(ph === 'tag' ? '☀️ Der Wichtel-Tag beginnt: Alle gehen an die Arbeit.' : ph === 'abend' ? '🌆 Feierabend! Die Wichtel bummeln durchs Dorf.' : '🌙 Nacht im Dorf: Die meisten Wichtel gehen schlafen. Zeit für Streiche bei den Menschen!', 3500); } }
@@ -3071,6 +3229,7 @@ function frame(now) {
     if (A.towers) A.towers.forEach(t => { const h = t.userData.hands; if (h) { const d = new Date(); h[0].rotation.z = -(d.getHours() % 12 + d.getMinutes() / 60) / 12 * Math.PI * 2; h[1].rotation.z = -d.getMinutes() / 60 * Math.PI * 2; } if (t.userData.bell) t.userData.bell.rotation.z = Math.sin(T * 1.2) * .08; });
     if (A.reindeer) A.reindeer.forEach((r, i) => { r.userData.head.rotation.z = Math.sin(T * .8 + i) * .15 - .1; });
     mobil.userData.glow.material.opacity = .2 + Math.sin(T * 4) * .08; if (P.mode !== 'fly') mobil.position.y = W.H(W.PAD.x, W.PAD.z) + .7 + Math.sin(T * 1.5) * .12;
+    snow.position.y += (Math.max(0, P.pos.y - 9) - snow.position.y) * Math.min(1, dt * 3);
     snow.userData.update(dt, P.pos.x, P.pos.z, T); smoke.userData.update(dt);
     { const L = SUNDIR.y > 0 ? SUNDIR : _moonD.copy(SUNDIR).negate(); const ly = Math.max(L.y, .32), k = Math.sqrt(Math.max(.0001, 1 - ly * ly)) / (Math.hypot(L.x, L.z) || 1); sun.position.set(P.pos.x + L.x * k * 64, P.pos.y + ly * 64, P.pos.z + L.z * k * 64); } sun.target.position.copy(P.pos);
   }
@@ -3096,7 +3255,7 @@ function frame(now) {
   if (inVillage) REG.anim.forEach(f => f(T, dt));
   // Kamera
   const tgt = P.mode === 'tfly' ? TF.m.position : P.mode === 'bus' ? BUS.m.position : P.mode === 'fly' || P.mode === 'express' ? mobil.position : P.mode === 'travel' ? FL.mobil.position : (P.mode === 'title' ? new THREE.Vector3(0, 6, 0) : P.pos);
-  CAM.tgt.lerp(new THREE.Vector3(tgt.x, tgt.y + (P.mode === 'fly' ? 2 : 1.5), tgt.z), P.mode === 'title' ? 1 : Math.min(1, dt * 10));
+  CAM.tgt.lerp(new THREE.Vector3(tgt.x, tgt.y + (P.mode === 'fly' ? 2 : 1.5), tgt.z), P.mode === 'title' || CAM.snap ? 1 : Math.min(1, dt * 10));
   if (SCN.on) sceneCam(dt);
   let dist = CAM.dist, yaw = CAM.yaw, pitch = CAM.pitch;
   if (P.mode === 'tfly') { dist = 14; yaw = TF.yaw + Math.PI; pitch = .3 - TF.pitch * .4; CAM.yaw += (yaw - CAM.yaw) * .05; }
@@ -3106,15 +3265,25 @@ function frame(now) {
   if (P.mode === 'veh' && VEH.cur) { dist = VEH.cur.k === 'bully' || VEH.cur.k === 'feuer' ? 13 : 10; pitch = .3; yaw = VEH.yaw + Math.PI; CAM.yaw += (yaw - CAM.yaw) * .06; yaw = CAM.yaw; }
   if (P.mode === 'travel') { if (TRV && TRV.self) { dist = 12; pitch = .3; yaw = FL.V.yaw + Math.PI; CAM.yaw += (yaw - CAM.yaw) * .08; } else { dist = 9; pitch = .25; yaw = -Math.PI / 2 + Math.sin(T * .3) * .6; } }
   const cp = new THREE.Vector3(CAM.tgt.x + Math.sin(yaw) * Math.cos(pitch) * dist, CAM.tgt.y + Math.sin(pitch) * dist, CAM.tgt.z + Math.cos(yaw) * Math.cos(pitch) * dist);
-  if (inVillage) { const gh = W.H(cp.x, cp.z) + .6; if (cp.y < gh) cp.y = gh; if (P.mode === 'walk' || P.mode === 'build') cp.copy(camBlock(CAM.tgt, cp)); } else { const RMc = P.mode === 'inside' ? IN : P.mode === 'mission' ? MS.kh : null; if (RMc) { cp.x = Math.max(-RMc.W + .6, Math.min(RMc.W - .6, cp.x)); cp.z = Math.max(-RMc.D + .6, Math.min(RMc.D - .6, cp.z)); cp.y = Math.min(cp.y, P.mode === 'inside' ? (IN.mall ? (P.pos.y > IN.up - .6 ? 9.6 : IN.up - .7) : IN.D > 7.5 && W.HOUSE.kind === 'gross' && IN.door && IN.door.id === 'home' ? 6.8 : 3.7) : 10); } }
+  if (inVillage) { const gh = W.H(cp.x, cp.z) + .6; if (cp.y < gh) cp.y = gh; if (P.mode === 'walk' || P.mode === 'build') cp.copy(camBlock(CAM.tgt, cp)); } else { const RMc = P.mode === 'inside' ? IN : P.mode === 'mission' ? MS.kh : null; if (P.mode === 'inside' && IN.vault && P.pos.x > 20) {
+    cp.x = THREE.MathUtils.clamp(cp.x, IN.vault.kx - 3.55, IN.vault.kx + 3.55);
+    cp.z = THREE.MathUtils.clamp(cp.z, -IN.D + .6, IN.D - .6);
+    cp.y = Math.min(cp.y, 4.25);
+  } else if (P.mode === 'inside' && IN.attic && P.pos.x > 21) {
+    cp.x = THREE.MathUtils.clamp(cp.x, 21.8, 32.2);
+    cp.z = THREE.MathUtils.clamp(cp.z, -3.7, 3.7);
+    cp.y = Math.min(cp.y, 6.85);
+  } else if (RMc) { cp.x = Math.max(-RMc.W + .6, Math.min(RMc.W - .6, cp.x)); cp.z = Math.max(-RMc.D + .6, Math.min(RMc.D - .6, cp.z)); cp.y = Math.min(cp.y, P.mode === 'inside' ? (IN.mall ? (P.pos.y > IN.up - .6 ? 9.6 : IN.up - .7) : IN.D > 7.5 && W.HOUSE.kind === 'gross' && IN.door && IN.door.id === 'home' ? 6.8 : 3.7) : 10); } }
   if (TOWN && TOWN.th && P.scene === TOWN.scene) { const gh = TOWN.th(cp.x, cp.z) + 1.5; if (cp.y < gh) cp.y = gh; }
   if (!inVillage && (P.mode === 'town' || P.mode === 'mission' || P.mode === 'inside')) { const RMb = P.mode === 'town' ? TOWN : P.mode === 'mission' ? MS.kh : IN; if (RMb && RMb.colliders) cp.copy(camBlock(CAM.tgt, cp, RMb.colliders)); }
   { const want = cp.distanceTo(CAM.tgt); CAM.cd = CAM.cd === undefined ? want : (want < CAM.cd ? want : CAM.cd + (want - CAM.cd) * Math.min(1, dt * 2.5)); if (CAM.cd < want - .01) cp.sub(CAM.tgt).setLength(CAM.cd).add(CAM.tgt); }
-  camera.position.lerp(cp, P.mode === 'title' ? 1 : Math.min(1, dt * 8));
+  camera.position.lerp(cp, P.mode === 'title' || CAM.snap ? 1 : Math.min(1, dt * 8));
+  CAM.snap = false;
   { const run = (P.mode === 'walk' || P.mode === 'town') ? Math.max(0, Math.min(1, (P.speed - 5) / 4)) : 0; const fov = 60 + run * 6; if (Math.abs(camera.fov - fov) > .05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); } }
   if (CAM.shake > 0) { CAM.shake = Math.max(0, CAM.shake - dt * 1.6); camera.position.y -= Math.sin(T * 60) * CAM.shake * .3; }
   { const nr = (TOWN && P.scene === TOWN.scene && P.mode !== 'mission') ? (P.mode === 'tfly' || P.mode === 'bus' ? .8 : .3) : .1; if (camera.near !== nr) { camera.near = nr; camera.updateProjectionMatrix(); } }
   camera.lookAt(CAM.tgt);
+  expansionCamera();
   // Interaktionen
   near = (P.mode === 'walk' || P.mode === 'fly' || P.mode === 'mission' || P.mode === 'inside' || P.mode === 'town') ? findNear() : null;
   const pr = $('#prompt'); if (near) { pr.textContent = (isTouch ? '✋ ' : '[E] ') + near.label; pr.classList.add('on'); } else pr.classList.remove('on');
@@ -3123,6 +3292,7 @@ function frame(now) {
   actionPressed = false; jumpPressed = false;
   // Kompass zum Ziel
   let tt = P.mode === 'walk' || P.mode === 'fly' ? tutTarget() : null; const cmp = $('#compass');
+  if (P.mode === 'walk' || P.mode === 'fly') tt = expansionTarget() || tt;
   if (P.mode === 'mission' && MS.kh) { let best = null, bd = 1e9; for (const k of MS.todo) if (!MS.done.includes(k)) { const sp = MS.kh.spots[k], d = Math.hypot(sp.pos.x - P.pos.x, sp.pos.z - P.pos.z); if (d < bd) { bd = d; best = { txt: sp.name, pos: sp.pos }; } } tt = best || { txt: 'Zurück zur Wichteltür', pos: MS.kh.exit }; for (const k in MS.marks) MS.marks[k].material.opacity = .5 + Math.sin(T * 4) * .35; }
   if (P.mode === 'town' && TOWN && TOWN.houses && TOWN.houses.length) { let best = null, bd = 1e9, any = null, ad = 1e9; for (const h of TOWN.houses) { const d = Math.hypot(h.pos.x - P.pos.x, h.pos.z - P.pos.z); if (d < ad) { ad = d; any = h; } if (!h.done && d < bd) { bd = d; best = h; } } const h = best || any; if (h) tt = { txt: '🏠 Kinderhaus' + (h.name ? ': ' + h.name : ''), pos: h.pos }; }
   if (tt && tt.pos) { const dx = tt.pos.x - P.pos.x, dz = tt.pos.z - P.pos.z, a = Math.atan2(dx, dz) - (CAM.yaw + Math.PI); cmp.classList.add('on'); $('#carrow').style.transform = `rotate(${-a}rad)`; $('#ctext').textContent = tt.txt; $('#cdist').textContent = Math.round(Math.hypot(dx, dz)) + ' m'; } else cmp.classList.remove('on');
@@ -3298,11 +3468,14 @@ function bagN() { return Object.values(S.bag || {}).reduce((a, b) => a + b, 0); 
 function bagSum() { return Object.entries(S.bag || {}).reduce((a, [k, v]) => a + PRICE[k] * v, 0); }
 function itemsHtml(o) { const e = Object.entries(o || {}).filter(([, v]) => v > 0); return e.length ? e.map(([k, v]) => `<span class="chip">${ICON[k] || '📦'} ${MARKTN[k] || k} × ${v}</span>`).join(' ') : '<i>leer</i>'; }
 function spotAct(s) {
+  if (s.act === 'mayorOffice') { mayorEstatePanel(); return; }
+  if (s.act === 'upstairs') { expansionTeleport(s.dest, 0); return; }
+  if (s.act === 'atticBed') { sleepLong('im Dachzimmer'); return; }
   S.bag = S.bag || {}; S.fridge = S.fridge || {}; S.meals = S.meals || {};
   if (s.act === 'furnish') { furnMenu(); return; }
   if (s.act && s.act.startsWith('mall_')) { mallShop(s.k || s.act.slice(5)); return; }
   if (s.act === 'vault_chest') { vaultChest(); return; }
-  if (s.act === 'vault_up') { fade(() => { P.pos.copy(IN.vault.cps[0]); }); toast('🪜 Puh! Du bist wieder oben am Anfang. Nochmal!', 3000); return; }
+  if (s.act === 'vault_up') { const room = IN; fade(() => { if (IN === room) expansionTeleport(room.vault.cps[0], 0); }); toast('🪜 Puh! Du bist wieder oben am Anfang. Nochmal!', 3000); return; }
   if (s.act === 'bank') { bankPanel(); return; } if (s.act === 'tresor') { breakIn('bank'); return; }
   if (s.act === 'schublade') { breakIn('house'); return; }
   if (s.act === 'feilen' || s.act === 'graben') { jailWork(s.act); return; }
@@ -3540,7 +3713,7 @@ function updateFauna(dt) {
   for (const c of FAUNA.birds) { c.a += dt * c.s; const cx = Math.cos(c.a) * c.r, cz = Math.sin(c.a) * c.r; for (const B of c.birds) { B.ph += dt * 9; B.b.position.set(cx + B.o.x + Math.sin(B.ph * .2) * .8, W.H(cx, cz) + c.y + B.o.y + Math.sin(B.ph * .13), cz + B.o.z); B.b.rotation.y = -c.a; const fl = Math.sin(B.ph) * .7; B.b.userData.w[0].rotation.z = fl; B.b.userData.w[1].rotation.z = -fl; } }
 }
 function catNear() { for (const A of FAUNA.list) if (A.kind === 'cat' && A.m.visible && A.m.position.distanceTo(P.pos) < 1.8) return { t: 'cat', A, label: 'Katze streicheln' }; return null; }
-function petCat(A) { A.wait = 5; A.target = null; sfx('pop'); P.cheer = .8; FX.emit(A.m.position.clone().setY(A.m.position.y + .6), 6, { speed: .6, life: 1.2, size: .3, color: 0xff6a9a, glow: 1, grav: -1 }); S.pets = (S.pets || 0) + 1; toast(['Miau! 😺', 'Schnurrrr … 💕', 'Die Katze reibt sich an deinem Bein.', 'Miiiau!'][S.pets % 4], 1800); progress('pet'); if (S.pets % 10 === 0) { addCandy(5); toast('🐈 Die Katzen mögen dich! +5 🍬'); } }
+function petCat(A) { A.wait = 5; A.target = null; sfx('pop'); P.cheer = .8; FX.emit(A.m.position.clone().setY(A.m.position.y + .6), 6, { speed: .6, life: 1.2, size: .3, color: 0xff6a9a, glow: 1, grav: -1 }); S.catsPetted = (S.catsPetted || 0) + 1; toast(['Miau! 😺', 'Schnurrrr … 💕', 'Die Katze reibt sich an deinem Bein.', 'Miiiau!'][S.catsPetted % 4], 1800); progress('pet'); if (S.catsPetted % 10 === 0) { addCandy(5); toast('🐈 Die Katzen mögen dich! +5 🍬'); } }
 
 // ================= Eislauf-Show mit Tricks =================
 const SK = { on: false, t: 0, score: 0, stars: [], air: 0, offT: 0, sign: null };
@@ -3618,3 +3791,1151 @@ function endFurn() { if (FU.ghost && FU.ghost.parent) FU.ghost.parent.remove(FU.
 function furnTick(dt) { for (const o of FU.objs) { if (o.userData.loco) { o.userData.t = (o.userData.t || 0) + dt; const a = o.userData.t * 1.2; o.userData.loco.position.set(Math.cos(a) * .9, 0, Math.sin(a) * .9); o.userData.loco.rotation.y = -a; } o.traverse(m => { if (m.userData.fish !== undefined) m.position.x = -.4 + ((performance.now() / 2000 + m.userData.fish * .3) % 1) * .8; }); } }
 
 window.__fu = { FU, startFurn, placeFurn, furnMenu, FURN };
+
+// ================= Winterpässe und Dorfquartiere =================
+function expansionBox(group, material, x, y, z, w, h, d) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+  mesh.position.set(x, y, z);
+  mesh.receiveShadow = true;
+  group.add(mesh);
+  return mesh;
+}
+
+function buildVillageQuarter(d, town) {
+  const wood = new THREE.MeshStandardMaterial({ color: 0x664130 });
+  const lamp = new THREE.MeshBasicMaterial({ color: 0xffce7c });
+  const road = new THREE.MeshStandardMaterial({ color: 0xada9a7, polygonOffset: true, polygonOffsetFactor: -2 });
+  const stone = new THREE.MeshStandardMaterial({ color: 0x848c9e });
+  const roof = new THREE.MeshStandardMaterial({ color: 0x9e343b });
+  for (let i = 0; i < 16; i++) {
+    const a = d.a + i * Math.PI / 8;
+    const x = d.x + Math.cos(a) * 34, z = d.z + Math.sin(a) * 34, y = W.H(x, z);
+    expansionBox(town, road, x, y + .04, z, 4.5, .12, 13.6).rotation.y = -a;
+    if (i === 8 || i === 0) continue;
+    const px = d.x + Math.cos(a) * 38, pz = d.z + Math.sin(a) * 38;
+    const py = W.H(px, pz);
+    expansionBox(town, wood, px, py + 1.15, pz, .16, 2.3, .16);
+    expansionBox(town, lamp, px, py + 2.38, pz, .42, .5, .42);
+    if (i % 2 === 0) continue;
+    const hx = d.x + Math.cos(a) * 46, hz = d.z + Math.sin(a) * 46, hy = W.H(hx, hz);
+    const ry = Math.atan2(d.x - hx, d.z - hz);
+    const inn = i === 3;
+    const house = MD.makeBuilding({ w: 7, d: 6, h: 4, wall: DORF_INFO[d.id].wall[i % 3], roof: DORF_INFO[d.id].roof, floors: 2, sign: inn ? 'Gasthaus' : '', seed: d.r + i });
+    house.position.set(hx, hy - .15, hz);
+    house.rotation.y = ry;
+    town.add(house);
+    colliders.push({ x: hx, z: hz, hw: 3.8, hd: 3.3, ry, top: hy + 8.5 });
+    if (inn) {
+      const x = hx + Math.sin(ry) * 5, z = hz + Math.cos(ry) * 5;
+      V.doors.push({ id: 'gasthaus_' + d.id, name: 'Gasthaus ' + d.n, job: 'winterInn', pos: new THREE.Vector3(x, W.H(x, z), z), ry, dorf: d.id });
+    }
+  }
+  if (d.id === 'sonnental') {
+    const x = d.x + Math.cos(d.a) * 21, z = d.z + Math.sin(d.a) * 21, y = W.H(x, z);
+    expansionBox(town, stone, x, y + 4, z, 10, 8, 8);
+    colliders.push({ x, z, hw: 5, hd: 4, ry: 0, top: y + 8 });
+    for (const dx of [-5, 5]) for (const dz of [-4, 4]) {
+      expansionBox(town, stone, x + dx, y + 5.5, z + dz, 3, 11, 3);
+      const peak = new THREE.Mesh(new THREE.ConeGeometry(2.4, 4, 4), roof);
+      peak.position.set(x + dx, y + 13, z + dz);
+      peak.rotation.y = Math.PI / 4;
+      town.add(peak);
+      colliders.push({ x: x + dx, z: z + dz, hw: 1.5, hd: 1.5, ry: 0, top: y + 11 });
+    }
+  }
+}
+
+function winterInn(d) {
+  const p = panel(`<h2>🍲 ${d.name}</h2><div class="shop"><button class="buy" data-soup>Suppe · 6 🍬</button><button class="buy" data-bed>Übernachten · 10 🍬</button></div><button class="btn ghost" data-close>Hinaus</button>`);
+  p.querySelector('[data-soup]').onclick = () => eatNow(['wintersuppe', 'Heisse Suppe', 6, 25, 25, 'Wärmt von innen.']);
+  p.querySelector('[data-bed]').onclick = () => {
+    if (S.candy < 10) return toast('Zu wenig Zuckerstangen.');
+    closePanel();
+    addCandy(-10);
+    sleepLong('im Gasthaus');
+  };
+}
+
+function villageClue(d) {
+  const x = d.x + Math.cos(d.a + Math.PI) * 34, z = d.z + Math.sin(d.a + Math.PI) * 34;
+  return new THREE.Vector3(x, W.H(x, z), z);
+}
+
+function expansionTarget() {
+  if (UP.tower && UP.on) {
+    if (UP.boss?.caught) return { txt: 'Bommel festnehmen', pos: UP.boss.m.position };
+    if (BOMMEL_TOWER.phase === 'shield') {
+      const relay = BOMMEL_TOWER.relays.find(o => o.visible);
+      if (relay) return { txt: 'Schildkristall zerstören', pos: relay.position };
+    }
+    return { txt: UP.boss ? 'Bommel stoppen' : 'Bommel-Tower: Aufzug', pos: UP.boss?.m.position || BOMMEL_TOWER.entry };
+  }
+  if (RESCUE.active) {
+    const task = RESCUE.paths[RESCUE.index];
+    return { txt: '⛑️ ' + (task ? task.name : 'Zurück zur Bergwacht') + ' · ' + Math.ceil(RESCUE.time) + ' s', pos: task?.pos || RESCUE.base };
+  }
+  const active = huntCur();
+  if (!active) return null;
+  const [hunt, step] = active;
+  if (hunt.code || (hunt.night && !isNight())) return null;
+  return { txt: hunt.rival && RAS.active ? 'Rasmus: ' + Math.ceil(30 - RAS.active.time) + ' s' : hunt.n, pos: step < hunt.clues.length ? hunt.clues[step].at() : hunt.chest() };
+}
+
+function toggleVoices() {
+  S.voices = !S.voices;
+  if (!S.voices) window.speechSynthesis?.cancel();
+  else speakWichtel('Merlin', 'Jetzt kannst du uns hören.');
+  save();
+  toast(S.voices ? '🗣️ Stimmen eingeschaltet.' : '🗣️ Stimmen ausgeschaltet.');
+}
+
+function speakWichtel(name, words) {
+  if (!S.voices || !S.sound || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+  const line = new SpeechSynthesisUtterance(words);
+  const german = speechSynthesis.getVoices().find(voice => voice.lang === 'de-CH') ||
+    speechSynthesis.getVoices().find(voice => voice.lang.startsWith('de'));
+  if (german) line.voice = german;
+  line.lang = german?.lang || 'de-DE';
+  line.pitch = { Bommel: .76, Rolf: .91, Gottfried: 1.15, Merlin: 1.02 }[name] || 1;
+  line.rate = .9;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(line);
+}
+
+// Das bestehende Wohnzimmer bleibt der Hauptraum. Die Treppe hat eine
+// eigene Landung und führt in einen begehbaren, separat möblierten Dachraum.
+function addHomeRooms(room) {
+  if (room.attic) return;
+  room.attic = true;
+  const wood = new THREE.MeshStandardMaterial({ map: MD.T.wood, color: 0xb98b61 });
+  const trim = new THREE.MeshStandardMaterial({ color: 0x493025 });
+  const blanket = new THREE.MeshStandardMaterial({ color: 0x435b8a });
+  const wall = new THREE.MeshStandardMaterial({ color: 0xc5a688 });
+  const add = (material, x, y, z, w, h, d) => expansionBox(room.scene, material, x, y, z, w, h, d);
+  const col = (x, z, hw, hd, top) => room.colliders.push({ x, z, hw, hd, ry: 0, top });
+  const sx = room.W - 1.05, sz = room.D - 1.95;
+  for (let i = 0; i < 5; i++) add(wood, sx, (i + 1) * .12, sz - i * .28, 1.45, (i + 1) * .24, .3);
+  col(sx, sz - .55, .73, .7, 1.21);
+
+  const ax = 27, ay = 4, az = 0;
+  add(wood, ax, ay - .12, az, 11, .24, 8);
+  col(ax, az, 5.5, 4, ay);
+  for (const dx of [-5.5, 5.5]) {
+    add(wall, ax + dx, ay + 1.5, az, .25, 3, 8.3);
+    col(ax + dx, az, .125, 4.15, ay + 3);
+  }
+  for (const dz of [-4, 4]) {
+    add(wall, ax, ay + 1.5, az + dz, 11, 3, .25);
+    col(ax, az + dz, 5.5, .125, ay + 3);
+  }
+  add(trim, ax - 3.5, ay + .3, -1.7, 1.5, .6, 2.8);
+  add(blanket, ax - 3.5, ay + .68, -1.9, 1.45, .2, 2.15);
+  col(ax - 3.5, -1.7, .75, 1.4, ay + .8);
+  add(trim, ax + 3.6, ay + .8, -2.7, 2.1, 1.6, .65);
+  col(ax + 3.6, -2.7, 1.05, .325, ay + 1.6);
+  const light = new THREE.PointLight(0xffc891, 24, 13);
+  light.position.set(ax, ay + 2.7, 0);
+  room.scene.add(light);
+  room.spots.push(
+    { pos: new THREE.Vector3(sx, 0, sz + .7), label: '⬆️ Ins Dachzimmer', act: 'upstairs', dest: new THREE.Vector3(ax, ay, 1.8) },
+    { pos: new THREE.Vector3(ax, ay, 2.5), label: '⬇️ Ins Erdgeschoss', act: 'upstairs', dest: new THREE.Vector3(sx - 1.2, 0, sz + .55) },
+    { pos: new THREE.Vector3(ax - 2, ay, -1.7), label: '🛏️ Im Dachzimmer schlafen', act: 'atticBed' }
+  );
+}
+
+function expansionTeleport(pos, yaw, snap = true) {
+  P.pos.copy(pos);
+  player.position.copy(pos);
+  P.vel.set(0, 0, 0);
+  P.vy = 0;
+  P.onG = true;
+  CAM.yaw = yaw;
+  if (snap) { CAM.cd = undefined; CAM.snap = true; }
+}
+
+const BOMMEL_TOWER = { entry: null, roof: null, heli: null, sceneTime: 0 };
+function buildBommelTower() {
+  const x = PALACE.x - 29, z = PALACE.z + 13, y = W.H(x, z);
+  const masonry = new THREE.MeshStandardMaterial({ color: 0x897049 });
+  const gold = new THREE.MeshStandardMaterial({ color: 0xe5ba54, metalness: .55, roughness: .4 });
+  const group = new THREE.Group();
+  group.visible = false;
+  expansionBox(group, masonry, x, y + 9, z, 15, 18, 15);
+  expansionBox(group, gold, x, y + 18.25, z, 18, .5, 18);
+  expansionBox(group, gold, x, y + 18.9, z - 8.8, 18, .8, .4);
+  for (const dx of [-8.8, 8.8]) expansionBox(group, gold, x + dx, y + 18.9, z, .4, .8, 18);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(8, 2), new THREE.MeshBasicMaterial({ map: signTex('Bommel-Tower') }));
+  sign.position.set(x, y + 5, z + 7.53);
+  group.add(sign);
+  village.add(group);
+  BOMMEL_TOWER.group = group;
+  BOMMEL_TOWER.collider = { x, z, hw: 9, hd: 9, ry: 0, top: y + 18.5 };
+  BOMMEL_TOWER.roof = new THREE.Vector3(x, y + 18.5, z);
+  BOMMEL_TOWER.entry = new THREE.Vector3(x, W.H(x, z + 10.5), z + 10.5);
+  BOMMEL_TOWER.heli = makeHeli(0xd19e30);
+  BOMMEL_TOWER.heli.visible = false;
+  group.add(BOMMEL_TOWER.heli);
+  if (S.mayorDown || mayorLv() >= 6) openTower();
+}
+
+function openTower() {
+  if (BOMMEL_TOWER.group.visible) return;
+  BOMMEL_TOWER.group.visible = true;
+  colliders.push(BOMMEL_TOWER.collider);
+}
+
+function ascendTower() {
+  const fight = BOMMEL_TOWER, roof = fight.roof;
+  expansionTeleport(roof.clone().add(new THREE.Vector3(0, 0, 7)), 0);
+  if (!UP.on || UP.boss) return;
+  UP.boss = mkActor({ coat: 'coatRed', hat: 0x252134, beard: true }, roof.x, roof.z - 5, { name: 'Bürgermeister Bommel', boss: 1, hp: 5 });
+  UP.boss.m.position.y = roof.y;
+  const ice = new THREE.MeshStandardMaterial({ color: 0x83e0ff, emissive: 0x32aaff, emissiveIntensity: 1.7 });
+  fight.relays = [[-6, -4], [6, -4], [0, 3]].map(([x, z]) => {
+    const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(.83), ice);
+    crystal.position.copy(roof).add(new THREE.Vector3(x, 1.1, z));
+    village.add(crystal);
+    return crystal;
+  });
+  fight.shield = new THREE.Mesh(new THREE.SphereGeometry(1.6, 16, 12), new THREE.MeshBasicMaterial({ color: 0x76d8ff, transparent: true, opacity: .29, depthWrite: false }));
+  village.add(fight.shield);
+  fight.attackRing = new THREE.Mesh(new THREE.RingGeometry(2.55, 2.8, 36), new THREE.MeshBasicMaterial({ color: 0xff4a38, side: THREE.DoubleSide, transparent: true, opacity: .9, depthWrite: false }));
+  fight.attackRing.rotation.x = -Math.PI / 2;
+  fight.attackRing.visible = false;
+  village.add(fight.attackRing);
+  Object.assign(fight, { phase: 'shield', hearts: 5, sceneTime: 3.2, stageTime: 0, attack: 1.8, warning: 0, immune: 0, hitDelay: 0 });
+  const hud = document.createElement('div');
+  hud.id = 'bommelBattle';
+  hud.className = 'card';
+  hud.setAttribute('role', 'status');
+  hud.style.cssText = 'position:fixed;bottom:18%;left:50%;transform:translateX(-50%);z-index:16;text-align:center;padding:7px 14px;max-width:54vw;pointer-events:none';
+  document.body.append(hud);
+  fight.hud = hud;
+  renderTowerFight();
+  speakWichtel('Bommel', 'Mein Eisschild hält ewig! Du kommst hier nie durch.');
+}
+
+function renderTowerFight() {
+  const f = BOMMEL_TOWER;
+  if (!f.hud) return;
+  const phase = {
+    shield: 'I · Eisschild · ' + (f.relays?.filter(o => o.visible).length || 0) + ' Kristalle',
+    duel: 'II · Duell · Bommel ' + UP.boss.hp + ' ♥',
+    flight: 'III · Flucht · ' + (f.open ? 'Rotor frei!' : 'Rotor abgedeckt') + ' · ' + UP.boss.hp + ' Treffer',
+    surrender: 'Bommel gibt auf · Festnehmen'
+  }[f.phase];
+  f.hud.textContent = phase + ' · ' + '♥'.repeat(f.hearts) + '♡'.repeat(5 - f.hearts);
+}
+
+function towerAimTargets() {
+  const f = BOMMEL_TOWER;
+  if (!UP.on || !UP.boss || !UP.tower || UP.boss.caught) return [];
+  if (f.phase === 'shield') return f.relays.filter(o => o.visible).map(o => o.position);
+  return f.phase === 'flight' ? [f.heli.userData.rot.getWorldPosition(new THREE.Vector3())] : [];
+}
+
+function towerRelayHit(pos) {
+  const f = BOMMEL_TOWER;
+  if (!UP.on || f.sceneTime > 0) return false;
+  if (f.phase === 'flight' && f.heli.userData.rot.getWorldPosition(new THREE.Vector3()).distanceToSquared(pos) < 1.35 ** 2) {
+    towerHit(UP.boss);
+    return true;
+  }
+  if (f.phase !== 'shield') return false;
+  const relay = f.relays.find(o => o.visible && o.position.distanceToSquared(pos) < .95 ** 2);
+  if (!relay) return false;
+  relay.visible = false;
+  FX.emit(relay.position, 28, { color: 0x6adfff, glow: 1, speed: 3, life: .8, size: .26 });
+  sfx('star');
+  if (f.relays.every(o => !o.visible)) {
+    f.phase = 'duel';
+    f.stageTime = 0;
+    f.shield.visible = false;
+    f.attack = .9;
+    speakWichtel('Bommel', 'Mein Schild! Jetzt reicht es!');
+    toast('⚔️ Jetzt ist Bommel verwundbar. Weich den roten Kreisen aus!', 5000);
+  }
+  renderTowerFight();
+  return true;
+}
+
+function towerHit(b) {
+  const f = BOMMEL_TOWER;
+  if (b.caught || f.sceneTime > 0 || f.hitDelay > 0 || f.phase === 'shield' || (f.phase === 'flight' && !f.open)) return true;
+  f.hitDelay = .3;
+  b.hp--;
+  sfx('ok');
+  if (b.hp > 0) { renderTowerFight(); return true; }
+  if (f.phase === 'duel') {
+    f.phase = 'flight';
+    b.hp = 4;
+    f.stageTime = 0;
+    f.attack = 1;
+    f.warning = 0;
+    f.attackRing.visible = false;
+    f.heli.visible = true;
+    f.heli.position.copy(f.roof).z -= 5;
+    f.sceneTime = 2.4;
+    speakWichtel('Bommel', 'Zum Helikopter! Diesmal erwischst du mich nicht!');
+    toast('🚁 Nach jedem Angriff leuchtet der Rotor grün. Dann kannst du ihn treffen.', 5000);
+  } else {
+    f.phase = 'surrender';
+    b.caught = true;
+    f.attackRing.visible = false;
+    speakWichtel('Bommel', 'Ich lande! Ich gebe auf.');
+    toast('✊ Geh zu Bommel und nimm ihn fest.', 5000);
+  }
+  renderTowerFight();
+  return true;
+}
+
+function towerDamage() {
+  const f = BOMMEL_TOWER;
+  if (!UP.on || !UP.boss || UP.boss.caught || f.immune > 0 || P.pos.y < f.roof.y - .6) return;
+  f.immune = 1.1;
+  f.hearts--;
+  CAM.shake = .45;
+  haptic(120);
+  if (f.hearts <= 0) {
+    f.hearts = 5;
+    f.warning = 0;
+    f.attackRing.visible = false;
+    f.attack = 1.4;
+    expansionTeleport(f.roof.clone().add(new THREE.Vector3(0, 0, 7)), 0);
+    toast('🔁 Zurück auf dem Dach. Die erreichte Kampfphase bleibt erhalten.', 4200);
+  }
+  renderTowerFight();
+}
+
+function finishTowerFight() {
+  const f = BOMMEL_TOWER;
+  for (const mesh of [...f.relays, f.shield, f.attackRing]) {
+    village.remove(mesh);
+    mesh.geometry.dispose();
+  }
+  f.relays[0].material.dispose();
+  f.shield.material.dispose();
+  f.attackRing.material.dispose();
+  f.heli.visible = false;
+  f.hud.remove();
+  f.hud = null;
+  f.phase = null;
+  for (const ball of balls) if (ball.userData.bommel) ball.userData.t = 0;
+}
+
+function updateTowerFight(dt) {
+  const b = UP.boss, f = BOMMEL_TOWER, roof = f.roof;
+  if (!b) return;
+  if (f.sceneTime > 0) { f.sceneTime = Math.max(0, f.sceneTime - dt); return; }
+  if (b.caught) {
+    f.heli.position.lerp(roof.clone().add(new THREE.Vector3(0, 0, -5)), Math.min(1, dt * 2));
+    b.m.position.copy(f.heli.position);
+    if (f.heli.position.y - roof.y < .15) b.m.position.copy(roof).z -= 3.3;
+    return;
+  }
+  if (P.mode !== 'walk' || P.pos.y < roof.y - .5) { f.hud.hidden = true; return; }
+  f.hud.hidden = false;
+  f.stageTime += dt;
+  f.immune = Math.max(0, f.immune - dt);
+  f.hitDelay = Math.max(0, f.hitDelay - dt);
+  f.attack -= dt;
+  const angle = f.stageTime * (f.phase === 'flight' ? .81 : 1.27);
+  if (f.phase === 'flight') {
+    const open = f.stageTime % 5.2 >= 2.8;
+    if (open !== f.open) { f.open = open; renderTowerFight(); }
+    f.heli.position.set(roof.x + Math.sin(angle) * 6.6, roof.y + 2.7 + Math.sin(angle * 1.4), roof.z - Math.cos(angle) * 6.6);
+    f.heli.rotation.y = -angle;
+    f.heli.userData.rot.rotation.y += dt * 30;
+    b.m.position.copy(f.heli.position).y += .2;
+    f.shield.scale.setScalar(.55);
+    f.shield.position.copy(f.heli.userData.rot.getWorldPosition(new THREE.Vector3()));
+    f.shield.material.color.setHex(open ? 0x67fb75 : 0xf13245);
+    f.shield.visible = true;
+  } else {
+    const radius = f.phase === 'shield' ? 1.7 : 4.3;
+    b.m.position.set(roof.x + Math.sin(angle) * radius, roof.y, roof.z - Math.cos(angle) * radius - 1.2);
+    f.shield.position.copy(b.m.position).y += 1;
+    for (const relay of f.relays) relay.rotation.y += dt * 1.1;
+  }
+  b.m.rotation.y = Math.atan2(P.pos.x - b.m.position.x, P.pos.z - b.m.position.z);
+  tickA(b, dt);
+  if (f.warning > 0) {
+    f.warning -= dt;
+    f.attackRing.material.opacity = .62 + Math.sin(f.stageTime * 19) * .28;
+    if (f.warning <= 0) {
+      f.attackRing.visible = false;
+      FX.emit(f.attackRing.position, 45, { speed: 5, life: .6, size: .4, color: 0x99d9ff });
+      if (P.pos.y - roof.y < .9 && f.attackRing.position.distanceToSquared(P.pos) < 2.8 ** 2) towerDamage();
+    }
+  }
+  if (f.attack <= 0) {
+    f.attack = f.phase === 'shield' ? 2.7 : f.phase === 'duel' ? 1.85 : 2.15;
+    if (f.phase === 'shield') npcThrow(b.m, true);
+    else {
+      f.attackRing.position.set(P.pos.x, roof.y + .06, P.pos.z);
+      f.attackRing.visible = true;
+      f.warning = .85;
+      tone(260, .18, 'triangle', .1);
+    }
+  }
+}
+
+function expansionCamera() {
+  if (BOMMEL_TOWER.sceneTime <= 0 || P.scene !== village || !UP.boss) return;
+  const at = BOMMEL_TOWER.roof;
+  const angle = 2.1 - BOMMEL_TOWER.sceneTime * .42;
+  camera.position.set(at.x + Math.sin(angle) * 19, at.y + 8, at.z + Math.cos(angle) * 19);
+  camera.lookAt(at.x, at.y + 1, at.z - 2);
+}
+
+// ================= Palast und Bürgermeisteramt =================
+const MAYOR_ESTATE = { nextCheck: 0, door: null, sites: [] };
+const MAYOR_BUILDINGS = {
+  chalet: { name: 'Gästechalet', cost: 4800, time: 30, wall: 'woodCream', roof: 'roofRed', floors: 2 },
+  werkstatt: { name: 'Werkstatt', cost: 3500, time: 20, wall: 'woodBlue', roof: 'roofDark', floors: 1 },
+  pavillon: { name: 'Gartenpavillon', cost: 2500, time: 15, wall: 'woodGreen', roof: 'roofGreen', floors: 1 },
+  turm: { name: 'Aussichtsturm', cost: 6500, time: 45, wall: 'stone', roof: 'roofRed', floors: 3 },
+  bibliothek: { name: 'Dorfbibliothek', cost: 5500, time: 35, wall: 'brick', roof: 'roofDark', floors: 2 }
+};
+
+function payMayorSalary() {
+  if (!S.mayorDown) return false;
+  const day = new Date();
+  const date = day.getFullYear() * 10000 + (day.getMonth() + 1) * 100 + day.getDate();
+  if (Number(S.mayorSalaryDate) >= date) return false;
+  S.mayorSalaryDate = date;
+  addCandy(10000);
+  toast('👑 Tageslohn als Bürgermeister: +10’000 🍬', 4600);
+  return true;
+}
+
+function estatePosition(x, z) {
+  const delta = new THREE.Vector3(x, 0, z).applyAxisAngle(new THREE.Vector3(0, 1, 0), MAYOR.g.rotation.y);
+  delta.add(PALACE);
+  delta.y = W.H(delta.x, delta.z);
+  return delta;
+}
+
+function openMayorEstate() {
+  if (!S.mayorDown || MAYOR_ESTATE.door) return;
+  const ix = colliders.indexOf(MAYOR.gateCol);
+  if (ix >= 0) colliders.splice(ix, 1);
+  MAYOR.gate.visible = false;
+  if (!UP.boss) {
+    for (const guard of MAYOR.guards.splice(0)) {
+      village.remove(guard.m);
+      CH.forget(guard.m);
+    }
+  }
+  const pos = estatePosition(0, 9.8);
+  MAYOR_ESTATE.door = { id: 'buergerpalast', name: 'Dein Bürgermeisterpalast', pos, ry: MAYOR.g.rotation.y, estate: true };
+  const plaque = new THREE.Mesh(new THREE.PlaneGeometry(7.3, 1.35), new THREE.MeshBasicMaterial({ map: signTex('Dein Bürgermeisterpalast') }));
+  plaque.position.copy(estatePosition(0, 8)).y += 3.4;
+  plaque.rotation.y = MAYOR.g.rotation.y;
+  village.add(plaque);
+  const locations = [[-22, 26, 'Westterrasse'], [19, 26, 'Südterrasse'], [26, 2, 'Parkseite'], [-14, -29, 'Nordgarten'], [17, -29, 'Hinterhof']];
+  for (const [i, [x, z, name]] of locations.entries()) {
+    const center = estatePosition(x, z), marker = estatePosition(x, z + 6.1);
+    clearTreesAround(center, 7.7);
+    const spot = new THREE.Mesh(new THREE.PlaneGeometry(3.15, 1), new THREE.MeshBasicMaterial({ map: signTex(name), side: THREE.DoubleSide }));
+    spot.position.copy(marker).y += 1.5;
+    spot.rotation.y = MAYOR.g.rotation.y;
+    village.add(spot);
+    const site = { id: 'palast_' + i, name, pos: center, marker };
+    MAYOR_ESTATE.sites.push(site);
+    refreshMayorSite(site);
+  }
+}
+
+function openMayorResidence() {
+  const door = MAYOR_ESTATE.door;
+  if (!door || P.scene !== village || P.mode !== 'walk') return;
+  if (!ROOMS[door.id]) {
+    const room = W.buildInterior('hx900', door.name);
+    const gold = new THREE.MeshStandardMaterial({ color: 0xc59843, metalness: .3, roughness: .55 });
+    const velvet = new THREE.MeshStandardMaterial({ color: 0x8f264b, roughness: .9 });
+    expansionBox(room.scene, velvet, 0, .04, 2.8, 2.5, .08, 4);
+    expansionBox(room.scene, gold, -5, .65, -.7, 2.4, 1.3, 1.1);
+    room.colliders.push({ x: -5, z: -.7, hw: 1.2, hd: .55, ry: 0 });
+    room.spots.push({ pos: new THREE.Vector3(-5, 0, .5), label: '👑 Bürgermeisterbüro öffnen', act: 'mayorOffice' });
+    ROOMS[door.id] = room;
+  }
+  enterBuilding(door);
+}
+
+function refreshMayorSite(site) {
+  if (site.mesh) {
+    village.remove(site.mesh);
+    const i = colliders.indexOf(site.col);
+    if (i >= 0) colliders.splice(i, 1);
+  }
+  site.mesh = null;
+  site.readyAt = 0;
+  const order = S.mayorBuilds?.[site.id];
+  const data = order && MAYOR_BUILDINGS[order.kind];
+  if (!data) return;
+  if (order.readyAt > Date.now()) {
+    site.readyAt = order.readyAt;
+    const material = new THREE.MeshStandardMaterial({ color: 0xdb942c });
+    const group = new THREE.Group();
+    for (const x of [-3.4, 3.4]) for (const z of [-2.9, 2.9]) expansionBox(group, material, x, .9, z, .28, 1.8, .28);
+    for (const z of [-2.9, 2.9]) expansionBox(group, material, 0, 1.35, z, 7, .2, .2);
+    site.mesh = group;
+  } else {
+    site.mesh = MD.makeBuilding({ w: 7, d: 5.5, h: 3.3, floors: data.floors, wall: data.wall, roof: data.roof, sign: data.name, seed: 724 });
+    site.col = { x: site.pos.x, z: site.pos.z, hw: 3.8, hd: 3, ry: MAYOR.g.rotation.y, top: site.pos.y + data.floors * 3.3 };
+    colliders.push(site.col);
+  }
+  site.mesh.position.copy(site.pos);
+  site.mesh.rotation.y = MAYOR.g.rotation.y;
+  village.add(site.mesh);
+}
+
+function mayorEstatePanel() {
+  if (!S.mayorDown) return;
+  payMayorSalary();
+  const door = MAYOR_ESTATE.door;
+  const nearPalace = P.scene === village && P.pos.distanceToSquared(door.pos) < 34 ** 2;
+  const p = panel(`<h2>👑 Bürgermeisterbüro</h2><p class="say">Der Palast und das Gelände gehören dir. Dein Lohn beträgt 10’000 Zuckerstangen pro Kalendertag.</p><div class="shop">${nearPalace ? '<button class="buy" data-residence>🏰 Meinen Palast betreten</button>' : ''}${MAYOR_ESTATE.sites.map((site, i) => {
+    const order = S.mayorBuilds?.[site.id];
+    const status = !order ? 'Freier Bauplatz' : MAYOR_BUILDINGS[order.kind].name + (order.readyAt > Date.now() ? ' · im Bau' : ' · fertig');
+    return `<button class="buy" data-ms="${i}">${site.name}<small>${status}</small></button>`;
+  }).join('')}</div><button class="btn ghost" data-close>Schliessen</button>`, 'wide');
+  p.querySelector('[data-residence]')?.addEventListener('click', () => { closePanel(); openMayorResidence(); });
+  p.addEventListener('click', event => {
+    const button = event.target.closest('[data-ms]');
+    if (button) mayorSitePanel(MAYOR_ESTATE.sites[+button.dataset.ms]);
+  });
+}
+
+function mayorSitePanel(site) {
+  const order = S.mayorBuilds?.[site.id];
+  const building = order && MAYOR_BUILDINGS[order.kind];
+  const remaining = order ? Math.max(0, Math.ceil((order.readyAt - Date.now()) / 1000)) : 0;
+  const p = panel(`<h2>🔨 ${site.name}</h2>${building ? `<p>${building.name} · ${remaining ? 'noch etwa ' + remaining + ' s' : 'fertig'}</p><button class="btn ghost" data-remove>${remaining ? 'Auftrag abbrechen' : 'Gebäude abreissen'}</button>` : `<div class="shop">${Object.entries(MAYOR_BUILDINGS).map(([kind, item]) => `<button class="buy" data-order="${kind}">${item.name} · ${formatCandy(item.cost)} 🍬<small>Bauzeit ${item.time} s</small></button>`).join('')}</div>`}<button class="btn ghost" data-return>Zum Bürgermeisterbüro</button>`, 'wide');
+  p.querySelector('[data-return]').onclick = mayorEstatePanel;
+  p.querySelector('[data-remove]')?.addEventListener('click', () => {
+    const confirm = panel('<h2>Bauplatz räumen?</h2><p>Die Baukosten werden nicht zurückgezahlt.</p><button class="btn" data-confirm>Räumen</button><button class="btn ghost" data-back>Zurück</button>');
+    confirm.querySelector('[data-back]').onclick = () => mayorSitePanel(site);
+    confirm.querySelector('[data-confirm]').onclick = () => {
+      delete S.mayorBuilds[site.id];
+      refreshMayorSite(site);
+      save();
+      mayorSitePanel(site);
+    };
+  });
+  p.addEventListener('click', event => {
+    const kind = event.target.closest('[data-order]')?.dataset.order;
+    if (!kind || S.mayorBuilds?.[site.id]) return;
+    const item = MAYOR_BUILDINGS[kind];
+    if (S.candy < item.cost) return toast('Zu wenig Zuckerstangen.');
+    S.mayorBuilds ||= {};
+    S.mayorBuilds[site.id] = { kind, readyAt: Date.now() + item.time * 1000 };
+    addCandy(-item.cost);
+    refreshMayorSite(site);
+    mayorSitePanel(site);
+  });
+}
+
+const RAS = { active: null, model: null };
+
+function startRasmus(from, to) {
+  if (!RAS.model) {
+    RAS.model = MD.makeWichtel({ coat: 'coatGreen', hat: 0xae6a33 });
+    village.add(RAS.model);
+  }
+  RAS.active = { start: from.clone(), goal: to.clone(), time: 0 };
+  RAS.model.position.copy(from);
+  RAS.model.visible = true;
+}
+
+function stopRasmus() {
+  RAS.active = null;
+  if (RAS.model) RAS.model.visible = false;
+}
+
+function updateRasmus(dt) {
+  const [hunt, step] = huntCur() || [];
+  if (!hunt?.rival || step < hunt.clues.length) { if (RAS.active) stopRasmus(); return; }
+  if (P.mode !== 'walk') return;
+  if (!RAS.active) startRasmus(hunt.clues.at(-1).at(), hunt.chest());
+  const run = RAS.active;
+  run.time += dt;
+  const t = Math.min(1, run.time / 30);
+  const model = RAS.model;
+  model.position.copy(run.start).lerp(run.goal, t);
+  model.position.y = W.H(model.position.x, model.position.z);
+  model.rotation.y = Math.atan2(run.goal.x - run.start.x, run.goal.z - run.start.z);
+  MD.animateWichtel(model, dt, 3, {});
+  if (t === 1) {
+    S.hunts[hunt.id] = 0;
+    stopRasmus();
+    save();
+    toast('🏃 Rasmus war zuerst da. Du kannst die Karte erneut versuchen!', 4500);
+  }
+}
+
+const SKIPASS = { active: null };
+function buildSkiPass() {
+  const d = W.DORFER.find(d => d.id === 'gipfelhof');
+  const tangent = new THREE.Vector3(-Math.sin(d.a), 0, Math.cos(d.a));
+  const radial = new THREE.Vector3(Math.cos(d.a), 0, Math.sin(d.a));
+  const base = new THREE.Vector3(d.x, 0, d.z).addScaledVector(tangent, 12);
+  const downhill = radial.clone().negate();
+  const start = base.clone().addScaledVector(radial, 72);
+  const finish = base.clone().addScaledVector(radial, 17);
+  for (const point of [start, finish]) point.y = W.H(point.x, point.z);
+  const steel = new THREE.MeshStandardMaterial({ color: 0x415670 });
+  const red = new THREE.MeshStandardMaterial({ color: 0xd52346 });
+  const blue = new THREE.MeshStandardMaterial({ color: 0x247ce3 });
+  const group = new THREE.Group();
+  const makeCourse = (count, amplitude, span, phase) => {
+    const posts = new THREE.Group();
+    const gates = Array.from({ length: count }, (_, i) => {
+      const progress = (i + 1) / (count + 1), side = amplitude * Math.sin(i * 1.65 + phase);
+      for (const dx of [-span, span]) {
+        const point = start.clone().lerp(finish, progress).addScaledVector(tangent, side + dx);
+        expansionBox(posts, i % 2 ? red : blue, point.x, W.H(point.x, point.z) + 1.1, point.z, .18, 2.2, .18);
+      }
+      return { progress, side, span };
+    });
+    group.add(posts);
+    return { posts, gates };
+  };
+  const standard = makeCourse(9, 3.4, 1.8, 0);
+  const pro = makeCourse(13, 4.7, 1.35, .7);
+  pro.posts.visible = false;
+  const jumpRamp = start.clone().lerp(finish, .70);
+  const ramp = expansionBox(group, steel, jumpRamp.x, W.H(jumpRamp.x, jumpRamp.z) + .19, jumpRamp.z, 4.8, .38, 4);
+  ramp.rotation.y = Math.atan2(radial.x, radial.z);
+  ramp.rotation.x = .20;
+  const bottom = finish.clone().addScaledVector(tangent, -7);
+  const top = start.clone().addScaledVector(tangent, -7);
+  for (const point of [bottom, top]) point.y = W.H(point.x, point.z);
+  const cableA = bottom.clone().add(new THREE.Vector3(0, 5, 0));
+  const cableB = top.clone().add(new THREE.Vector3(0, 5, 0));
+  const cable = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, cableA.distanceTo(cableB), 6), steel);
+  cable.position.copy(cableA).lerp(cableB, .5);
+  cable.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), cableB.clone().sub(cableA).normalize());
+  group.add(cable);
+  for (let i = 0; i <= 5; i++) {
+    const point = cableA.clone().lerp(cableB, i / 5);
+    const ground = W.H(point.x, point.z);
+    expansionBox(group, steel, point.x, (ground + point.y) / 2, point.z, .35, Math.max(1, point.y - ground), .35);
+  }
+  for (const [point, label] of [[start, 'START'], [finish, 'ZIEL'], [bottom, 'LIFT']]) {
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(4, 1), new THREE.MeshBasicMaterial({ map: signTex(label), side: THREE.DoubleSide }));
+    sign.position.copy(point).y += 2.7;
+    sign.rotation.y = Math.atan2(radial.x, radial.z);
+    group.add(sign);
+  }
+  const chair = expansionBox(group, red, bottom.x, bottom.y + 2.8, bottom.z, 1.9, .3, 1.1);
+  chair.visible = false;
+  village.add(group);
+  lod(group, d.x, d.z, 165);
+  const rivals = [['Flurin', 9.2, 'coatRed'], ['Nico', 12.4, 'coatBlue'], ['Reto', 16.1, 'coatGreen']].map(([name, time, coat]) => {
+    const model = MD.makeWichtel({ coat });
+    model.visible = false;
+    village.add(model);
+    return { name, time, model };
+  });
+  Object.assign(SKIPASS, { start, finish, tangent, downhill, top, bottom, gates: standard.gates, standard, pro, chair, rivals });
+}
+
+function skiPassPanel() {
+  const mark = time => time ? ' · ' + time.toFixed(2) + ' s' : '';
+  const jump = S.gipfelJump ? ' · ' + S.gipfelJump.toFixed(1) + ' m hoch' : '';
+  const p = panel(`<h2>⛷️ Gipfelhof</h2><p>Lenke mit A/D oder dem Joystick. Bremse mit S. Verpasste Tore kosten je drei Sekunden.</p><div class="shop"><button class="buy" data-run="standard">🏁 Dorfrennen · 9 Tore${mark(S.gipfelBest)}</button><button class="buy" data-run="pro">🏆 Profi-Slalom · 13 enge Tore${mark(S.gipfelProBest)}</button><button class="buy" data-run="jump">🦅 Schanzenbewerb${jump}<small>Für einen hohen Sprung mittig anfahren und abspringen</small></button><button class="buy" data-run="free">🎿 Freie Abfahrt</button></div><button class="btn ghost" data-close>Zurück</button>`);
+  p.addEventListener('click', e => {
+    const mode = e.target.closest('[data-run]')?.dataset.run;
+    if (mode) startSkiPass(mode);
+  });
+}
+
+function startSkiPass(mode) {
+  const kind = typeof mode === 'boolean' ? (mode ? 'standard' : 'free') : mode;
+  closePanel();
+  SKIPASS.standard.posts.visible = kind === 'standard';
+  SKIPASS.pro.posts.visible = kind === 'pro';
+  SKIPASS.active = { race: kind === 'standard' || kind === 'pro', kind, elapsed: 0, along: 0, side: 0, gate: 0, missed: 0, height: 0, launch: 0 };
+  startWinterRide(kind === 'jump' ? 'Schanze · mittig anfahren' : 'Abfahrt', () => finishWinterRide(false));
+}
+
+function startWinterRide(title, stop) {
+  P.mode = 'winterRide';
+  const hud = document.createElement('div');
+  hud.id = 'winterRide';
+  hud.className = 'card';
+  hud.style.cssText = 'position:fixed;bottom:10px;left:50%;transform:translateX(-50%);padding:5px 10px;z-index:35;white-space:nowrap';
+  const status = document.createElement('span');
+  status.textContent = title;
+  const button = document.createElement('button');
+  button.className = 'btn ghost';
+  button.textContent = 'Abbrechen';
+  button.onclick = stop;
+  hud.append(status, button);
+  document.body.append(hud);
+}
+
+function finishWinterRide(completed) {
+  const run = SKIPASS.active;
+  SKIPASS.active = null;
+  SKIPASS.chair.visible = false;
+  SKIPASS.standard.posts.visible = true;
+  SKIPASS.pro.posts.visible = false;
+  for (const rival of SKIPASS.rivals) rival.model.visible = false;
+  $('#winterRide')?.remove();
+  P.mode = 'walk';
+  const yaw = Math.atan2(-SKIPASS.downhill.x, -SKIPASS.downhill.z);
+  expansionTeleport(completed && run.lift ? SKIPASS.start : SKIPASS.bottom, yaw);
+  if (completed && run.kind === 'jump') {
+    const record = run.height > (S.gipfelJump || 0);
+    if (record) {
+      S.gipfelJump = run.height;
+      if (run.height > 3.5) addCandy(200);
+      save();
+    }
+    panel(`<h2>🦅 Schanzenbewerb</h2><p>Sprunghöhe: <b>${run.height.toFixed(1)} m</b>${record ? ' · Neuer Rekord!' : ''}</p><button class="btn" data-close>Weiter</button>`);
+    return;
+  }
+  if (!completed || !run.race) return;
+  const pro = run.kind === 'pro';
+  const time = run.elapsed + run.missed * 3;
+  const results = [...SKIPASS.rivals.map(r => [r.name, r.time + (pro ? 5.1 : 0)]), ['Du', time]].sort((a, b) => a[1] - b[1]);
+  const rank = results.findIndex(row => row[0] === 'Du');
+  const key = pro ? 'gipfelProBest' : 'gipfelBest';
+  S[key] = Math.min(S[key] || Infinity, time);
+  addCandy((pro ? [800, 200, 90, 0] : [300, 80, 40, 0])[rank]);
+  save();
+  panel(`<h2>🏁 Gipfelhof · Platz ${rank + 1}</h2><p>${run.missed} Tore verpasst · ${run.missed * 3} s Strafe</p><ol>${results.map(([name, t]) => `<li>${name} · ${t.toFixed(2)} s</li>`).join('')}</ol><button class="btn" data-close>Weiter</button>`);
+}
+
+function updateSkiPass(dt) {
+  const run = SKIPASS.active;
+  if (!run || P.mode !== 'winterRide') return;
+  run.elapsed += dt;
+  if (run.lift) {
+    const t = Math.min(1, run.elapsed / 12);
+    const point = SKIPASS.bottom.clone().lerp(SKIPASS.top, t).add(new THREE.Vector3(0, 2.8, 0));
+    SKIPASS.chair.position.copy(point);
+    expansionTeleport(point, Math.atan2(SKIPASS.downhill.x, SKIPASS.downhill.z), false);
+    if (t === 1) finishWinterRide(true);
+    return;
+  }
+  if (run.race) SKIPASS.rivals.forEach((rival, i) => {
+    const t = Math.min(1, run.elapsed / (rival.time + (run.kind === 'pro' ? 5.1 : 0)));
+    const point = SKIPASS.start.clone().lerp(SKIPASS.finish, t).addScaledVector(SKIPASS.tangent, 3.5 + i * 1.1);
+    rival.model.position.set(point.x, W.H(point.x, point.z), point.z);
+    rival.model.rotation.y = Math.atan2(SKIPASS.downhill.x, SKIPASS.downhill.z);
+    rival.model.visible = true;
+    MD.animateWichtel(rival.model, dt, 0, { ride: true });
+  });
+  const steering = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0) + joy.x;
+  const brake = K.KeyS || K.ArrowDown || joy.y < -.35;
+  run.side = THREE.MathUtils.clamp(run.side - steering * (WX.kind === 'sturm' ? 6.5 : 7.5) * dt, -7, 7);
+  const previous = run.along;
+  run.along = Math.min(1, run.along + dt * (brake ? .065 : .15));
+  const gates = run.kind === 'pro' ? SKIPASS.pro.gates : SKIPASS.standard.gates;
+  const gate = run.race && gates[run.gate];
+  if (gate && run.along >= gate.progress) {
+    if (Math.abs(gate.side - run.side) > gate.span) run.missed++;
+    else sfx('bell');
+    run.gate++;
+    $('#winterRide span').textContent = 'Tor ' + run.gate + '/' + gates.length + ' · ' + run.missed + ' verpasst';
+  }
+  const point = SKIPASS.start.clone().lerp(SKIPASS.finish, run.along).addScaledVector(SKIPASS.tangent, run.side);
+  if (previous < .70 && run.along >= .70) {
+    const centered = Math.abs(run.side) < 2.15;
+    run.launch = brake || !centered ? 0 : run.kind === 'jump' && (holdJ || K.Space) ? 4.8 : 2.6;
+  }
+  const jump = Math.max(0, 1 - Math.abs(run.along - .755) / .055);
+  const height = jump * run.launch;
+  point.y = W.H(point.x, point.z) + height;
+  run.height = Math.max(run.height, height);
+  expansionTeleport(point, Math.atan2(-SKIPASS.downhill.x, -SKIPASS.downhill.z), false);
+  player.rotation.y = Math.atan2(SKIPASS.downhill.x, SKIPASS.downhill.z);
+  if (run.along === 1) finishWinterRide(true);
+}
+
+const WINTER_PLOTS = [];
+const WINTER_BUILDINGS = {
+  chalet: { name: 'Ferienchalet', price: 1200, wall: 'woodCream', roof: 'roofRed', floors: 2 },
+  werkstatt: { name: 'Werkstatt', price: 650, wall: 'woodBlue', roof: 'roofDark', floors: 1 },
+  garten: { name: 'Wintergarten', price: 800, wall: 'woodGreen', roof: 'roofGreen', floors: 1 }
+};
+
+function buildWinterPlots() {
+  const group = new THREE.Group();
+  for (const [i, d] of W.DORFER.entries()) for (const side of [-1, 1]) {
+    const a = d.a + side * Math.PI / 2;
+    const x = d.x + Math.cos(a) * 47.5, z = d.z + Math.sin(a) * 47.5;
+    const ry = Math.atan2(d.x - x, d.z - z);
+    const post = new THREE.Vector3(x + Math.sin(ry) * 6.5, 0, z + Math.cos(ry) * 6.5);
+    post.y = W.H(post.x, post.z);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.2, .8), new THREE.MeshBasicMaterial({ map: signTex('Bauplatz'), side: THREE.DoubleSide }));
+    sign.position.copy(post).y += 1;
+    sign.rotation.y = ry;
+    group.add(sign);
+    const plot = { id: d.id + (side > 0 ? '_ost' : '_west'), village: d.n, x, z, ry, sign, roomId: 'hx' + (100 + i * 2 + (side > 0 ? 1 : 0)) };
+    WINTER_PLOTS.push(plot);
+    refreshWinterPlot(plot);
+  }
+  village.add(group);
+}
+
+function refreshWinterPlot(plot) {
+  const status = S.winterPlots?.[plot.id];
+  const data = WINTER_BUILDINGS[status?.building];
+  if (plot.model) {
+    village.remove(plot.model);
+    const i = colliders.indexOf(plot.col);
+    if (i !== -1) colliders.splice(i, 1);
+    plot.model = null;
+  }
+  const old = plot.sign.material.map;
+  plot.sign.material.map = signTex(data?.name || (status ? 'Dein Bauplatz' : 'Zu verkaufen'));
+  old.dispose();
+  if (!data) return;
+  const y = W.H(plot.x, plot.z);
+  plot.model = MD.makeBuilding({ w: 6, d: 5, h: 3.1, floors: data.floors, wall: data.wall, roof: data.roof, seed: 117 });
+  plot.model.position.set(plot.x, y - .12, plot.z);
+  plot.model.rotation.y = plot.ry;
+  plot.col = { x: plot.x, z: plot.z, hw: 3.3, hd: 2.8, ry: plot.ry, top: y + data.floors * 3.1 };
+  colliders.push(plot.col);
+  village.add(plot.model);
+}
+
+function winterPlotPanel(plot) {
+  const status = S.winterPlots?.[plot.id];
+  const data = WINTER_BUILDINGS[status?.building];
+  const options = !status ? '<button class="buy" data-plot="kaufen">Bauplatz kaufen · 5000 🍬</button>' :
+    data ? '<button class="buy" data-plot="betreten">Gebäude betreten</button><button class="buy" data-plot="abriss">Gebäude abreissen</button>' :
+    Object.entries(WINTER_BUILDINGS).map(([id, b]) => `<button class="buy" data-plot="${id}">${b.name} bauen · ${b.price} 🍬</button>`).join('');
+  const p = panel(`<h2>🏡 Bauplatz in ${plot.village}</h2><div class="shop">${options}</div><button class="btn ghost" data-close>Zurück</button>`);
+  p.addEventListener('click', event => {
+    const action = event.target.closest('[data-plot]')?.dataset.plot;
+    if (!action) return;
+    if (action === 'betreten') {
+      closePanel();
+      enterBuilding({ id: plot.roomId, name: data.name, pos: plot.sign.position.clone().setY(0), ry: plot.ry, estate: true });
+      return;
+    }
+    if (action === 'abriss') {
+      const confirm = panel('<h2>Gebäude abreissen?</h2><p>Der Bauplatz bleibt in deinem Besitz.</p><button class="btn" data-demolish>Abreissen</button><button class="btn ghost" data-close>Behalten</button>');
+      confirm.querySelector('[data-demolish]').onclick = () => {
+        delete status.building;
+        refreshWinterPlot(plot);
+        save();
+        winterPlotPanel(plot);
+      };
+      return;
+    }
+    const price = action === 'kaufen' ? 5000 : WINTER_BUILDINGS[action].price;
+    if (S.candy < price) return toast('Zu wenig Zuckerstangen.');
+    S.winterPlots ||= {};
+    if (action === 'kaufen') S.winterPlots[plot.id] = {};
+    else status.building = action;
+    addCandy(-price);
+    refreshWinterPlot(plot);
+    winterPlotPanel(plot);
+  });
+}
+
+// ================= Bergwacht Gipfelhof =================
+const RESCUE = { base: null, paths: [], active: false, index: 0, time: 0 };
+
+function buildRescueStation() {
+  const d = W.DORFER[3];
+  const angle = d.a - .98;
+  const x = d.x + Math.cos(angle) * 39, z = d.z + Math.sin(angle) * 39;
+  const ry = Math.atan2(d.x - x, d.z - z);
+  const hut = MD.makeBuilding({ w: 6, d: 5, h: 3.2, wall: 'woodRed', roof: 'roofDark', sign: 'Bergwacht', seed: 616 });
+  hut.position.set(x, W.H(x, z), z);
+  hut.rotation.y = ry;
+  village.add(hut);
+  lod(hut, d.x, d.z, 155);
+  colliders.push({ x, z, hw: 3.3, hd: 2.8, ry, top: hut.position.y + 3.7 });
+  RESCUE.base = glacierPoint(x + Math.sin(ry) * 4.1, z + Math.cos(ry) * 4.1);
+  const at = (t, side) => {
+    const point = SKIPASS.start.clone().lerp(SKIPASS.finish, t).addScaledVector(SKIPASS.tangent, side);
+    point.y = W.H(point.x, point.z);
+    return point;
+  };
+  RESCUE.paths = [
+    { name: 'Funksignal orten', pos: at(.79, -9) },
+    { name: 'Verletzten Wichtel finden', pos: at(.46, -8) },
+    { name: 'Rettungsdecke von der Liftstation holen', pos: at(.08, -7) },
+    { name: 'Rettungsdecke bringen', pos: at(.46, -8) }
+  ];
+}
+
+function rescuePanel() {
+  if (RESCUE.active && RESCUE.index >= RESCUE.paths.length) {
+    RESCUE.active = false;
+    const first = S.rescueDay !== today();
+    S.rescueDay = today();
+    S.rescues = (S.rescues || 0) + 1;
+    const reward = first ? 1500 : 350;
+    addCandy(reward);
+    addXP(70);
+    panel(`<h2>⛑️ Einsatz geschafft</h2><p>Der Wichtel ist sicher zurück. Du erhältst ${formatCandy(reward)} Zuckerstangen.</p><button class="btn" data-close>Weiter</button>`);
+    return;
+  }
+  const p = panel(`<h2>⛑️ Bergwacht Gipfelhof</h2><p>${RESCUE.active ? 'Suche den Wichtel oberhalb der Piste. Der Kompass zeigt die nächste Aufgabe.' : 'Ein Wichtel wartet oberhalb der Piste auf Hilfe. Folge dem Funksignal, hole die Rettungsdecke und kehre zur Bergwacht zurück. Du hast 95 Sekunden.'}</p>${RESCUE.active ? '' : '<button class="btn" data-rescue>Einsatz annehmen</button>'}<button class="btn ghost" data-close>Zurück</button>`);
+  p.querySelector('[data-rescue]')?.addEventListener('click', () => {
+    RESCUE.active = true;
+    RESCUE.index = 0;
+    RESCUE.time = 95;
+    closePanel();
+    sfx('bell');
+  });
+}
+
+function rescueStep() {
+  if (!RESCUE.active || RESCUE.index >= RESCUE.paths.length) return;
+  RESCUE.index++;
+  sfx('bell');
+  toast(RESCUE.index === RESCUE.paths.length ? 'Der Wichtel ist sicher. Melde dich bei der Bergwacht.' : 'Nächstes Ziel: ' + RESCUE.paths[RESCUE.index].name);
+}
+
+function updateRescue(dt) {
+  if (!RESCUE.active || P.mode === 'ui') return;
+  RESCUE.time -= dt;
+  if (RESCUE.time > 0) return;
+  RESCUE.active = false;
+  toast('⛑️ Zeit abgelaufen. Du kannst den Einsatz bei der Bergwacht wiederholen.', 4000);
+}
+
+function expansionNear() {
+  if (P.scene !== village || P.mode !== 'walk') return null;
+  const near = (pos, distance, label, fn) => P.pos.distanceToSquared(pos) < distance ** 2 ? { t: 'hspot', s: { fn }, label } : null;
+  if (BOMMEL_TOWER.group.visible) {
+    const tower = ((UP.tower || S.mayorDown) && near(BOMMEL_TOWER.entry, 3.4, '🏰 Aufzug zum Bommel-Tower', ascendTower)) ||
+      near(BOMMEL_TOWER.roof.clone().add(new THREE.Vector3(0, 0, 7)), 2.2, '⬇️ Aufzug nach unten', () => expansionTeleport(BOMMEL_TOWER.entry, Math.PI));
+    if (tower) return tower;
+    if (UP.on && UP.boss?.caught) {
+      const arrest = near(UP.boss.m.position, 2.6, '✊ Bommel festnehmen', upWin);
+      if (arrest) return arrest;
+    }
+  }
+  if (MAYOR_ESTATE.door) {
+    const home = near(MAYOR_ESTATE.door.pos, 2.7, '🏰 Deinen Palast betreten', openMayorResidence);
+    if (home) return home;
+    for (const site of MAYOR_ESTATE.sites) {
+      const hit = near(site.marker, 3, '🔨 ' + site.name + ' verwalten', () => mayorSitePanel(site));
+      if (hit) return hit;
+    }
+  }
+  for (const plot of WINTER_PLOTS) {
+    const hit = near(plot.sign.position, 3.3, '🪧 Bauplatz ' + plot.village, () => winterPlotPanel(plot));
+    if (hit) return hit;
+  }
+  const rescue = RESCUE.active && RESCUE.paths[RESCUE.index];
+  const rescuePrompt = rescue && near(rescue.pos, 3, '⛑️ ' + rescue.name, rescueStep);
+  if (rescuePrompt) return rescuePrompt;
+  return near(RESCUE.base, 3.7, '⛑️ Bergwacht Gipfelhof', rescuePanel) ||
+    near(SKIPASS.start, 4, '⛷️ Gipfelhof-Abfahrt', skiPassPanel) ||
+    near(SKIPASS.bottom, 3.2, '🚡 Sesselbahn benutzen · 2 🍬', () => {
+      if (S.candy < 2) return toast('Für den Lift brauchst du 2 Zuckerstangen.');
+      addCandy(-2);
+      SKIPASS.chair.visible = true;
+      SKIPASS.active = { lift: true, elapsed: 0 };
+      startWinterRide('Sesselbahn Gipfelhof', () => finishWinterRide(false));
+    });
+}
+
+function updateExpansion(dt) {
+  if (P.scene !== village) return;
+  if (UP.tower || mayorLv() >= 6) openTower();
+  updateSkiPass(dt);
+  updateRescue(dt);
+  updateRasmus(dt);
+  updateGlacier(dt);
+  if (HUNT.stone || HUNT.chest) {
+    const active = huntCur();
+    const visible = !active?.[0].night || isNight();
+    if (HUNT.stone) HUNT.stone.visible = visible;
+    if (HUNT.chest) HUNT.chest.visible = visible;
+  }
+}
+
+JOBS.winterInn = winterInn;
+HUNTS.push(
+  {
+    id: 'winterkarte', n: '🗺️ Die Karte der fünf Dörfer', reward: 1500,
+    start: 'Das erste Kartenstück liegt an der Ringstrasse beim Eingang von Tannenbach.',
+    clues: W.DORFER.map((d, i) => ({
+      at: () => villageClue(d),
+      txt: i < W.DORFER.length - 1
+        ? 'Das nächste Stück liegt an der Ringstrasse beim Eingang von ' + W.DORFER[i + 1].n + '.'
+        : 'Suche am Burgpfad von Sonnental, ein paar Schritte hinter dem letzten Kartenstück.'
+    })),
+    chest: () => villageClue(W.DORFER[4]).add(new THREE.Vector3(0, 0, -5.5))
+  },
+  {
+    id: 'wintermond', n: '🌙 Der Mondschatz', reward: 1000, night: true,
+    start: 'Nur zwischen 21 und 6 Uhr. Der erste Mondstein liegt am Eingang von Eisfels.',
+    clues: [W.DORFER[1], W.DORFER[2]].map((d, i) => ({
+      at: () => villageClue(d).add(new THREE.Vector3(0, 0, 5)),
+      txt: i === 0 ? 'Der zweite Stein liegt am Eingang von Lichterhof.' : 'Die Kiste liegt am Dorfring von Lichterhof, westlich von hier.'
+    })),
+    chest: () => villageClue(W.DORFER[2]).add(new THREE.Vector3(-6, 0, 1))
+  },
+  {
+    id: 'winterrasmus', n: '🏃 Wettlauf gegen Rasmus', reward: 1800, rival: true,
+    start: 'Finde Rasmus’ Startstein am Winterpass nach Sonnental, vor der Ringstrasse.',
+    clues: [{
+      at: () => villageClue(W.DORFER[4]).add(new THREE.Vector3(23, 0, -3)),
+      txt: 'Rasmus ist unterwegs! Lauf auf dem Pass zum Dorf. Du hast 30 Sekunden bis zur Truhe.'
+    }],
+    chest: () => villageClue(W.DORFER[4])
+  }
+);
+
+// ================= Nordrand: Gletscher und Runenschätze =================
+const GLACIER_LANDMARKS = [
+  { x: -130, z: -459, name: '🏔️ Frosttor' },
+  { x: -190, z: -492, name: '💎 Kristallfeld' },
+  { x: -209, z: -535, name: '🛡️ Wachturm' },
+  { x: -55, z: -503, name: '🧊 Eisseen' },
+  { x: 12, z: -483, name: '🌀 Windbogen' },
+  { x: -116, z: -518, name: '🔐 Kronenlabyrinth' }
+];
+const GLACIER = { beams: [], recovery: 0 };
+const glacierPoint = (x, z) => new THREE.Vector3(x, W.H(x, z), z);
+
+function buildGlacier() {
+  const group = new THREE.Group();
+  const ice = new THREE.MeshStandardMaterial({ color: 0x639ec6, roughness: .32, metalness: .14 });
+  const basalt = new THREE.MeshStandardMaterial({ color: 0x434d66, roughness: .85 });
+  const crest = new THREE.MeshStandardMaterial({ color: 0xd3e5f4, roughness: .73 });
+  const pale = new THREE.MeshStandardMaterial({ color: 0x78cafe, roughness: .3, metalness: .22, emissive: 0x1e83b5, emissiveIntensity: .32 });
+  for (const [i, site] of GLACIER_LANDMARKS.entries()) {
+    const { x, z, name } = site;
+    const y = W.H(x, z);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(8, 1.4), new THREE.MeshBasicMaterial({ map: signTex(name) }));
+    sign.position.set(x, y + 2.6, z + 2.8);
+    group.add(sign);
+    if (i === 5) continue;
+    for (const side of [-1, 1]) {
+      const width = i === 2 ? 3.8 : 2.2;
+      expansionBox(group, i % 2 ? ice : basalt, x + side * 5, y + 3, z, width, 6, 2.8);
+      expansionBox(group, crest, x + side * 5, y + 6.1, z, width + .35, .55, 3.1);
+      colliders.push({ x: x + side * 5, z, hw: width / 2, hd: 1.4, ry: 0, top: y + 6.4 });
+    }
+    if (i !== 3) expansionBox(group, ice, x, y + 5.65, z, 11, 1.2, 2.2);
+  }
+  const rings = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0), pale, 60);
+  const crystal = new THREE.Object3D();
+  for (let i = 0; i < 60; i++) {
+    const angle = i * 2.39996, radius = 7 + (i % 14) * 1.8;
+    const x = -190 + Math.cos(angle) * radius, z = -492 + Math.sin(angle) * radius;
+    crystal.position.set(x, W.H(x, z) + 1.35, z);
+    crystal.scale.set(.35 + i % 3 * .16, 1.3 + i % 5 * .28, .55);
+    crystal.rotation.set(.1, angle, .14);
+    crystal.updateMatrix();
+    rings.setMatrixAt(i, crystal.matrix);
+  }
+  group.add(rings);
+  for (const [x, z, radius] of [[-47, -517, 7], [-71, -508, 5.5], [-54, -530, 8]]) {
+    const pond = new THREE.Mesh(new THREE.CircleGeometry(radius, 30), ice);
+    pond.rotation.x = -Math.PI / 2;
+    pond.position.set(x, W.H(x, z) + .13, z);
+    group.add(pond);
+  }
+  const maze = { x: -116, z: -545 };
+  const wall = (x, z, w, d) => {
+    const y = W.H(x, z);
+    expansionBox(group, ice, x, y + 3.4, z, w, 8, d);
+    expansionBox(group, crest, x, y + 7.45, z, w + .2, .22, d + .2);
+    colliders.push({ x, z, hw: w / 2, hd: d / 2, ry: 0, top: y + 7.6 });
+  };
+  wall(maze.x - 19, maze.z, 1.8, 52);
+  wall(maze.x + 19, maze.z, 1.8, 52);
+  wall(maze.x, maze.z - 26, 40, 1.8);
+  for (let row = 0; row < 6; row++) {
+    const side = row % 2 ? 1 : -1, z = maze.z + 18 - row * 7;
+    wall(maze.x + side * 3.1, z, 31.8, 1.6);
+    if (row === 5) continue;
+    const beamX = maze.x - side * 15.4;
+    const marker = expansionBox(group, pale, beamX, W.H(beamX, z) + .08, z, 6.1, .14, .62);
+    GLACIER.beams.push({ x: beamX, z, marker, phase: row * 1.4 });
+  }
+  for (const beam of GLACIER.beams) village.add(beam.marker);
+  const glacier = W.mergeStatic(group);
+  village.add(glacier);
+  lod(glacier, -108, -504, 230);
+  GLACIER.entrance = glacierPoint(maze.x, maze.z + 24);
+}
+
+function updateGlacier(dt) {
+  if (P.pos.distanceToSquared(GLACIER.entrance) > 67 ** 2) return;
+  GLACIER.recovery = Math.max(0, GLACIER.recovery - dt);
+  for (const beam of GLACIER.beams) {
+    const on = (T + beam.phase) % 4.4 < 1.85;
+    beam.marker.visible = on;
+    if (!on || P.mode !== 'walk' || GLACIER.recovery > 0 || Math.abs(P.pos.x - beam.x) > 3.25 || Math.abs(P.pos.z - beam.z) > .55 || P.pos.y > beam.marker.position.y + 1.4) continue;
+    GLACIER.recovery = 1.2;
+    expansionTeleport(GLACIER.entrance, 0);
+    S.energy = Math.max(0, S.energy - 6);
+    needs();
+    sfx('fail');
+    toast('🧊 Frostfalle! Zurück zum Eingang. Warte, bis die Linie erlischt, oder spring darüber.', 4200);
+  }
+}
+
+const RUNES = ['Flocke', 'Flamme', 'Krone', 'Mond', 'Stern', 'Kristall'];
+function glacierHunt(id, n, reward, route, chest, start, { code, requires } = {}) {
+  return {
+    id, n, reward, start, code, requires,
+    clues: route.map(([x, z, hint], i) => ({ at: () => glacierPoint(x, z), txt: code ? 'Rune ' + (i + 1) + ': ' + RUNES[code[i]] + '. ' + hint : hint })),
+    chest: () => glacierPoint(...chest)
+  };
+}
+
+HUNTS.push(
+  glacierHunt('frosttor', '🧊 Vorräte der Passwache', 4200, [
+    [-130, -451, 'Hinter dem Frosttor liegt der zweite Stein am Weg zum Kristallfeld.'],
+    [-159, -472, 'Die Vorräte liegen südlich vom Kristallfeld, ausserhalb der Säulen.']
+  ], [-189, -481], 'Am Nordrand: Beginne auf der Südseite des Frosttors.'),
+  glacierHunt('winddepot', '🌬️ Das verschüttete Winddepot', 6500, [
+    [12, -475, 'Geh westwärts. Der zweite Stein liegt südlich der Eisseen.'],
+    [-55, -493, 'Die Kiste liegt zwischen dem Windbogen und den Eisseen, etwas weiter im Norden.']
+  ], [-20, -514], 'Suche am südlichen Fuss des Windbogens.'),
+  glacierHunt('wachtsiegel', '🛡️ Das Siegel der Passwache', 12000, [
+    [-130, -456, 'Vom Frosttor nach Nordwesten zum Kristallfeld.'],
+    [-190, -485, 'Geh zum Wachturm. Such auf der Südseite.'],
+    [-209, -527, 'Das Schloss liegt hinter dem Wachturm an der Westflanke.']
+  ], [-220, -538], 'Beginne südlich am Frosttor. Merke dir die Runen unterwegs.', { code: [4, 0, 2] }),
+  glacierHunt('eisspiegel', '💎 Der Spiegel aus Schwarzeis', 28000, [
+    [12, -479, 'Folge dem Wind nach Westen zu den Eisseen, an ihr Südufer.'],
+    [-55, -496, 'Der dritte Stein steht westlich der Seen, zwischen dem Frosttor und dem Kronenlabyrinth.'],
+    [-109, -483, 'Der letzte Stein wartet am nördlichen Rand des östlichen Sees.'],
+    [-46, -532, 'Die Kiste ist einige Schritte östlich vom letzten Stein.']
+  ], [-35, -534], 'Beginne am Windbogen. Die vier Runen sind entlang der Eisseen versteckt.', { code: [5, 3, 5, 0] }),
+  glacierHunt('winterkomet', '☄️ Das Herz des Winterkometen', 48000, [
+    [-220, -543, 'Geh ostwärts zum Nordrand des Kristallfelds.'],
+    [-183, -521, 'Der nächste Stein liegt östlich am Frosttor.'],
+    [-120, -462, 'Suche nördlich vom Windbogen.'],
+    [19, -495, 'Der letzte Stein liegt südwestlich des Windbogens, am eisigen Hang.'],
+    [-24, -471, 'Das Schloss liegt südlich des Kronenlabyrinths, westlich der Eisseen.']
+  ], [-87, -516], 'Beginne auf der Westflanke des Wachturms. Finde fünf Runen über den ganzen Nordrand verteilt.', { code: [1, 4, 0, 5, 3] }),
+  glacierHunt('frostkrone', '👑 Die Krone des ewigen Winters', 100000, [
+    [-130, -452, 'Als Nächstes suche südlich am Kristallfeld.'],
+    [-187, -483, 'Suche nördlich hinter dem Wachturm.'],
+    [-210, -542, 'Kehre zum vergletscherten Südrand der Eisseen zurück.'],
+    [-58, -494, 'Suche östlich vom Windbogen.'],
+    [23, -486, 'Die letzte Rune steht am Eingang des Kronenlabyrinths.'],
+    [-116, -518, 'Gehe durch das Labyrinth bis ganz nach hinten. Die Frostlinien sind nur zeitweise aktiv.']
+  ], [-116, -566], 'Am Frosttor beginnt der lange Weg. Für das Schloss brauchst du alle sechs Runen in Reihenfolge.', {
+    code: [3, 5, 0, 1, 4, 2], requires: ['wachtsiegel', 'eisspiegel', 'winterkomet']
+  })
+);
+
+buildBommelTower();
+openMayorEstate();
+buildSkiPass();
+buildRescueStation();
+buildWinterPlots();
+buildGlacier();
+if (QP.has('qa')) window.__winter = { BOMMEL_TOWER, SKIPASS, HUNTS, huntNear, expansionNear, addHomeRooms, ascendTower, towerHit, updateTowerFight, startSkiPass, updateSkiPass, updateRasmus, WINTER_PLOTS, winterPlotPanel, openVault, updateVaultMain, mallShop, petCat, GLACIER, relicLock, towerRelayHit, towerDamage, MAYOR_ESTATE, payMayorSalary, mayorSitePanel, openMayorResidence, RESCUE, rescuePanel, rescueStep, spotAct };
