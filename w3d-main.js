@@ -8,6 +8,8 @@ import * as TR from './w3d-travel.js?v=88';
 import * as CH from './w3d-chars.js?v=84';
 import * as MALL from './w3d-mall.js?v=84';
 import * as TRE from './w3d-treasure.js?v=88';
+import { installMysteries } from './w3d-mysteries.js?v=90';
+import { installCouncil } from './w3d-council.js?v=90';
 
 const $ = s => document.querySelector(s);
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -467,7 +469,7 @@ let near = null;
 function findNear() {
   if (P.mode === 'walk') {
     { const qn = questNpc(); let best = null, bd = 2.6; for (const n of npcs) { const dd = n.m.position.distanceTo(P.pos) - (n.d.n === qn ? 1.2 : 0); if (n.m.visible !== false && dd < bd) { bd = dd; best = n; } } if (best) return { t: 'npc', n: best, label: (best.d.n === qn ? '💬 ' : '') + 'Mit ' + best.d.n + ' reden' }; }
-    { const e = expansionNear() || huntNear() || treasureNear() || gangNear() || gondelNear() || fwNear() || champNear() || vehNear() || clubNear() || castingNear() || jobNear() || boardNear() || petNear() || showNear() || dorfNear() || treasureNear() || palaceNear() || gangNear() || clueNear() || houseSpotNear() || exploreNear() || sledNear() || snowmanNear() || skateNear() || catNear(); if (e) return e; }
+    { const e = dailyChestNear() || MYSTERIES.near(P.pos) || COUNCIL.near(P.pos) || expansionNear() || huntNear() || treasureNear() || gangNear() || gondelNear() || fwNear() || champNear() || vehNear() || clubNear() || castingNear() || jobNear() || boardNear() || petNear() || showNear() || dorfNear() || treasureNear() || palaceNear() || gangNear() || clueNear() || houseSpotNear() || exploreNear() || sledNear() || snowmanNear() || skateNear() || catNear(); if (e) return e; }
     for (const d of V.doors) if (d.job && P.pos.distanceTo(d.pos) < 3.2) return { t: 'door', d, label: INSIDE_JOB[d.id] ? d.name + ' betreten' : (JOBLABEL[d.job] ? d.name + ': ' + JOBLABEL[d.job] : d.name) };
     { let bd = null, bdd = 2.4; for (const d of V.doors) if (!d.job && /^[nh]x?\d/.test(d.id)) { const dd = P.pos.distanceTo(d.pos); if (dd < bdd) { bdd = dd; bd = d; } } if (bd) { const od = NPCS.find(x => x.home === bd.id && !x.stay); return { t: 'visit', d: bd, od, label: od ? '🚪 Bei ' + od.n + ' klopfen' : '🚪 Leeres Haus anschauen' }; } }
     if (S.mobWreck && (Math.hypot(P.pos.x - W.PAD.x, P.pos.z - W.PAD.z) < 5.5 || Math.hypot(P.pos.x - mobil.position.x, P.pos.z - mobil.position.z) < 4.5)) return { t: 'repair', label: '🔧 Wichtelmobil reparieren lassen (20 🍬)' };
@@ -2474,9 +2476,9 @@ buildGondel(); setTimeout(fwBtn, 800);
 
 // ================= Übersicht: ein Menü-Knopf statt vieler =================
 function quickBtn() { if ($('#quickBtn')) return; const b = document.createElement('button'); b.id = 'quickBtn'; b.className = 'card icon'; b.textContent = '⭐'; b.setAttribute('aria-label', 'Mehr'); b.style.cssText = 'position:fixed;right:14px;bottom:150px;z-index:25;width:54px;height:54px;border-radius:50%;font-size:1.5rem'; document.body.appendChild(b); b.onclick = quickMenu; }
-function quickMenu() { if (P.mode === 'ui') return; const it = [['map', '🗺️ Karte'], ['ideen', '🧭 Was kann ich machen?']]; if (S.mayorDown) it.push(['mayor', '👑 Bürgermeisterbüro']); if (S.phone) it.push(['phone', '📱 Handy']); if (S.pw && POWERS.some(w => w[4] && S.pw[w[0]])) it.push(['pow', '⚡ Superkräfte']); if (Object.values(S.fw || {}).some(n => n > 0)) it.push(['fw', '🎆 Feuerwerk zünden']); if (S.pet) it.push(['pet', '🐾 Haustier-Fähigkeit']); it.push(['zeit', '⏩ Zeit vorspulen'], ['ach', '🏆 Erfolge'], ['save', '💾 Spielstand sichern'], ['restart', '🔄 Neues Spiel beginnen'], ['voices', '🗣️ Stimmen ' + (S.voices ? 'ausschalten' : 'einschalten')]);
+function quickMenu() { if (P.mode === 'ui') return; const it = [['map', '🗺️ Karte'], ['schatz', '📜 Schatzbuch'], ['ideen', '🧭 Was kann ich machen?']]; if (S.mayorDown) it.push(['mayor', '👑 Bürgermeisterbüro']); if (S.phone) it.push(['phone', '📱 Handy']); if (S.pw && POWERS.some(w => w[4] && S.pw[w[0]])) it.push(['pow', '⚡ Superkräfte']); if (Object.values(S.fw || {}).some(n => n > 0)) it.push(['fw', '🎆 Feuerwerk zünden']); if (S.pet) it.push(['pet', '🐾 Haustier-Fähigkeit']); it.push(['zeit', '⏩ Zeit vorspulen'], ['ach', '🏆 Erfolge'], ['save', '💾 Spielstand sichern'], ['restart', '🔄 Neues Spiel beginnen'], ['voices', '🗣️ Stimmen ' + (S.voices ? 'ausschalten' : 'einschalten')]);
   const p = panel(`<h2>⭐ Menü</h2><div class="shop">${it.map(([k, n]) => `<button class="buy" data-q="${k}">${n}</button>`).join('')}</div><button class="btn ghost" data-close>Zu</button>`);
-  p.addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; const k = b.dataset.q; if (k !== 'ideen' && k !== 'ach' && k !== 'phone' && k !== 'pow' && k !== 'zeit') closePanel(); ({ zeit: timePanel, map: () => toggleMap(), ideen: ideasPanel, phone: () => { closePanel(); phoneOpen(); }, pow: () => { closePanel(); powMenu(); }, fw: fwLaunch, pet: petSkill, ach: achPanel, save: exportSave, restart: () => saveChangePanel(false), mayor: mayorEstatePanel, voices: toggleVoices })[k](); }); }
+  p.addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; const k = b.dataset.q; if (k !== 'ideen' && k !== 'ach' && k !== 'phone' && k !== 'pow' && k !== 'zeit') closePanel(); ({ zeit: timePanel, map: () => toggleMap(), schatz: huntPanel, ideen: ideasPanel, phone: () => { closePanel(); phoneOpen(); }, pow: () => { closePanel(); powMenu(); }, fw: fwLaunch, pet: petSkill, ach: achPanel, save: exportSave, restart: () => saveChangePanel(false), mayor: mayorEstatePanel, voices: toggleVoices })[k](); }); }
 function timePanel() { const p = panel(`<h2>⏩ Zeit vorspulen</h2><p>Jetzt ist es ${String(Math.floor(gameHour())).padStart(2, '0')}:${String(Math.floor(gameHour() % 1 * 60)).padStart(2, '0')} Uhr.</p><div class="shop">${[[7, '🌅 Morgen (7:00)'], [12, '☀️ Mittag (12:00)'], [17, '🌇 Abend (17:00)'], [22, '🌙 Nacht (22:00)'], [1, '🌌 Mitternacht (1:00)']].map(([h, n]) => `<button class="buy" data-h="${h}">${n}</button>`).join('')}</div><button class="btn ghost" data-close>Zu</button>`);
   p.addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (!b) return; const h = +b.dataset.h; closePanel(); fade(() => { dayT = (((h - 6) % 24 + 24) % 24) / 24 + .001; S.dayT = dayT; }); toast('⏩ Die Zeit fliegt … jetzt ist es ' + h + ':00 Uhr.', 2500); save(); }); }
 function exportSave() { const blob = new Blob([JSON.stringify(S)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'wichtel3d-spielstand-' + today() + '.json'; a.click(); toast('💾 Spielstand als Datei gespeichert.', 2500); }
@@ -2495,7 +2497,7 @@ function ideas() { const L = [], add = (ok, t) => { if (ok) L.push(t); };
 function ideasPanel() { const L = ideas(); panel(`<h2>🧭 Was kann ich machen?</h2><p style="line-height:1.6">${L.length ? L.join('<br>') : 'Du hast fast alles geschafft! 🎉'}</p><button class="btn" data-close>Los!</button>`); }
 // ================= Grosse Weltkarte =================
 let MAPZ = 0;
-const MAPPLACES = () => [[NEU.mall, '🏬 Nordstern'], [NEU.bank, '🏦 Bank'], [NEU.polizei, '🚓 Polizei'], [NEU.juwelier, '💎 Juwelier'], [new THREE.Vector3(86, 0, 138), '👷 Baufirma'], [new THREE.Vector3(-36, 0, 162), '🎯 Waffen'], [PALACE, '🎩 Palast'], [SCHATZHAUS, '🗺️ Schatzsucher'], [GONDEL.a, '🚡 Seilbahn'], [GONDEL.b, '🏔️ Gipfel'], [JOB.board, '💼 Jobs'], [TREAS.oldTree, '🌲 Riesentanne'], ...W.DORFER.map(d => [new THREE.Vector3(d.x, 0, d.z), '🏘️ ' + d.n]), [SKIPASS.start, '⛷️ Skigebiet'], ...GLACIER_LANDMARKS.map(site => [glacierPoint(site.x, site.z), site.name]), ...WINTER_PLOTS.map(p => [p.sign.position, S.winterPlots?.[p.id] ? '🏡' : '▫']), ...(S.hideKnown ? [[HIDEOUT, '🦹 Versteck']] : []), ...ESTATES.filter(e => (S.estates || []).includes(e.id)).map(e => [new THREE.Vector3(e.x, 0, e.z), '🏡 Dein Haus'])];
+const MAPPLACES = () => [[NEU.mall, '🏬 Nordstern'], [NEU.bank, '🏦 Bank'], [NEU.polizei, '🚓 Polizei'], [NEU.juwelier, '💎 Juwelier'], [new THREE.Vector3(86, 0, 138), '👷 Baufirma'], [new THREE.Vector3(-36, 0, 162), '🎯 Waffen'], [PALACE, '🎩 Palast'], [SCHATZHAUS, '🗺️ Schatzsucher'], [GONDEL.a, '🚡 Seilbahn'], [GONDEL.b, '🏔️ Gipfel'], [JOB.board, '💼 Jobs'], [TREAS.oldTree, '🌲 Riesentanne'], ...W.DORFER.map(d => [new THREE.Vector3(d.x, 0, d.z), '🏘️ ' + d.n]), [SKIPASS.start, '⛷️ Skigebiet'], ...COUNCIL.map(), ...GLACIER_LANDMARKS.map(site => [glacierPoint(site.x, site.z), site.name]), ...WINTER_PLOTS.map(p => [p.sign.position, S.winterPlots?.[p.id] ? '🏡' : '▫']), ...(S.hideKnown ? [[HIDEOUT, '🦹 Versteck']] : []), ...ESTATES.filter(e => (S.estates || []).includes(e.id)).map(e => [new THREE.Vector3(e.x, 0, e.z), '🏡 Dein Haus'])];
 function drawWorldMap() { const c = $('#mapc'), x = c.getContext('2d'), R = W.WORLD_RADIUS, s = c.width / (2 * R), tx = v => (v + R) * s; x.fillStyle = '#dfe8f2'; x.fillRect(0, 0, c.width, c.height);
   const g = x.createRadialGradient(tx(0), tx(0), 160 * s, tx(0), tx(0), (R - 20) * s); g.addColorStop(0, '#e9f1fb'); g.addColorStop(1, '#a8b4c4'); x.fillStyle = g; x.beginPath(); x.arc(tx(0), tx(0), (R - 15) * s, 0, 7); x.fill();
   x.strokeStyle = '#c8b89a'; x.lineWidth = 14 * s; for (const d of W.DORFER) { x.beginPath(); x.moveTo(tx(Math.cos(d.a) * 140), tx(Math.sin(d.a) * 140)); x.lineTo(tx(d.x), tx(d.z)); x.stroke(); x.fillStyle = '#eef4fb'; x.beginPath(); x.arc(tx(d.x), tx(d.z), d.R * s, 0, 7); x.fill(); }
@@ -2571,8 +2573,30 @@ function huntMarkers() { const c = huntCur(); const key = c ? c[0].id + c[1] : '
   if (i < h.clues.length) { const p = h.clues[i].at(); const s = new THREE.Mesh(new THREE.DodecahedronGeometry(.45), new THREE.MeshStandardMaterial({ color: 0x6a6a72, roughness: .9, emissive: 0x2a6aff, emissiveIntensity: .25 })); s.scale.set(1, .6, .8); s.position.set(p.x, W.H(p.x, p.z) + .1, p.z); village.add(s); HUNT.stone = s; }
   else { const p = h.chest(); const g = new THREE.Group(); const b = new THREE.Mesh(MD.roundBox(1.2, .7, .8, .06), new THREE.MeshStandardMaterial({ map: MD.T.wood, color: 0x8a5a2a })); b.position.y = .35; g.add(b); const lid = new THREE.Mesh(MD.roundBox(1.22, .3, .82, .06), b.material); lid.position.y = .8; g.add(lid); for (const s of [-.4, .4]) { const band = new THREE.Mesh(new THREE.BoxGeometry(.1, .75, .85), new THREE.MeshStandardMaterial({ color: 0xd8a62a, metalness: .9, roughness: .3 })); band.position.set(s, .38, 0); g.add(band); } g.position.set(p.x, W.H(p.x, p.z), p.z); g.traverse(o => { if (o.isMesh) o.castShadow = true; }); village.add(g); HUNT.chest = g; } }
 function huntNear() { if (P.scene !== village) return null; huntMarkers(); const c = huntCur(); if (!c) return null; const [h, i] = c; if (h.rival && i === h.clues.length && !RAS.active) return null; if (h.night && !isNight()) { if (HUNT.stone) HUNT.stone.visible = false; if (HUNT.chest) HUNT.chest.visible = false; return null; } const p = i < h.clues.length ? (HUNT.stone && HUNT.stone.position) : (HUNT.chest && HUNT.chest.position); if (!p || Math.hypot(P.pos.x - p.x, P.pos.z - p.z) > 3.5) return null;
-  if (i < h.clues.length) return { t: 'hspot', s: { fn: () => { S.hunts[h.id] = i + 1; if (h.rival && i + 1 === h.clues.length) startRasmus(p, h.chest()); addXP(20); sfx('rank'); FX.emit(p.clone().setY(p.y + .5), 30, { speed: 2, life: 1, size: .3, glow: 1, color: 0x6ab8ff, grav: -1 }); panel(`<h2>✨ ${h.n}: Zeichen ${i + 1} von ${h.clues.length}</h2><p class="say">Auf dem Stein steht:<br><b>«${h.clues[i].txt}»</b></p><button class="btn" data-close>Weiter suchen</button>`); save(); } }, label: '🔍 Etwas Seltsames untersuchen' };
-  return { t: 'hspot', s: { fn: () => h.code ? relicLock(h) : claimHunt(h) }, label: h.code ? '🔐 Runenschloss untersuchen' : '🗝️ Schatzkiste öffnen' };
+  if (i < h.clues.length) return { t: 'hspot', s: { fn: () => readHuntClue(h, i, p) }, label: '🔍 Hinweis lesen' };
+  return { t: 'hspot', s: { fn: () => h.finish ? h.finish() : h.code ? relicLock(h) : claimHunt(h) }, label: h.finish ? '🕯️ Geheimen Eingang öffnen' : h.code ? '🔐 Runenschloss untersuchen' : '🗝️ Schatzkiste öffnen' };
+}
+
+function huntDifficulty(hunt) {
+  if (hunt.reward >= 10000) return 'Expedition';
+  if (hunt.reward >= 1000) return 'Abenteuer';
+  return 'Leicht';
+}
+
+function readHuntClue(hunt, step, pos) {
+  if (S.hunts[hunt.id] !== step) return;
+  S.hunts[hunt.id] = step + 1;
+  S.huntMilestones ||= {};
+  // Use the highest rewarded step, so a retry or a reload cannot pay twice.
+  const rewarded = S.huntMilestones[hunt.id] ?? step;
+  const amount = step >= rewarded ? Math.min(500, Math.max(15, Math.floor(hunt.reward / (hunt.clues.length * 12)))) : 0;
+  S.huntMilestones[hunt.id] = Math.max(rewarded, step + 1);
+  if (hunt.rival && step + 1 === hunt.clues.length) startRasmus(pos, hunt.chest());
+  if (amount) addCandy(amount);
+  addXP(amount ? 20 : 1);
+  sfx('rank');
+  FX.emit(pos.clone().setY(pos.y + .5), 20, { speed: 2, life: 1, size: .3, glow: 1, color: 0x6ab8ff, grav: -1 });
+  panel(`<h2>✨ ${hunt.n}</h2><p>Hinweis ${step + 1} von ${hunt.clues.length}${amount ? ' · +' + formatCandy(amount) + ' 🍬' : ''}</p><p class="say">«${hunt.clues[step].txt}»</p><button class="btn" data-close>Weiter suchen</button>`);
 }
 
 function claimHunt(hunt) {
@@ -2585,23 +2609,24 @@ function claimHunt(hunt) {
   fireworks();
   sfx('rank');
   huntEvent(hunt.id);
-  panel(`<h2>🗝️ Schatz gefunden!</h2><p class="say">${hunt.n}: In der Kiste sind <b>${formatCandy(hunt.reward)} Zuckerstangen</b>!</p><p>Bei Gottfried gibt es weitere Schatzkarten.</p><button class="btn" data-close>Juhuu!</button>`);
+  panel(`<h2>🗝️ Schatz gefunden!</h2><p class="say">${hunt.n}: In der Kiste sind <b>${formatCandy(hunt.reward)} Zuckerstangen</b>!</p>${hunt.ending ? '<p>' + hunt.ending + '</p>' : '<p>Bei Gottfried gibt es weitere Schatzkarten.</p>'}<button class="btn" data-close>Juhuu!</button>`);
 }
 
 function formatCandy(amount) { return amount.toLocaleString('de-CH'); }
 
 function relicLock(hunt) {
   const choices = RUNES.map((name, i) => ['❄️', '🔥', '👑', '🌙', '⭐', '💎'][i] + ' ' + name);
-  const p = panel(`<h2>🔐 ${hunt.n}</h2><p class="say">Drücke die ${hunt.code.length} Runen in der Reihenfolge der Wegsteine. Ein Fehler setzt die letzten zwei Hinweise zurück.</p><p data-code aria-live="polite">0 / ${hunt.code.length}</p><div class="shop">${choices.map((name, i) => `<button class="buy" data-rune="${i}">${name}</button>`).join('')}</div><button class="btn ghost" data-close>Später</button>`);
+  const guide = hunt.reward < 45000 || S.huntGuide === true;
+  const recorded = guide ? '<p class="say">Im Schatzbuch: ' + hunt.code.map(i => choices[i]).join(' → ') + '</p>' : '';
+  const p = panel(`<h2>🔐 ${hunt.n}</h2><p>Drücke die Runen in der Reihenfolge der Wegsteine. Bei einem Fehler kannst du direkt nochmals eingeben.</p>${recorded}<p data-code aria-live="polite">0 / ${hunt.code.length}</p><div class="shop">${choices.map((name, i) => `<button class="buy" data-rune="${i}">${name}</button>`).join('')}</div><button class="btn ghost" data-close>Später</button>`);
   let step = 0;
   p.addEventListener('click', e => {
     const choice = e.target.closest('[data-rune]');
     if (!choice || S.hunts[hunt.id] !== hunt.clues.length) return;
     if (+choice.dataset.rune !== hunt.code[step]) {
-      S.hunts[hunt.id] = Math.max(0, hunt.clues.length - 2);
-      save();
+      step = 0;
       sfx('fail');
-      panel('<h2>Das Schloss bleibt zu</h2><p>Der letzte Teil der Karte muss neu gelesen werden. Merk dir auch die ersten Runen.</p><button class="btn" data-close>Zurück zu den Wegsteinen</button>');
+      p.querySelector('[data-code]').textContent = 'Falsche Rune · erneut versuchen · 0 / ' + hunt.code.length;
       return;
     }
     step++;
@@ -2616,13 +2641,23 @@ function huntEvent(id) { setTimeout(() => { if (id === 'see') { splash(P.pos, 60
 function huntPanel() {
   S.hunts ||= {};
   const current = huntCur();
-  const p = panel(`<h2>📜 Schatzkarten von Gottfried</h2><p class="say">Wähle eine Karte. Die schwierigsten Suchen haben ein Runenschloss und Hinweise ohne Zielpfeil.</p><div class="shop">${HUNTS.map(hunt => {
+  const p = panel(`<h2>📜 Schatzbuch</h2><p class="say">Kleine Schätze sind schnell zu finden. Expeditionen haben mehr Etappen und grössere Truhen.</p><button class="btn" data-daily>${S.dailyChestClaim === today() ? '🎁 Tagesfund abgeholt' : '🎁 Tagesfund · 250 🍬'}</button><button class="btn ghost" data-guide>Hilfe bei Expeditionen ${S.huntGuide === true ? 'ausschalten' : 'einschalten'}</button><button class="btn ghost" data-museum>🏛️ Kabinett der Funde</button><div class="shop">${[...HUNTS].sort((a, b) => a.reward - b.reward).map(hunt => {
     const step = S.hunts[hunt.id];
     const done = step === -1, active = step >= 0;
     const locked = hunt.requires?.some(id => S.hunts[id] !== -1);
     const status = done ? '✅ gefunden' : active ? 'läuft' : formatCandy(hunt.reward) + ' 🍬';
-    return `<button class="buy ${done ? 'on' : ''}" data-h="${hunt.id}" ${done || locked || (current && !active) ? 'disabled' : ''}>${hunt.n} · ${status}${locked ? '<small>Erst die drei Runenschätze am Nordrand finden</small>' : ''}</button>`;
+    return `<button class="buy ${done ? 'on' : ''}" data-h="${hunt.id}" ${done || locked || (current && !active) ? 'disabled' : ''}>${hunt.n} · ${status}<small>${huntDifficulty(hunt)} · ${hunt.clues.length} Hinweise</small>${locked ? '<small>Erst die drei Runenschätze am Nordrand finden</small>' : ''}</button>`;
   }).join('')}</div>${current ? '<button class="btn ghost" data-drop>Aktuelle Suche abbrechen</button>' : ''}<button class="btn ghost" data-close>Zu</button>`, 'wide');
+  p.querySelector('[data-daily]').onclick = () => {
+    if (S.dailyChestClaim === today()) return toast('Morgen gibt es einen neuen Tagesfund.');
+    S.dailyChestStart = today();
+    save();
+    refreshDailyChest();
+    closePanel();
+    toast('🎁 Tagesfund gestartet. Folge dem Kompass bei deinem nächsten Besuch im Dorf.');
+  };
+  p.querySelector('[data-museum]').onclick = MYSTERIES.museum;
+  p.querySelector('[data-guide]').onclick = () => { S.huntGuide = S.huntGuide !== true; save(); huntPanel(); };
   p.querySelector('[data-drop]')?.addEventListener('click', () => {
     delete S.hunts[current[0].id];
     stopRasmus();
@@ -2639,7 +2674,8 @@ function huntPanel() {
     save();
     HUNT.key = '?';
     const hint = step === 0 ? hunt.start : hunt.clues[Math.min(step, hunt.clues.length) - 1].txt;
-    panel(`<h2>${hunt.n}</h2><p class="say">«${hint}»</p><button class="btn" data-close>Los!</button>`);
+    const records = hunt.clues.slice(0, step);
+    panel(`<h2>${hunt.n}</h2><p class="say">«${hint}»</p>${records.length ? '<details><summary>Gelesene Hinweise</summary><ol>' + records.map(c => '<li>' + c.txt + '</li>').join('') + '</ol></details>' : ''}<button class="btn" data-close>Los!</button>`);
   });
 }
 
@@ -3119,6 +3155,7 @@ P.speed = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(QP.has('qa') && window.__dtmax ? window.__dtmax : .05, (now - last) / 1000); last = now; T += dt; try { pollPad(dt); } catch (e) { }
+  COUNCIL.tick(now, P.mode !== 'title');
   if (S.mayorDown && P.mode !== 'title' && now >= MAYOR_ESTATE.nextCheck) {
     MAYOR_ESTATE.nextCheck = now + 1000;
     payMayorSalary();
@@ -3468,6 +3505,7 @@ function bagN() { return Object.values(S.bag || {}).reduce((a, b) => a + b, 0); 
 function bagSum() { return Object.entries(S.bag || {}).reduce((a, [k, v]) => a + PRICE[k] * v, 0); }
 function itemsHtml(o) { const e = Object.entries(o || {}).filter(([, v]) => v > 0); return e.length ? e.map(([k, v]) => `<span class="chip">${ICON[k] || '📦'} ${MARKTN[k] || k} × ${v}</span>`).join(' ') : '<i>leer</i>'; }
 function spotAct(s) {
+  if (s.act === 'mysteryAction') { s.fn(); return; }
   if (s.act === 'mayorOffice') { mayorEstatePanel(); return; }
   if (s.act === 'upstairs') { expansionTeleport(s.dest, 0); return; }
   if (s.act === 'atticBed') { sleepLong('im Dachzimmer'); return; }
@@ -3874,11 +3912,12 @@ function expansionTarget() {
     const task = RESCUE.paths[RESCUE.index];
     return { txt: '⛑️ ' + (task ? task.name : 'Zurück zur Bergwacht') + ' · ' + Math.ceil(RESCUE.time) + ' s', pos: task?.pos || RESCUE.base };
   }
+  if (DAILY_CHEST.model?.visible && S.dailyChestStart === today() && S.dailyChestClaim !== today()) return { txt: '🎁 Tagesfund', pos: DAILY_CHEST.model.position };
   const active = huntCur();
   if (!active) return null;
   const [hunt, step] = active;
-  if (hunt.code || (hunt.night && !isNight())) return null;
-  return { txt: hunt.rival && RAS.active ? 'Rasmus: ' + Math.ceil(30 - RAS.active.time) + ' s' : hunt.n, pos: step < hunt.clues.length ? hunt.clues[step].at() : hunt.chest() };
+  if (((hunt.mystery || hunt.reward >= 45000) && S.huntGuide !== true) || (hunt.night && !isNight())) return null;
+  return { txt: hunt.rival && RAS.active ? 'Rasmus: ' + Math.ceil(45 - RAS.active.time) + ' s' : hunt.n, pos: step < hunt.clues.length ? hunt.clues[step].at() : hunt.chest() };
 }
 
 function toggleVoices() {
@@ -4191,6 +4230,11 @@ function expansionCamera() {
 // ================= Palast und Bürgermeisteramt =================
 const MAYOR_ESTATE = { nextCheck: 0, door: null, sites: [] };
 const MAYOR_BUILDINGS = {
+  apotheke: { name: 'Palast-Apotheke', cost: 3900, time: 22, wall: 'woodCream', roof: 'roofGreen', floors: 1 },
+  kiosk: { name: 'Winterkiosk', cost: 2900, time: 18, wall: 'woodRed', roof: 'roofDark', floors: 1 },
+  gaertnerei: { name: 'Wintergärtnerei', cost: 5200, time: 32, wall: 'woodGreen', roof: 'roofDark', floors: 1 },
+  atelier: { name: 'Maleratelier', cost: 4600, time: 26, wall: 'woodBlue', roof: 'roofRed', floors: 2 },
+  feiersaal: { name: 'Feiersaal', cost: 6800, time: 44, wall: 'brick', roof: 'roofGreen', floors: 2 },
   chalet: { name: 'Gästechalet', cost: 4800, time: 30, wall: 'woodCream', roof: 'roofRed', floors: 2 },
   werkstatt: { name: 'Werkstatt', cost: 3500, time: 20, wall: 'woodBlue', roof: 'roofDark', floors: 1 },
   pavillon: { name: 'Gartenpavillon', cost: 2500, time: 15, wall: 'woodGreen', roof: 'roofGreen', floors: 1 },
@@ -4233,7 +4277,8 @@ function openMayorEstate() {
   plaque.position.copy(estatePosition(0, 8)).y += 3.4;
   plaque.rotation.y = MAYOR.g.rotation.y;
   village.add(plaque);
-  const locations = [[-22, 26, 'Westterrasse'], [19, 26, 'Südterrasse'], [26, 2, 'Parkseite'], [-14, -29, 'Nordgarten'], [17, -29, 'Hinterhof']];
+  const locations = [[-22, 26, 'Westterrasse'], [19, 26, 'Südterrasse'], [26, 2, 'Parkseite'], [-14, -29, 'Nordgarten'], [17, -29, 'Hinterhof'],
+    [37, 20, 'Sonnengarten'], [34, -15, 'Ostterrasse'], [-34, -20, 'Tannenhof'], [6, -42, 'Schlosswiese']];
   for (const [i, [x, z, name]] of locations.entries()) {
     const center = estatePosition(x, z), marker = estatePosition(x, z + 6.1);
     clearTreesAround(center, 7.7);
@@ -4296,11 +4341,12 @@ function mayorEstatePanel() {
   payMayorSalary();
   const door = MAYOR_ESTATE.door;
   const nearPalace = P.scene === village && P.pos.distanceToSquared(door.pos) < 34 ** 2;
-  const p = panel(`<h2>👑 Bürgermeisterbüro</h2><p class="say">Der Palast und das Gelände gehören dir. Dein Lohn beträgt 10’000 Zuckerstangen pro Kalendertag.</p><div class="shop">${nearPalace ? '<button class="buy" data-residence>🏰 Meinen Palast betreten</button>' : ''}${MAYOR_ESTATE.sites.map((site, i) => {
+  const p = panel(`<h2>👑 Bürgermeisterbüro</h2><p class="say">Der Palast und das Gelände gehören dir. Dein Lohn beträgt 10’000 Zuckerstangen pro Kalendertag.</p><div class="shop"><button class="buy" data-council>🏛️ Gemeindekasse, Bauten und Dorfduelle</button>${nearPalace ? '<button class="buy" data-residence>🏰 Meinen Palast betreten</button>' : ''}${MAYOR_ESTATE.sites.map((site, i) => {
     const order = S.mayorBuilds?.[site.id];
     const status = !order ? 'Freier Bauplatz' : MAYOR_BUILDINGS[order.kind].name + (order.readyAt > Date.now() ? ' · im Bau' : ' · fertig');
     return `<button class="buy" data-ms="${i}">${site.name}<small>${status}</small></button>`;
   }).join('')}</div><button class="btn ghost" data-close>Schliessen</button>`, 'wide');
+  p.querySelector('[data-council]').onclick = COUNCIL.overview;
   p.querySelector('[data-residence]')?.addEventListener('click', () => { closePanel(); openMayorResidence(); });
   p.addEventListener('click', event => {
     const button = event.target.closest('[data-ms]');
@@ -4361,14 +4407,14 @@ function updateRasmus(dt) {
   if (!RAS.active) startRasmus(hunt.clues.at(-1).at(), hunt.chest());
   const run = RAS.active;
   run.time += dt;
-  const t = Math.min(1, run.time / 30);
+  const t = Math.min(1, run.time / 45);
   const model = RAS.model;
   model.position.copy(run.start).lerp(run.goal, t);
   model.position.y = W.H(model.position.x, model.position.z);
   model.rotation.y = Math.atan2(run.goal.x - run.start.x, run.goal.z - run.start.z);
   MD.animateWichtel(model, dt, 3, {});
   if (t === 1) {
-    S.hunts[hunt.id] = 0;
+    S.hunts[hunt.id] = Math.max(0, hunt.clues.length - 1);
     stopRasmus();
     save();
     toast('🏃 Rasmus war zuerst da. Du kannst die Karte erneut versuchen!', 4500);
@@ -4751,6 +4797,7 @@ function updateExpansion(dt) {
   updateRescue(dt);
   updateRasmus(dt);
   updateGlacier(dt);
+  if (DAILY_CHEST.day !== today()) refreshDailyChest();
   if (HUNT.stone || HUNT.chest) {
     const active = huntCur();
     const visible = !active?.[0].night || isNight();
@@ -4786,7 +4833,7 @@ HUNTS.push(
     start: 'Finde Rasmus’ Startstein am Winterpass nach Sonnental, vor der Ringstrasse.',
     clues: [{
       at: () => villageClue(W.DORFER[4]).add(new THREE.Vector3(23, 0, -3)),
-      txt: 'Rasmus ist unterwegs! Lauf auf dem Pass zum Dorf. Du hast 30 Sekunden bis zur Truhe.'
+      txt: 'Rasmus ist unterwegs! Lauf auf dem Pass zum Dorf. Du hast 45 Sekunden bis zur Truhe.'
     }],
     chest: () => villageClue(W.DORFER[4])
   }
@@ -4876,11 +4923,13 @@ function updateGlacier(dt) {
     beam.marker.visible = on;
     if (!on || P.mode !== 'walk' || GLACIER.recovery > 0 || Math.abs(P.pos.x - beam.x) > 3.25 || Math.abs(P.pos.z - beam.z) > .55 || P.pos.y > beam.marker.position.y + 1.4) continue;
     GLACIER.recovery = 1.2;
-    expansionTeleport(GLACIER.entrance, 0);
+    const checkpoint = S.huntGuide === true && P.pos.z < -542
+      ? glacierPoint(-116, -539) : GLACIER.entrance;
+    expansionTeleport(checkpoint, 0);
     S.energy = Math.max(0, S.energy - 6);
     needs();
     sfx('fail');
-    toast('🧊 Frostfalle! Zurück zum Eingang. Warte, bis die Linie erlischt, oder spring darüber.', 4200);
+    toast('🧊 Frostfalle! Zurück zum letzten sicheren Punkt. Warte, bis die Linie erlischt, oder spring darüber.', 4200);
   }
 }
 
@@ -4932,10 +4981,60 @@ HUNTS.push(
   })
 );
 
+const DAILY_CHEST = { day: null, model: null };
+function refreshDailyChest() {
+  const day = today();
+  DAILY_CHEST.day = day;
+  if (S.dailyChestStart !== day || S.dailyChestClaim === day) {
+    if (DAILY_CHEST.model) DAILY_CHEST.model.visible = false;
+    return;
+  }
+  if (!DAILY_CHEST.model) {
+    const model = new THREE.Group();
+    expansionBox(model, new THREE.MeshStandardMaterial({ color: 0x285f61 }), 0, .35, 0, 1.05, .7, .82);
+    expansionBox(model, new THREE.MeshStandardMaterial({ color: 0xffd68c, metalness: .45, emissive: 0x9d5c14, emissiveIntensity: .45 }), 0, .72, 0, 1.1, .15, .86);
+    village.add(model);
+    DAILY_CHEST.model = model;
+  }
+  const positions = [[6.8, 0], [11, -7], [-9, 6], [9, 8], [-10, -9], [1, 11]];
+  const seed = day.split('-').map(Number).reduce((a, b) => a * 31 + b, 0);
+  const [x, z] = positions[seed % positions.length];
+  DAILY_CHEST.model.position.copy(glacierPoint(x, z));
+  DAILY_CHEST.model.visible = true;
+}
+
+function dailyChestNear() {
+  const chest = DAILY_CHEST.model;
+  if (!chest?.visible || S.dailyChestStart !== today() || S.dailyChestClaim === today() || chest.position.distanceToSquared(P.pos) > 2.8 ** 2) return null;
+  return { t: 'hspot', label: '🎁 Tagesfund öffnen', s: { fn: () => {
+    if (S.dailyChestStart !== today() || S.dailyChestClaim === today()) return;
+    S.dailyChestClaim = today();
+    refreshDailyChest();
+    addCandy(250);
+    addXP(25);
+    toast('🎁 Tagesfund gefunden · +250 🍬', 4200);
+  } } };
+}
+
+const MYSTERIES = installMysteries({
+  saveState: S, point: glacierPoint, world: village, addBox: expansionBox, panel, claim: claimHunt,
+  save, sound: sfx, tone, sign: signTex, register: hunt => HUNTS.push(hunt), toast,
+  openRoom: (door, room) => { ROOMS[door.id] = room; enterBuilding(door); },
+  isWalking: () => P.scene === village && P.mode === 'walk'
+});
+
+const COUNCIL = installCouncil({
+  saveState: S, today, save, panel, close: closePanel, toast, sound: sfx, xp: addXP,
+  world: village, villages: W.DORFER, point: glacierPoint, addBox: expansionBox, sign: signTex, models: MD,
+  addCollider: c => colliders.push(c), lod, moveTo: expansionTeleport,
+  isWalking: () => P.scene === village && P.mode === 'walk', playerPosition: () => P.pos, isOutside: () => P.scene === village, museum: MYSTERIES.museum, fireworks,
+  townhall: () => { const pos = doorPos('rathaus'); return glacierPoint(pos.x + 4.3, pos.z + 1.1); }
+});
+
 buildBommelTower();
 openMayorEstate();
 buildSkiPass();
 buildRescueStation();
 buildWinterPlots();
 buildGlacier();
-if (QP.has('qa')) window.__winter = { BOMMEL_TOWER, SKIPASS, HUNTS, huntNear, expansionNear, addHomeRooms, ascendTower, towerHit, updateTowerFight, startSkiPass, updateSkiPass, updateRasmus, WINTER_PLOTS, winterPlotPanel, openVault, updateVaultMain, mallShop, petCat, GLACIER, relicLock, towerRelayHit, towerDamage, MAYOR_ESTATE, payMayorSalary, mayorSitePanel, openMayorResidence, RESCUE, rescuePanel, rescueStep, spotAct };
+if (QP.has('qa')) window.__winter = { BOMMEL_TOWER, SKIPASS, HUNTS, huntNear, expansionNear, addHomeRooms, ascendTower, towerHit, updateTowerFight, startSkiPass, updateSkiPass, updateRasmus, WINTER_PLOTS, winterPlotPanel, openVault, updateVaultMain, mallShop, petCat, GLACIER, relicLock, towerRelayHit, towerDamage, MAYOR_ESTATE, payMayorSalary, mayorSitePanel, openMayorResidence, RESCUE, rescuePanel, rescueStep, DAILY_CHEST, dailyChestNear, readHuntClue, expansionTarget, COUNCIL, MYSTERIES, spotAct };
