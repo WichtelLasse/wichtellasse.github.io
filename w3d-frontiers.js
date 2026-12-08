@@ -44,7 +44,7 @@ export function installFrontiers(api) {
   }
 
   function moneyGuide() {
-    menu('💰 Dein Weg zur Million', `<b>1.</b> Besiege Bommel. Über die Abkürzung im Menü kommst du direkt zum Endkampf. Nach dem Sieg bekommst du 3’000 🍬 und einmal pro Kalendertag 10’000 🍬.<br><br><b>2.</b> Hole den Sternkompass in Kaimond, schliesse Millas Geschichte in Gleisstern ab und hilf der Bergwacht in Wolkenwacht. Das öffnet Nordbarts Gratkiste mit 100’000 🍬.<br><br><b>3.</b> Suche in jeder Region die drei Sammelstücke und schliesse die drei Alben am Fundalbum ab.<br><br><b>4.</b> Öffne die Königskammer am Grat. Dort warten 1’000’000 🍬 für dich und als Bürgermeister 10’000’000 🍬 für neue Bauprojekte.`, [['Expeditionskarte öffnen',atlas]]);
+    menu('💰 Dein Weg zur Million', `<b>1.</b> Besiege Bommel. Über die Abkürzung im Menü kommst du direkt zum Endkampf. Nach dem Sieg bekommst du 3’000 🍬 und einmal pro Kalendertag 10’000 🍬.<br><br><b>2.</b> Hole den Sternkompass in Kaimond, schliesse Millas Geschichte in Gleisstern ab und hilf der Bergwacht in Wolkenwacht. Das öffnet Nordbarts Gratkiste mit 100’000 🍬.<br><br><b>3.</b> Suche in jeder Region die drei Sammelstücke und schliesse die drei Alben am Fundalbum ab.<br><br><b>4.</b> Öffne die Königskammer am Grat. Dort warten 1’000’000 🍬, die Truhe mit 10 Milliarden 🍬 und als Bürgermeister 10’000’000 🍬 für neue Bauprojekte.`, [['Expeditionskarte öffnen',atlas]]);
   }
 
   function atlas() {
@@ -391,9 +391,15 @@ export function installFrontiers(api) {
       d.budget=10000000;
       save();
     }
+    const options = d.grantReceived ? [['Grossprojekte öffnen',projectPanel]] : [];
+    if (!d.awards.billions) options.unshift(['💎 Schatztruhe öffnen · 10 Milliarden 🍬', () => {
+      reward('billions',10_000_000_000,'Die Schatztruhe der Königskammer mit 10 Milliarden Zuckerstangen geöffnet.');
+      royalVault();
+    }]);
+    const treasure = d.awards.billions ? ' Die Schatztruhe mit 10 Milliarden 🍬 hast du bereits geöffnet.' : '';
     menu('👑 Die Königskammer', 'Dein persönlicher Schatz von 1’000’000 🍬 wurde ausgezahlt. '+(d.grantReceived ?
       'Die Kapitalkasse für Grossprojekte ist im Bürgermeisterbüro zugänglich.' :
-      'Das Siegel der Gemeinde verwahrt 10’000’000 🍬 für öffentliche Bauten. Komm als Bürgermeister wieder.'), d.grantReceived ? [['Grossprojekte öffnen',projectPanel]] : []);
+      'Das Siegel der Gemeinde verwahrt 10’000’000 🍬 für öffentliche Bauten. Komm als Bürgermeister wieder.') + treasure, options);
   }
   function projectPanel() {
     const d=data();
@@ -403,13 +409,18 @@ export function installFrontiers(api) {
       projects.map(project => {
         const [id,region,, ,name,cost,detail]=project;
         return [name+' · '+(d.projects?.[id] ? 'Fertig' : format(cost)+' 🍬'),() => {
+          const personal = Math.max(0,cost-d.budget);
+          const funding = personal ? ' · '+format(personal)+' 🍬 vom persönlichen Konto' : ' · aus der Baukasse';
           menu(name, names[region]+' · '+detail, d.projects?.[id] ?
             [['Auf der Karte markieren',() => {d.projectTarget=id;save();}]] :
-            [['Bau beauftragen · '+format(cost)+' 🍬',() => {
+            [['Bau beauftragen · '+format(cost)+' 🍬'+funding,() => {
               d.projects ||= {};
-              if (d.projects[id] || d.budget < cost) return projectPanel();
-              d.budget -= cost; d.projects[id]=true; d.projectTarget=id;
-              save();
+              if (d.projects[id]) return projectPanel();
+              const publicPart = Math.min(d.budget,cost);
+              const balance = cost-publicPart;
+              if (S.candy < balance) return api.toast('Zu wenig Zuckerstangen auf deinem Konto.');
+              d.budget -= publicPart; d.projects[id]=true; d.projectTarget=id;
+              if (balance) cash(-balance); else save();
               const group=built.get(areas[region].id);
               if (group) buildProject(group,project);
               projectPanel();
