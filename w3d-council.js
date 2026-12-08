@@ -1,6 +1,9 @@
 import * as THREE from './three.min.js';
 
 const projects = [
+  { id: 'shelter', n: 'Notunterkunft Eisfels', cost: 4300, sec: 30, type: 'house', village: 'eisfels', side: 1.6, benefit: 'Wärme und Ausrüstung für Reisende bei Sturm.' },
+  { id: 'sport', n: 'Sportplatz Gipfelhof', cost: 5700, sec: 36, type: 'park', village: 'gipfelhof', side: 1.6, benefit: 'Trainingsplatz für die Wintertrupps.' },
+  { id: 'panorama', n: 'Panoramastation Sonnental', cost: 6100, sec: 40, type: 'station', village: 'sonnental', side: 1.6, benefit: 'Weitere Verbindung zurück zum Rathaus.' },
   { id: 'bridge', n: 'Brücke nach Sonnental', cost: 8800, sec: 50, type: 'bridge', village: 'sonnental', side: 0, benefit: 'Öffnet einen Schnellweg zwischen Sonnental und dem Rathaus.' },
   { id: 'homes', n: 'Wohnsiedlung Tannenbach', cost: 7200, sec: 40, type: 'houses', village: 'tannenbach', side: 1, benefit: 'Weitere Bewohner erhöhen die täglichen Einnahmen.' },
   { id: 'school', n: 'Dorfschule Eisfels', cost: 5900, sec: 35, type: 'house', village: 'eisfels', side: -1, benefit: 'Verbessert die Zustimmung deiner Bewohner.' },
@@ -40,7 +43,7 @@ export function installCouncil(api) {
   const { saveState: S, today, save, panel, close, toast, sound, xp, world, villages, point, addBox, sign, models, addCollider, lod, moveTo, isWalking, museum } = api;
   const sites = new Map();
   const banners = new Set();
-  const marching = [];
+  const marching = [], construction = new Map();
   const wood = new THREE.MeshStandardMaterial({ color: 0x755244, roughness: .88 });
   const light = new THREE.MeshBasicMaterial({ color: 0xffd995 });
   const brick = new THREE.MeshStandardMaterial({ color: 0x695a68, roughness: .83 });
@@ -133,10 +136,31 @@ export function installCouncil(api) {
     banners.add(contest.id);
   }
 
+  function worksite(project, order, time) {
+    const elapsed = (time - (order.startedAt || order.readyAt - project.sec * 1000)) / (project.sec * 1000);
+    const phase = elapsed < .26 ? 'Planung' : elapsed < .56 ? 'Materiallieferung' : 'Bauarbeiten';
+    const current = construction.get(project.id);
+    if (current?.phase === phase) return;
+    if (current) world.remove(current.model);
+    const { pos } = location(project);
+    const model = new THREE.Group();
+    const placard = new THREE.Mesh(new THREE.PlaneGeometry(3.8, .85), new THREE.MeshBasicMaterial({ map: sign(phase), side: THREE.DoubleSide }));
+    placard.position.copy(pos).y += 2.15;
+    model.add(placard);
+    for (let i = 0; i < 3; i++) addBox(model, wood, pos.x + i * 1.15 - 1, pos.y + .42, pos.z + 1.2, .85, .84, .92);
+    if (phase === 'Bauarbeiten') {
+      const worker = models.makeWichtel({ coat: 'coatRed', hat: 0xe1a940 });
+      worker.position.copy(pos).x -= 2.3;
+      model.add(worker);
+    }
+    world.add(model);
+    construction.set(project.id, { model, phase });
+  }
+
   function resolveContest(civic) {
     const raid = civic.raid;
     const d = contests.find(c => c.id === raid.id);
-    const power = raid.troops + (raid.tactic === d.tactic ? 2 : 0) + (completed('depot') ? 1 : 0);
+    const power = raid.troops + (raid.training || 0) + (raid.kit || 0) + (raid.tactic === d.tactic ? 2 : 0) + (completed('depot') ? 1 : 0);
     const victory = power >= d.defense + 1;
     const first = victory && !civic.banners[d.id];
     civic.raid = null;
@@ -177,7 +201,11 @@ export function installCouncil(api) {
         change = true;
         toast('🏗️ Fertig gebaut: ' + project.n, 3600);
       }
-      if (order.complete) finishProject(project);
+      if (order.complete) {
+        const previous = construction.get(project.id);
+        if (previous) { world.remove(previous.model); construction.delete(project.id); }
+        finishProject(project);
+      } else worksite(project, order, time);
     }
     for (const contest of contests) if (civic.banners[contest.id]) showBanner(contest);
     if (civic.raid?.readyAt <= time) resolveContest(civic);
@@ -233,7 +261,8 @@ export function installCouncil(api) {
         if (civic.projects[project.id]) return;
         if (civic.funds < project.cost) return toast('Die Gemeindekasse reicht dafür noch nicht.');
         civic.funds -= project.cost;
-        civic.projects[project.id] = { readyAt: Date.now() + project.sec * 1000 };
+        const startedAt = Date.now();
+        civic.projects[project.id] = { startedAt, readyAt: startedAt + project.sec * 1000 };
         save();
         sound('bell');
         projectsPanel();
@@ -270,7 +299,7 @@ export function installCouncil(api) {
     const civic = state();
     const last = civic.lastContest;
     const tacticChoices = Object.entries(tactics).map(([id, [name, help]]) => `<option value="${id}">${name} · ${help}</option>`).join('');
-    const p = panel(`<h2>⛄ Wichteltrupps und Dorfduelle</h2><p>Truppstärke ${civic.troops}/8 · Gemeindekasse ${money(civic.funds)} · Banner ${Object.keys(civic.banners).length}/5</p><p>Stelle einen Trupp zusammen und schick ihn los. Die Duelle werden mit Schneebällen um das Dorfbanner ausgetragen.</p>${last ? `<p class="say">${village(last.id).n}: ${last.victory ? 'gewonnen' : 'verloren'} · Stärke ${last.strength} gegen ${last.defense}</p>` : ''}<button class="btn" data-hire ${civic.troops >= 8 ? 'disabled' : ''}>Einen Wichtel ausrüsten · 650 🍬</button>${civic.raid ? `<p>Trupp unterwegs nach ${village(civic.raid.id).n}.</p>` : `<p><label>Taktik <select data-tactic style="color:#111">${tacticChoices}</select></label></p><div class="shop">${contests.map(c => `<button class="buy" data-contest="${c.id}" ${!civic.troops || civic.banners[c.id] ? 'disabled' : ''}>${village(c.id).n} · ${civic.banners[c.id] ? '🏳️ ' + c.banner : 'Abwehr ' + (c.defense + 1)}<small>${civic.banners[c.id] ? 'Banner gewonnen' : 'Aufwand 220 🍬'}</small></button>`).join('')}</div>`}<button class="btn ghost" data-back>Zum Rathaus</button>`, 'wide');
+    const p = panel(`<h2>⛄ Wichteltrupps und Dorfduelle</h2><p>Truppstärke ${civic.troops}/8 · Training ${civic.training || 0}/3 · Gemeindekasse ${money(civic.funds)} · Banner ${Object.keys(civic.banners).length}/5</p><p>Stelle einen Trupp zusammen und schick ihn los. Die Duelle werden mit Schneebällen um das Dorfbanner ausgetragen.</p>${last ? `<p class="say">${village(last.id).n}: ${last.victory ? 'gewonnen' : 'verloren'} · Stärke ${last.strength} gegen ${last.defense}</p>` : ''}<button class="btn" data-hire ${civic.troops >= 8 ? 'disabled' : ''}>Einen Wichtel ausrüsten · 650 🍬</button><button class="btn ghost" data-train ${!civic.troops || (civic.training || 0) >= 3 ? 'disabled' : ''}>Trainieren · 400 🍬</button><button class="btn ghost" data-kit ${civic.kit ? 'disabled' : ''}>Ausrüstung anfertigen · 950 🍬</button>${civic.raid ? `<p>Trupp unterwegs nach ${village(civic.raid.id).n}.</p>` : `<p><label>Taktik <select data-tactic style="color:#111">${tacticChoices}</select></label></p><div class="shop">${contests.map(c => `<button class="buy" data-contest="${c.id}" ${!civic.troops || civic.banners[c.id] ? 'disabled' : ''}>${village(c.id).n} · ${civic.banners[c.id] ? '🏳️ ' + c.banner : 'Abwehr ' + (c.defense + 1)}<small>${civic.banners[c.id] ? 'Banner gewonnen' : 'Aufwand 220 🍬'}</small></button><button class="buy" data-play-duel="${c.id}">Selbst in ${village(c.id).n} antreten</button>`).join('')}</div>`}<button class="btn ghost" data-back>Zum Rathaus</button>`, 'wide');
     p.querySelector('[data-back]').onclick = overview;
     p.querySelector('[data-hire]').onclick = () => {
       if (civic.troops >= 8 || civic.funds < 650) return toast('Für mehr Ausrüstung fehlt Geld.');
@@ -279,13 +308,37 @@ export function installCouncil(api) {
       save();
       contestPanel();
     };
+    p.querySelector('[data-train]').onclick = () => {
+      if (!civic.troops || (civic.training || 0) >= 3 || civic.funds < 400) return;
+      civic.funds -= 400; civic.training = (civic.training || 0) + 1; save(); contestPanel();
+    };
+    p.querySelector('[data-kit]').onclick = () => {
+      if (civic.kit || civic.funds < 950) return;
+      civic.funds -= 950; civic.kit = 1; save(); contestPanel();
+    };
     p.addEventListener('click', event => {
+      const play = event.target.closest('[data-play-duel]')?.dataset.playDuel;
+      if (play) {
+        if (!api.isOutside()) return toast('Beginne ein Dorfduell draussen.');
+        const d = village(play);
+        close();
+        api.playDuel(d, won => {
+          if (!won || civic.banners[play]) return;
+          const contest = contests.find(item => item.id === play);
+          civic.banners[play] = true;
+          civic.funds += 1650 + contest.defense * 140;
+          civic.approval = clamp(civic.approval + 4);
+          showBanner(contest); save();
+          toast('🏳️ ' + contest.banner + ' für deine Gemeinde!');
+        });
+        return;
+      }
       const b = event.target.closest('[data-contest]');
       if (!b || b.disabled || civic.raid || civic.funds < 220) return;
       const id = b.dataset.contest, tactic = p.querySelector('[data-tactic]').value;
       const startedAt = Date.now();
       civic.funds -= 220;
-      civic.raid = { id, tactic, troops: civic.troops, startedAt, readyAt: startedAt + 35000 };
+      civic.raid = { id, tactic, troops: civic.troops, training: civic.training, kit: civic.kit, startedAt, readyAt: startedAt + 35000 };
       save();
       toast('⛄ Dein Trupp marschiert nach ' + village(id).n + '.', 4000);
       contestPanel();
@@ -329,7 +382,7 @@ export function installCouncil(api) {
       save();
       return toast('🐾 Dein Tier ist wieder satt.');
     }
-    if (project.id === 'bridge' || project.id === 'station') {
+    if (project.id === 'bridge' || project.id === 'station' || project.id === 'panorama') {
       const p = panel(`<h2>${project.n}</h2><p>Diese Verbindung ist für alle Wichtel kostenlos.</p><button class="btn" data-town>Zum Rathaus reisen</button><button class="btn ghost" data-close>Bleiben</button>`);
       p.querySelector('[data-town]').onclick = () => {
         close();

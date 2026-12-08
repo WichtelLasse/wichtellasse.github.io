@@ -9,6 +9,8 @@ function fbm(x, z) { let v = 0, a = .5, f = 1; for (let i = 0; i < 5; i++) { v +
 function smooth(a, b, x) { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
 export const WORLD_RADIUS = 600;
 export const LAKE = { x: -46, z: 44, r: 13 };
+export const HARBOR = { x: 255, z: -333, r: 39, y: 27, islandX: 261, islandZ: -328, islandR: 8 };
+const frozenLake = [11, 0, 1, 2].includes(new Date().getMonth());
 // Andere Wichteldörfer in Tälern hinter den Bergen, über Pässe erreichbar
 export const DORFER = [
   { id: 'tannenbach', n: 'Tannenbach', a: .55, r: 300, R: 53, y: 12 },
@@ -49,9 +51,16 @@ export function H(x, z) {
     const blend = 1 - smooth(66, 112, plateau);
     h += (38 + (fbm(x * .025, z * .025) - .5) * 2 - h) * blend;
   }
+  const harborDistance = Math.hypot(x - HARBOR.x, z - HARBOR.z);
+  if (harborDistance < HARBOR.r + 27) {
+    const island = Math.hypot(x - HARBOR.islandX, z - HARBOR.islandZ);
+    const shore = HARBOR.y - 2.4 + smooth(HARBOR.r - 4, HARBOR.r + 2, harborDistance) * 3.6;
+    const bed = Math.max(shore, HARBOR.y - 2.4 + 4.1 * (1 - smooth(HARBOR.islandR - 3, HARBOR.islandR, island)));
+    h += (bed - h) * (1 - smooth(HARBOR.r + 9, HARBOR.r + 27, harborDistance));
+  }
   return h;
 }
-export function onIce(x, z) { return Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r; }
+export function onIce(x, z) { return frozenLake && Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r; }
 
 // Statische Gruppen nach Material zusammenführen (weniger Draw-Calls, flüssiger auf dem Handy)
 function matKey(m) { const c = x => x ? x.getHexString() : '-'; return [m.type, c(m.color), c(m.emissive), m.emissiveIntensity, m.map ? m.map.uuid : '-', m.normalMap ? m.normalMap.uuid : '-', m.emissiveMap ? m.emissiveMap.uuid : '-', m.roughness, m.metalness, m.transparent, m.opacity, m.side, m.vertexColors, m.flatShading, m.wireframe, m.depthWrite].join('|'); }
@@ -249,7 +258,7 @@ export function buildVillage(scene) {
   [[-36, -16, 1], [-35, -14.6, 2], [24, -12, 1], [25.2, -12.6, 2], [-28, 18, 1], [-27, 19.2, 2], [-39.5, 8, 1], [-38.6, 9.2, 2], [-21, -2, 1], [-20.4, -3.2, 2], [44, 8, 1], [44.8, 9.4, 2], [-34, -30, 1], [9, 30, 1], [10, 29, 2]].forEach(([x, z, n], i) => { for (let k = 0; k < n; k++) { const c = MD.makeCrate(); c.position.set(x, H(x, z) + k * .63, z); c.rotation.y = i + k * .4; props.add(c); } circles.push({ x, z, r: .62, top: H(x, z) + n * .63 }); });
   scene.add(mergeStatic(props));
   // Gefrorener See (Eisbahn)
-  const ice = new THREE.Mesh(new THREE.CircleGeometry(LAKE.r, 48), new THREE.MeshStandardMaterial({ map: MD.T.ice, color: 0xbfe6ff, roughness: .035, metalness: .55, envMapIntensity: 1.4 })); ice.rotation.x = -Math.PI / 2; ice.position.set(LAKE.x, .02, LAKE.z); ice.receiveShadow = true; scene.add(ice);
+  const ice = new THREE.Mesh(new THREE.CircleGeometry(LAKE.r, 48), new THREE.MeshStandardMaterial({ map: frozenLake ? MD.T.ice : null, color: frozenLake ? 0xbfe6ff : 0x4689aa, roughness: .055, metalness: .45, envMapIntensity: 1.2 })); ice.rotation.x = -Math.PI / 2; ice.position.set(LAKE.x, .02, LAKE.z); ice.receiveShadow = true; scene.add(ice);
   // Wald (instanziert)
   const forestGeo = [MD.spruceGeometry(3, 8, true), MD.spruceGeometry(7, 11, true)], nearGeo = [MD.spruceGeometry(3, 8), MD.spruceGeometry(7, 11)], fmat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95 });
   const trees = [[], []]; let seed = 1; const rr = () => (seed = (seed * 16807) % 2147483647) / 2147483647;

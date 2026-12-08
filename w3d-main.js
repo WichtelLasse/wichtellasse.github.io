@@ -2,14 +2,17 @@
 import * as THREE from './three.min.js';
 import { makeTextures } from './w3d-tex.js?v=84';
 import * as MD from './w3d-models.js?v=84';
-import * as W from './w3d-world.js?v=88';
+import * as W from './w3d-world.js?v=91';
 import { Particles, Footprints, candyFly } from './w3d-fx.js?v=84';
-import * as TR from './w3d-travel.js?v=88';
+import * as TR from './w3d-travel.js?v=91';
 import * as CH from './w3d-chars.js?v=84';
 import * as MALL from './w3d-mall.js?v=84';
 import * as TRE from './w3d-treasure.js?v=88';
 import { installMysteries } from './w3d-mysteries.js?v=90';
-import { installCouncil } from './w3d-council.js?v=90';
+import { installCouncil } from './w3d-council.js?v=91';
+import { installLife } from './w3d-life.js?v=91';
+import { installLostVillage } from './w3d-lost-village.js?v=91';
+import { installTransport } from './w3d-transport.js?v=91';
 
 const $ = s => document.querySelector(s);
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -58,7 +61,8 @@ function progress(k, n = 1) {
 
 // ================= Ton =================
 let AC = null, master = null, musicGain = null;
-function audio() { if (AC) { if (AC.state === 'suspended') AC.resume(); return; } try { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = S.sound ? .9 : 0; master.connect(AC.destination); musicGain = AC.createGain(); musicGain.gain.value = S.music ? .12 : 0; musicGain.connect(master); wind(); music(); } catch (e) { } }
+const gameVolume = () => S.sound ? .9 * (S.volume ?? 1) : 0;
+function audio() { if (AC) { if (AC.state === 'suspended') AC.resume(); return; } try { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = gameVolume(); master.connect(AC.destination); musicGain = AC.createGain(); musicGain.gain.value = S.music ? .12 : 0; musicGain.connect(master); wind(); music(); } catch (e) { } }
 function tone(f, d, type = 'sine', v = .12, at = 0, dest) { if (!AC) return; const t = AC.currentTime + at, o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g); g.connect(dest || master); o.start(t); o.stop(t + d + .05); }
 function noiseBurst(d, f, v) { if (!AC) return; const b = AC.createBuffer(1, AC.sampleRate * d, AC.sampleRate), a = b.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = (Math.random() * 2 - 1) * (1 - i / a.length); const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = b; fl.type = 'lowpass'; fl.frequency.value = f; g.gain.value = v; s.connect(fl); fl.connect(g); g.connect(master); s.start(); }
 // ---- Umgebungsgeräusche: Wind, Verkehr, Vögel, Uhr, Schritte im Schnee ----
@@ -328,7 +332,7 @@ function needs() {
 }
 let needT = 0, needWarn = 0;
 function updateNeeds(dt) {
-  if (P.mode === 'title' || P.mode === 'ui') return;
+  if (P.mode === 'title' || P.mode === 'ui' || S.cozy) return;
   S.food = Math.max(0, S.food - dt / 9); S.energy = Math.max(0, S.energy - dt * (P.speed > 7 ? 1 / 5 : 1 / 14));
   needT += dt; if (needT > 1) { needT = 0; needs(); }
   needWarn -= dt; if (needWarn <= 0 && (S.food < 15 || S.energy < 15)) { needWarn = 60; toast(S.food < 15 ? '🍪 Dein Bauch knurrt! Kauf im Wichtel-Markt ein und koch dir zuhause etwas.' : '😪 Du bist müde! Leg dich zuhause ins Bett, sonst wirst du langsam.', 4200); }
@@ -425,11 +429,11 @@ const WMAT = {};
 function throwBall(kind = 'snow', spread = 0) {
   if (P.mode !== 'walk' && P.mode !== 'mission' && P.mode !== 'town') return;
   if (kind === 'snow' && P.mode === 'walk' && S.weapon) { kind = S.weapon; if (kind === 'kanone' && !spread) { throwBall('kanone', .14); throwBall('kanone', -.14); } if (kind === 'werfer' && !spread) { for (const s of [-.24, -.12, .12, .24]) throwBall('werfer', s); } }
-  const yaw = player.rotation.y + spread + (spread === 0 && P.mode === 'walk' ? aimAssist() : 0), m = new THREE.Mesh(ballGeo, kind === 'schlaf' ? GEARMAT.schlaf : kind === 'feder' ? GEARMAT.feder : WFX[kind] && kind !== 'kanone' ? (WMAT[kind] || (WMAT[kind] = new THREE.MeshStandardMaterial({ color: WFX[kind][0], emissive: WFX[kind][0], emissiveIntensity: .6, roughness: .4 }))) : ballMat); m.castShadow = true; m.userData.kind = kind;
+  const yaw = player.rotation.y + spread + (spread === 0 && P.mode === 'walk' && S.aimGuide !== false ? aimAssist() : 0), m = new THREE.Mesh(ballGeo, kind === 'schlaf' ? GEARMAT.schlaf : kind === 'feder' ? GEARMAT.feder : WFX[kind] && kind !== 'kanone' ? (WMAT[kind] || (WMAT[kind] = new THREE.MeshStandardMaterial({ color: WFX[kind][0], emissive: WFX[kind][0], emissiveIntensity: .6, roughness: .4 }))) : ballMat); m.castShadow = true; m.userData.kind = kind;
   m.position.set(P.pos.x + Math.sin(yaw) * .4, P.pos.y + 1.1, P.pos.z + Math.cos(yaw) * .4);
   m.userData.v = new THREE.Vector3(Math.sin(yaw) * 16 + P.vel.x * .5, 5, Math.cos(yaw) * 16 + P.vel.z * .5); m.userData.t = 3; m.userData.kind = kind;
   // Zielhilfe: nächstes Ziel vor dem Wichtel automatisch anvisieren
-  if (P.scene === village) {
+  if (P.scene === village && S.aimGuide !== false) {
     const fw = new THREE.Vector3(Math.sin(CAM.yaw + Math.PI), 0, Math.cos(CAM.yaw + Math.PI)); let best = null, bs = 1e9;
     const cands = targets.map(t => t.userData.root.position.clone().setY(t.userData.root.position.y + 1.6)).concat(npcs.filter(n => n.m.visible).map(n => n.m.position.clone().setY(n.m.position.y + .9))).concat([GANG.boss, ...GANG.men, ...CR.cops, ...MAYOR.guards, ...UP.guards, UP.boss].filter(a => a && !a.caught && a.m.parent).map(a => a.m.position.clone().setY(a.m.position.y + .9))).concat(HELI.m && !HELI.crash ? [HELI.m.position.clone().setY(HELI.m.position.y + 1.3)] : []).concat(SB.on ? SB.bots.filter(x => x.team === 'b' && x.hp > 0).map(x => x.m.position.clone().setY(x.m.position.y + .9)) : []);
     cands.push(...towerAimTargets());
@@ -469,7 +473,7 @@ let near = null;
 function findNear() {
   if (P.mode === 'walk') {
     { const qn = questNpc(); let best = null, bd = 2.6; for (const n of npcs) { const dd = n.m.position.distanceTo(P.pos) - (n.d.n === qn ? 1.2 : 0); if (n.m.visible !== false && dd < bd) { bd = dd; best = n; } } if (best) return { t: 'npc', n: best, label: (best.d.n === qn ? '💬 ' : '') + 'Mit ' + best.d.n + ' reden' }; }
-    { const e = dailyChestNear() || MYSTERIES.near(P.pos) || COUNCIL.near(P.pos) || expansionNear() || huntNear() || treasureNear() || gangNear() || gondelNear() || fwNear() || champNear() || vehNear() || clubNear() || castingNear() || jobNear() || boardNear() || petNear() || showNear() || dorfNear() || treasureNear() || palaceNear() || gangNear() || clueNear() || houseSpotNear() || exploreNear() || sledNear() || snowmanNear() || skateNear() || catNear(); if (e) return e; }
+    { const e = LOST.near(P.pos) || TRANSPORT.near(P.pos) || LIVING.near(P.pos) || dailyChestNear() || MYSTERIES.near(P.pos) || COUNCIL.near(P.pos) || expansionNear() || huntNear() || treasureNear() || gangNear() || gondelNear() || fwNear() || champNear() || vehNear() || clubNear() || castingNear() || jobNear() || boardNear() || petNear() || showNear() || dorfNear() || treasureNear() || palaceNear() || gangNear() || clueNear() || houseSpotNear() || exploreNear() || sledNear() || snowmanNear() || skateNear() || catNear(); if (e) return e; }
     for (const d of V.doors) if (d.job && P.pos.distanceTo(d.pos) < 3.2) return { t: 'door', d, label: INSIDE_JOB[d.id] ? d.name + ' betreten' : (JOBLABEL[d.job] ? d.name + ': ' + JOBLABEL[d.job] : d.name) };
     { let bd = null, bdd = 2.4; for (const d of V.doors) if (!d.job && /^[nh]x?\d/.test(d.id)) { const dd = P.pos.distanceTo(d.pos); if (dd < bdd) { bdd = dd; bd = d; } } if (bd) { const od = NPCS.find(x => x.home === bd.id && !x.stay); return { t: 'visit', d: bd, od, label: od ? '🚪 Bei ' + od.n + ' klopfen' : '🚪 Leeres Haus anschauen' }; } }
     if (S.mobWreck && (Math.hypot(P.pos.x - W.PAD.x, P.pos.z - W.PAD.z) < 5.5 || Math.hypot(P.pos.x - mobil.position.x, P.pos.z - mobil.position.z) < 4.5)) return { t: 'repair', label: '🔧 Wichtelmobil reparieren lassen (20 🍬)' };
@@ -557,6 +561,17 @@ function visitChat() { const o = IN.owner; if (!o) { toast('Hier wohnt gerade ni
   panel(`<h2>☕ ${o.d.n}</h2><p class="say">«${lines[(o.d.n.length + (S.visits.n || 0)) % lines.length]}»</p>${first ? '<p style="font-size:.85rem">☕ +15 % Hunger · 💛 +1 Freundschaft</p>' : '<p style="font-size:.8rem;opacity:.75">Heute warst du schon zu Besuch.</p>'}<button class="btn" data-close>Danke!</button>`);
   if (first) { S.visits[k] = today(); S.visits.n = (S.visits.n || 0) + 1; S.food = Math.min(100, S.food + 15); friendUp(o.d.n, 1); kakaoT = Math.max(kakaoT, 20); sfx('coin'); needs(); save(); } say(o, 'Zum Wohl!'); }
 function exitBuilding() {
+  if (IN?.returnTo) {
+    const from = IN, { room, pos, yaw } = from.returnTo;
+    fade(() => {
+      if (IN !== from) return;
+      from.scene.remove(player); room.scene.add(player);
+      IN = room; P.scene = room.scene; P.mode = 'inside';
+      expansionTeleport(pos, yaw); FX.move(room.scene);
+      from.returnTo = null;
+    });
+    return;
+  }
   if (FU.on) endFurn();
   if (IN && IN.door && IN.door.id === 'markt' && bagN()) { S.bag = {}; sfx('fail'); toast('🚨 Piep piep piep! Du hast nicht bezahlt. Die Sachen bleiben im Laden.', 3800); }
   fade(() => { if (!IN) return; IN.scene.remove(player); village.add(player); P.scene = village; P.mode = 'walk'; const d = IN.door; P.pos.set(d.pos.x, W.H(d.pos.x, d.pos.z), d.pos.z); player.rotation.y = d.ry; CAM.yaw = d.ry + Math.PI; CAM.dist = 7.5; FX.move(village); $('#quest').style.display = ''; IN = null; });
@@ -1039,7 +1054,7 @@ $('#hMenu').onclick = () => {
   const p = panel(`<h2>☰ Pause</h2><h3 style="margin:.2em 0">🌦️ Wettervorhersage</h3>${forecastHtml()}<div class="sw" id="mGfx">Grafik: ${['auto', 'nice', 'fast'].map(g => `<button class="opt ${S.gfx === g ? 'on' : ''}" data-g="${g}">${{ auto: 'Automatisch', nice: 'Schön', fast: 'Schnell' }[g]}</button>`).join('')}</div><button class="btn ghost" id="mCode">💾 Speichercode (für anderes Gerät)</button><div id="mCodeBox"></div><button class="btn" id="mSound">${S.sound ? '🔊 Ton an' : '🔇 Ton aus'}</button><button class="btn" id="mMusic">${S.music ? '🎵 Musik an' : '🎵 Musik aus'}</button><div class="help"><h3>Steuerung</h3><p><b>Handy:</b> Joystick links = laufen (weit drücken = rennen) · Bildschirm wischen = Kamera · ✋ = Aktion · ⤒ = Springen (2x = Doppelsprung, halten = gleiten) · Schneeball-Knopf = werfen</p><p><b>Computer:</b> WASD/Pfeile = laufen · Shift = rennen/schleichen · Maus ziehen = Kamera · Mausrad = Zoom · E = Aktion · Leertaste = Springen (2x = Doppelsprung, gedrückt halten = mit der Mütze gleiten) · F = Schneeball · B = Bauen · M = Karte</p><p><b>Tipp:</b> Über Kisten kommst du auf die Dächer!</p><p><b>Wichtelmobil:</b> lenken & steigen mit Joystick/WASD · ⬇ = sinken · 🚀/Leertaste = Turbo</p></div><a class="btn ghost" href="index.html">Zurück zur Website</a><button class="btn ghost" id="mReset">Spielstand löschen</button><button class="btn" data-close>Weiterspielen</button>`, 'wide');
   $('#mGfx').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; S.gfx = b.dataset.g; save(); toast('Grafik wird neu geladen …'); setTimeout(() => location.reload(), 600); };
   $('#mCode').onclick = () => { const code = btoa(unescape(encodeURIComponent(JSON.stringify(S)))); $('#mCodeBox').innerHTML = `<p style="font-size:.8rem">Kopiere diesen Code und füge ihn auf dem anderen Gerät hier ein:</p><textarea id="mCodeT" style="width:100%;height:70px;font-size:.6rem;border-radius:8px">${code}</textarea><button class="btn ghost" id="mLoad">Code laden</button>`; $('#mLoad').onclick = () => { try { const o = JSON.parse(decodeURIComponent(escape(atob($('#mCodeT').value.trim())))); if (!o || typeof o.xp !== 'number') throw 0; localStorage.setItem(SKEY, JSON.stringify(Object.assign(def(), o))); toast('✅ Spielstand geladen!'); setTimeout(() => location.reload(), 700); } catch (e) { toast('❌ Der Code stimmt nicht.'); } }; };
-  $('#mSound').onclick = () => { S.sound = !S.sound; if (master) master.gain.value = S.sound ? .9 : 0; save(); $('#mSound').textContent = S.sound ? '🔊 Ton an' : '🔇 Ton aus'; };
+  $('#mSound').onclick = () => { S.sound = !S.sound; if (master) master.gain.value = gameVolume(); save(); $('#mSound').textContent = S.sound ? '🔊 Ton an' : '🔇 Ton aus'; };
   $('#mMusic').onclick = () => { S.music = !S.music; if (musicGain) musicGain.gain.value = S.music ? .12 : 0; save(); $('#mMusic').textContent = S.music ? '🎵 Musik an' : '🎵 Musik aus'; };
   $('#mReset').onclick = () => { if ($('#mReset').dataset.sure) { localStorage.removeItem(SKEY); location.reload(); } else { $('#mReset').dataset.sure = 1; $('#mReset').textContent = 'Wirklich? Nochmal tippen'; } };
 };
@@ -1553,7 +1568,7 @@ function mobDamage(n, m, why) {
 }
 function mobEffects(dt, m) {
   CRASH.cd -= dt; const h = mobHP(); hpBar();
-  if (CRASH.shake > 0) { CRASH.shake -= dt * 2; camera.position.x += (Math.random() - .5) * CRASH.shake * .6; camera.position.y += (Math.random() - .5) * CRASH.shake * .6; }
+  if (CRASH.shake > 0 && S.motion !== false) { CRASH.shake -= dt * 2; camera.position.x += (Math.random() - .5) * CRASH.shake * .6; camera.position.y += (Math.random() - .5) * CRASH.shake * .6; }
   if (!m) return;
   if (h <= 60 && Math.random() < dt * (h <= 30 ? 30 : 12)) FX.emit(m.position.clone().setY(m.position.y + .8), 1, { speed: .6, life: 1.8, size: .9, color: 0x3a3a3a, grav: -1.5 });
   if (h <= 30) { if (Math.random() < dt * 40) FX.emit(m.position.clone().setY(m.position.y + .6), 1, { speed: 1, life: .5, size: .6, glow: 1, color: Math.random() < .5 ? 0xff6a20 : 0xffd040, grav: -3 });
@@ -2153,8 +2168,28 @@ function buildDorf(d) { const I = DORF_INFO[d.id], cx = d.x, cz = d.z, gy = x =>
   residents.forEach((n, i) => { const a = i / residents.length * Math.PI * 2, r = i < 5 ? 8 : 34, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; const ac = mkActor({ coat: ['coatRed', 'coatGreen', 'coatBlue'][i % 3], hat: [0xc4161c, 0x2f8a4e, 0x2a6ad8, 0xd8a62a, 0x5a3a24][i % 5], beard: i % 2 === 0 }, x, z, { name: n, dorf: d, ph: a, patrol: r, say: I.say }); DORF_NPC.push(ac); });
 }
 const DORFX = [];
-function updateDorfer(dt) { for (const f of DORFX) f(T); const nacht = PHASE === 'nacht'; for (const a of DORF_NPC) { a.m.visible = P.pos.distanceToSquared(a.m.position) < 145 ** 2 && (!nacht || a.patrol === 8); if (!a.m.visible || P.pos.distanceToSquared(a.m.position) > 90 ** 2) continue; const near = P.pos.distanceTo(a.m.position) < 3; if (near) { a.spd = 0; a.m.rotation.y = Math.atan2(P.pos.x - a.m.position.x, P.pos.z - a.m.position.z); } else { a.ph += dt * .12; const r = a.patrol + Math.sin(a.ph * 3) * 2; moveA(a, a.dorf.x + Math.cos(a.ph) * r, a.dorf.z + Math.sin(a.ph) * r, 1.6, dt); } tickA(a, dt, { talk: near }); } }
-function dorfNear() { if (P.scene !== village) return null; for (const a of DORF_NPC) if (a.m.visible && P.pos.distanceTo(a.m.position) < 2.2) return { t: 'hspot', s: { fn: () => { if (mayorLv() >= 5 && !S.mayorDown && !(S.allies || []).includes(a.name)) { dorfRecruitHook(a); return; } sayA(a, a.say[Math.floor(Math.random() * a.say.length)], 4); S.visited = S.visited || []; if (!S.visited.includes(a.dorf.id)) { S.visited.push(a.dorf.id); addXP(30); addCandy(10); toast('🗺️ Neues Dorf entdeckt: ' + a.dorf.n + '! +30 XP, +10 🍬', 3500); save(); } } }, label: '💬 Mit ' + a.name + ' reden' }; return null; }
+function updateDorfer(dt) {
+  for (const f of DORFX) f(T);
+  for (const a of DORF_NPC) {
+    const distance = P.pos.distanceToSquared(a.m.position);
+    if (distance > 145 ** 2) { a.m.visible = false; a.awake = false; continue; }
+    const plan = LIVING.schedule(a);
+    if (plan.asleep) { a.m.visible = false; a.awake = false; a.m.position.copy(plan.pos); continue; }
+    if (!a.awake) a.m.position.copy(plan.pos);
+    a.awake = true;
+    a.m.visible = true;
+    if (distance > 95 ** 2) continue;
+    const near = P.pos.distanceToSquared(a.m.position) < 3 ** 2 && P.mode === 'walk';
+    if (near) { a.spd = 0; a.m.rotation.y = Math.atan2(P.pos.x - a.m.position.x, P.pos.z - a.m.position.z); }
+    else {
+      const dest = plan.pos;
+      if (a.m.position.distanceToSquared(dest) > .5) moveA(a, dest.x, dest.z, 2.3, dt);
+      else a.spd = 0;
+    }
+    tickA(a, dt, { talk: near });
+  }
+}
+function dorfNear() { if (P.scene !== village) return null; for (const a of DORF_NPC) if (a.m.visible && P.pos.distanceTo(a.m.position) < 2.2) return { t: 'hspot', s: { fn: () => { if (mayorLv() >= 5 && !S.mayorDown && !(S.allies || []).includes(a.name)) { dorfRecruitHook(a); return; } sayA(a, a.say[Math.floor(Math.random() * a.say.length)], 4); S.visited = S.visited || []; if (!S.visited.includes(a.dorf.id)) { S.visited.push(a.dorf.id); addXP(30); addCandy(10); toast('🗺️ Neues Dorf entdeckt: ' + a.dorf.n + '! +30 XP, +10 🍬', 3500); save(); } LIVING.resident(a); } }, label: '💬 Mit ' + a.name + ' reden' }; return null; }
 function dorfRecruitHook(a) { if (recruit(a.name)) sayA(a, 'Gegen Bommel? Ich bin dabei!', 4); }
 function dorfladenPanel(d) { const dn = W.DORFER.find(x => x.id === d.dorf); const items = { tannenbach: [['holzpferd', '🐴 Holzpferd (für dein Haus)', 30, 'm'], ['kakao', '☕ Bergkakao', 3, 'e', 10, 20]], eisfels: [['schlitt', '⛸️ Profi-Schlittschuhe', 60, 's'], ['glace', '🍦 Gletscher-Glace', 4, 'e', 15, 15]], lichterhof: [['laterne', '🏮 Laterne (für dein Haus)', 25, 'm'], ['lebkuchen', '🍪 Lebkuchen', 3, 'e', 20, 5]], gipfelhof: [['ovo', '🥛 Ovomaltine', 5, 'e', 12, 24]], sonnental: [['brezel', '🥨 Riesenbrezel', 5, 'e', 28, 6]] }[d.dorf];
   const p = panel(`<h2>🛒 Dorfladen ${dn.n}</h2><p class="say">«Grüezi! Das gibt es nur bei uns in ${dn.n}.»</p><div class="shop">${items.map((it, i) => `<button class="buy" data-i="${i}">${it[1]} · ${it[2]} 🍬</button>`).join('')}</div><button class="btn ghost" data-close>Tschüss</button>`);
@@ -2263,7 +2298,7 @@ function petMesh(k) { const g = new THREE.Group(), M = c => new THREE.MeshStanda
   const tail = add(new THREE.CylinderGeometry(.02, .04, .3 * big, 6), m, 0, .5 * big, -.32 * big); tail.rotation.x = -.8; g.userData.tail = tail; if (k === 'rentier') add(new THREE.SphereGeometry(.05, 8, 6), new THREE.MeshStandardMaterial({ color: 0xff2020, emissive: 0xff0000, emissiveIntensity: 1.5 }), 0, .55 * big, .52 * big); return g; }
 function petRefresh() { if (PET.m) { if (PET.m.parent) PET.m.parent.remove(PET.m); PET.m = null; } if (!S.pet) return; PET.kind = S.pet; PET.m = petMesh(S.pet); PET.m.position.copy(P.pos).add(new THREE.Vector3(1.5, 0, 1.5)); (P.scene || village).add(PET.m); if (S.petFood === undefined) S.petFood = 100; }
 function updatePet(dt) { if (!S.pet) return; if (!PET.m || PET.kind !== S.pet) petRefresh(); const m = PET.m; if (m.parent !== P.scene) { if (m.parent) m.parent.remove(m); P.scene.add(m); m.position.copy(P.pos).add(new THREE.Vector3(1.2, 0, 1.2)); }
-  S.petFood = Math.max(0, (S.petFood || 0) - dt / 25); const hungry = S.petFood < 20; const tgt = P.pos.clone().add(new THREE.Vector3(Math.sin(player.rotation.y + 2.4) * 1.6, 0, Math.cos(player.rotation.y + 2.4) * 1.6)); const d = tgt.clone().sub(m.position).setY(0), l = d.length();
+  S.petFood = Math.max(0, (S.petFood || 0) - dt / 25); const hungry = S.petFood < 20; const bed = S.life?.petBed; const tgt = bed && IN?.door.id === bed.room && P.scene === IN.scene && isNight() && !(PET.followUntil > T) ? new THREE.Vector3(bed.x, bed.y, bed.z) : P.pos.clone().add(new THREE.Vector3(Math.sin(player.rotation.y + 2.4) * 1.6, 0, Math.cos(player.rotation.y + 2.4) * 1.6)); const d = tgt.clone().sub(m.position).setY(0), l = d.length();
   let sp = 0; if (l > .4) { sp = Math.min(l * 2.5, l > 8 ? 12 : 6) * (hungry ? .6 : 1); m.position.addScaledVector(d.normalize(), Math.min(l, sp * dt)); m.rotation.y = Math.atan2(d.x, d.z); } if (l > 25) m.position.copy(tgt);
   const gy = P.scene === village ? W.H(m.position.x, m.position.z) : (P.scene === (IN && IN.scene) ? supportY(P.pos, IN.colliders, IN.circles, 0) : m.position.y); PET.t += dt * (sp > .5 ? 10 : 2); PET.hop = Math.max(0, PET.hop - dt);
   m.position.y = gy + (PET.kind === 'pinguin' ? Math.abs(Math.sin(PET.t)) * .05 : 0) + (PET.hop > 0 ? Math.sin(PET.hop * Math.PI) * .5 : 0); const u = m.userData;
@@ -2469,16 +2504,16 @@ function updateFW(dt) { for (const f of FW.list) { f.t -= dt; if (f.k === 'vulka
   FW.list = FW.list.filter(f => f.t > 0); }
 // ================= Fotomodus =================
 function photoMode() { closePanel(); const hud = [...document.querySelectorAll('body > *:not(canvas):not(#photoBar)')].filter(e => e.style.display !== 'none' && getComputedStyle(e).position === 'fixed' || e.id === 'hud'); hud.forEach(e => { e.dataset.ph = e.style.visibility; e.style.visibility = 'hidden'; }); const bar = document.createElement('div'); bar.id = 'photoBar'; bar.style.cssText = 'position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:70;display:flex;gap:10px'; bar.innerHTML = '<button class="btn" id="phSnap">📸 Foto speichern</button><button class="btn ghost" id="phOut">✖️ Zurück</button>'; document.body.appendChild(bar);
-  $('#phSnap').onclick = () => { renderer.render(P.scene === village ? village : P.scene, camera); const url = renderer.domElement.toDataURL('image/jpeg', .92); const a = document.createElement('a'); a.href = url; a.download = 'wichtel-foto.jpg'; a.click(); sfx('coin'); };
+  $('#phSnap').onclick = () => { renderer.render(P.scene === village ? village : P.scene, camera); LIVING.addPhoto(renderer.domElement); const url = renderer.domElement.toDataURL('image/jpeg', .92); const a = document.createElement('a'); a.href = url; a.download = 'wichtel-foto.jpg'; a.click(); sfx('coin'); };
   $('#phOut').onclick = () => { bar.remove(); hud.forEach(e => e.style.visibility = e.dataset.ph || ''); }; }
 
 buildGondel(); setTimeout(fwBtn, 800);
 
 // ================= Übersicht: ein Menü-Knopf statt vieler =================
 function quickBtn() { if ($('#quickBtn')) return; const b = document.createElement('button'); b.id = 'quickBtn'; b.className = 'card icon'; b.textContent = '⭐'; b.setAttribute('aria-label', 'Mehr'); b.style.cssText = 'position:fixed;right:14px;bottom:150px;z-index:25;width:54px;height:54px;border-radius:50%;font-size:1.5rem'; document.body.appendChild(b); b.onclick = quickMenu; }
-function quickMenu() { if (P.mode === 'ui') return; const it = [['map', '🗺️ Karte'], ['schatz', '📜 Schatzbuch'], ['ideen', '🧭 Was kann ich machen?']]; if (S.mayorDown) it.push(['mayor', '👑 Bürgermeisterbüro']); if (S.phone) it.push(['phone', '📱 Handy']); if (S.pw && POWERS.some(w => w[4] && S.pw[w[0]])) it.push(['pow', '⚡ Superkräfte']); if (Object.values(S.fw || {}).some(n => n > 0)) it.push(['fw', '🎆 Feuerwerk zünden']); if (S.pet) it.push(['pet', '🐾 Haustier-Fähigkeit']); it.push(['zeit', '⏩ Zeit vorspulen'], ['ach', '🏆 Erfolge'], ['save', '💾 Spielstand sichern'], ['restart', '🔄 Neues Spiel beginnen'], ['voices', '🗣️ Stimmen ' + (S.voices ? 'ausschalten' : 'einschalten')]);
+function quickMenu() { if (P.mode === 'ui') return; const it = [['map', '🗺️ Karte'], ['schatz', '📜 Schatzbuch'], ['leben', '🏡 Wichtelleben'], ['einst', '⚙️ Einstellungen'], ['st', '💾 Spielstände'], ['ideen', '🧭 Was kann ich machen?']]; if (S.mayorDown) it.push(['mayor', '👑 Bürgermeisterbüro']); if (S.phone) it.push(['phone', '📱 Handy']); if (S.pw && POWERS.some(w => w[4] && S.pw[w[0]])) it.push(['pow', '⚡ Superkräfte']); if (Object.values(S.fw || {}).some(n => n > 0)) it.push(['fw', '🎆 Feuerwerk zünden']); if (S.pet) it.push(['pet', '🐾 Haustier-Fähigkeit']); it.push(['zeit', '⏩ Zeit vorspulen'], ['ach', '🏆 Erfolge'], ['save', '💾 Spielstand sichern'], ['restart', '🔄 Neues Spiel beginnen'], ['voices', '🗣️ Stimmen ' + (S.voices ? 'ausschalten' : 'einschalten')]);
   const p = panel(`<h2>⭐ Menü</h2><div class="shop">${it.map(([k, n]) => `<button class="buy" data-q="${k}">${n}</button>`).join('')}</div><button class="btn ghost" data-close>Zu</button>`);
-  p.addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; const k = b.dataset.q; if (k !== 'ideen' && k !== 'ach' && k !== 'phone' && k !== 'pow' && k !== 'zeit') closePanel(); ({ zeit: timePanel, map: () => toggleMap(), schatz: huntPanel, ideen: ideasPanel, phone: () => { closePanel(); phoneOpen(); }, pow: () => { closePanel(); powMenu(); }, fw: fwLaunch, pet: petSkill, ach: achPanel, save: exportSave, restart: () => saveChangePanel(false), mayor: mayorEstatePanel, voices: toggleVoices })[k](); }); }
+  p.addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; const k = b.dataset.q; if (k !== 'ideen' && k !== 'ach' && k !== 'phone' && k !== 'pow' && k !== 'zeit') closePanel(); ({ zeit: timePanel, map: () => toggleMap(), schatz: huntPanel, leben: LIVING.overview, einst: lifeSettings, st: saveProfilesPanel, ideen: ideasPanel, phone: () => { closePanel(); phoneOpen(); }, pow: () => { closePanel(); powMenu(); }, fw: fwLaunch, pet: petSkill, ach: achPanel, save: exportSave, restart: () => saveChangePanel(false), mayor: mayorEstatePanel, voices: toggleVoices })[k](); }); }
 function timePanel() { const p = panel(`<h2>⏩ Zeit vorspulen</h2><p>Jetzt ist es ${String(Math.floor(gameHour())).padStart(2, '0')}:${String(Math.floor(gameHour() % 1 * 60)).padStart(2, '0')} Uhr.</p><div class="shop">${[[7, '🌅 Morgen (7:00)'], [12, '☀️ Mittag (12:00)'], [17, '🌇 Abend (17:00)'], [22, '🌙 Nacht (22:00)'], [1, '🌌 Mitternacht (1:00)']].map(([h, n]) => `<button class="buy" data-h="${h}">${n}</button>`).join('')}</div><button class="btn ghost" data-close>Zu</button>`);
   p.addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (!b) return; const h = +b.dataset.h; closePanel(); fade(() => { dayT = (((h - 6) % 24 + 24) % 24) / 24 + .001; S.dayT = dayT; }); toast('⏩ Die Zeit fliegt … jetzt ist es ' + h + ':00 Uhr.', 2500); save(); }); }
 function exportSave() { const blob = new Blob([JSON.stringify(S)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'wichtel3d-spielstand-' + today() + '.json'; a.click(); toast('💾 Spielstand als Datei gespeichert.', 2500); }
@@ -2497,14 +2532,33 @@ function ideas() { const L = [], add = (ok, t) => { if (ok) L.push(t); };
 function ideasPanel() { const L = ideas(); panel(`<h2>🧭 Was kann ich machen?</h2><p style="line-height:1.6">${L.length ? L.join('<br>') : 'Du hast fast alles geschafft! 🎉'}</p><button class="btn" data-close>Los!</button>`); }
 // ================= Grosse Weltkarte =================
 let MAPZ = 0;
-const MAPPLACES = () => [[NEU.mall, '🏬 Nordstern'], [NEU.bank, '🏦 Bank'], [NEU.polizei, '🚓 Polizei'], [NEU.juwelier, '💎 Juwelier'], [new THREE.Vector3(86, 0, 138), '👷 Baufirma'], [new THREE.Vector3(-36, 0, 162), '🎯 Waffen'], [PALACE, '🎩 Palast'], [SCHATZHAUS, '🗺️ Schatzsucher'], [GONDEL.a, '🚡 Seilbahn'], [GONDEL.b, '🏔️ Gipfel'], [JOB.board, '💼 Jobs'], [TREAS.oldTree, '🌲 Riesentanne'], ...W.DORFER.map(d => [new THREE.Vector3(d.x, 0, d.z), '🏘️ ' + d.n]), [SKIPASS.start, '⛷️ Skigebiet'], ...COUNCIL.map(), ...GLACIER_LANDMARKS.map(site => [glacierPoint(site.x, site.z), site.name]), ...WINTER_PLOTS.map(p => [p.sign.position, S.winterPlots?.[p.id] ? '🏡' : '▫']), ...(S.hideKnown ? [[HIDEOUT, '🦹 Versteck']] : []), ...ESTATES.filter(e => (S.estates || []).includes(e.id)).map(e => [new THREE.Vector3(e.x, 0, e.z), '🏡 Dein Haus'])];
+const MAPPLACES = () => [[NEU.mall, '🏬 Nordstern'], [NEU.bank, '🏦 Bank'], [NEU.polizei, '🚓 Polizei'], [NEU.juwelier, '💎 Juwelier'], [new THREE.Vector3(86, 0, 138), '👷 Baufirma'], [new THREE.Vector3(-36, 0, 162), '🎯 Waffen'], [PALACE, '🎩 Palast'], [SCHATZHAUS, '🗺️ Schatzsucher'], [GONDEL.a, '🚡 Seilbahn'], [GONDEL.b, '🏔️ Gipfel'], [JOB.board, '💼 Jobs'], [TREAS.oldTree, '🌲 Riesentanne'], ...W.DORFER.map(d => [new THREE.Vector3(d.x, 0, d.z), '🏘️ ' + d.n]), [SKIPASS.start, '⛷️ Skigebiet'], ...LIVING.map(), ...LOST.map(), ...TRANSPORT.map(), ...COUNCIL.map(), ...GLACIER_LANDMARKS.map(site => [glacierPoint(site.x, site.z), site.name]), ...WINTER_PLOTS.map(p => [p.sign.position, S.winterPlots?.[p.id] ? '🏡' : '▫']), ...(S.hideKnown ? [[HIDEOUT, '🦹 Versteck']] : []), ...ESTATES.filter(e => (S.estates || []).includes(e.id)).map(e => [new THREE.Vector3(e.x, 0, e.z), '🏡 Dein Haus'])];
+const MAP_FILTERS = [['towns', 'Dörfer und Rathaus'], ['travel', 'Verkehr und Freizeit'], ['services', 'Läden und Gebäude'], ['secrets', 'Schätze und Spuren']];
+function mapFilters() {
+  const prefs = S.mapFilters ||= {};
+  const p = panel(`<h2>🗺️ Kartenfilter</h2><div class="shop">${MAP_FILTERS.map(([id, label]) => `<button class="buy" data-filter="${id}" aria-pressed="${prefs[id] !== false}">${label} · ${prefs[id] !== false ? 'anzeigen' : 'ausgeblendet'}</button>`).join('')}</div><button class="btn ghost" data-back>Zu den Einstellungen</button><button class="btn ghost" data-close>Schliessen</button>`);
+  p.querySelector('[data-back]').onclick = lifeSettings;
+  p.addEventListener('click', e => {
+    const id = e.target.closest('[data-filter]')?.dataset.filter;
+    if (!MAP_FILTERS.some(([filter]) => filter === id)) return;
+    prefs[id] = prefs[id] === false;
+    save(); mapFilters();
+  });
+}
+function mapPlaceVisible(name) {
+  if (/Meine Markierung/.test(name)) return true;
+  const group = /🏘️|Rathaus/.test(name) ? 'towns' :
+    /Leuchtturm|Hafen|Flugplatz|Seilbahn|Sportplatz|Skigebiet|Bergwacht|Sesselbahn|Haltestelle|Brücke/.test(name) ? 'travel' :
+    /Schatz|Labyrinth|Gletscher|Versteck|Frosttor|Kristallfeld|Riesentanne|Eisseen|Windbogen|Wachturm/.test(name) ? 'secrets' : 'services';
+  return S.mapFilters?.[group] !== false;
+}
 function drawWorldMap() { const c = $('#mapc'), x = c.getContext('2d'), R = W.WORLD_RADIUS, s = c.width / (2 * R), tx = v => (v + R) * s; x.fillStyle = '#dfe8f2'; x.fillRect(0, 0, c.width, c.height);
   const g = x.createRadialGradient(tx(0), tx(0), 160 * s, tx(0), tx(0), (R - 20) * s); g.addColorStop(0, '#e9f1fb'); g.addColorStop(1, '#a8b4c4'); x.fillStyle = g; x.beginPath(); x.arc(tx(0), tx(0), (R - 15) * s, 0, 7); x.fill();
   x.strokeStyle = '#c8b89a'; x.lineWidth = 14 * s; for (const d of W.DORFER) { x.beginPath(); x.moveTo(tx(Math.cos(d.a) * 140), tx(Math.sin(d.a) * 140)); x.lineTo(tx(d.x), tx(d.z)); x.stroke(); x.fillStyle = '#eef4fb'; x.beginPath(); x.arc(tx(d.x), tx(d.z), d.R * s, 0, 7); x.fill(); }
   x.fillStyle = '#eef4fb'; x.beginPath(); x.arc(tx(0), tx(0), 150 * s, 0, 7); x.fill(); x.fillStyle = '#9ac0dc'; x.beginPath(); x.arc(tx(W.LAKE.x), tx(W.LAKE.z), W.LAKE.r * s, 0, 7); x.fill();
   x.fillStyle = '#c9cfd8'; for (const d of V.doors) if (Number.isFinite(d.x) && Number.isFinite(d.z) && Math.hypot(d.x, d.z) < 120) { x.fillRect(tx(d.x) - 2, tx(d.z) - 2, 5, 5); }
   x.strokeStyle = '#555'; x.lineWidth = 1.5; x.setLineDash([4, 4]); x.beginPath(); x.moveTo(tx(GONDEL.a.x), tx(GONDEL.a.z)); x.lineTo(tx(GONDEL.b.x), tx(GONDEL.b.z)); x.stroke(); x.setLineDash([]);
-  x.font = 'bold 15px system-ui'; x.textAlign = 'center'; for (const [p, n] of MAPPLACES()) { if (!p) continue; x.fillStyle = '#1a2440'; x.beginPath(); x.arc(tx(p.x), tx(p.z), 4, 0, 7); x.fill(); x.fillText(n, tx(p.x), tx(p.z) - 8); }
+  x.font = 'bold 15px system-ui'; x.textAlign = 'center'; for (const [p, n] of MAPPLACES()) { if (!p || !mapPlaceVisible(n)) continue; x.fillStyle = '#1a2440'; x.beginPath(); x.arc(tx(p.x), tx(p.z), 4, 0, 7); x.fill(); x.fillText(n, tx(p.x), tx(p.z) - 8); }
   x.fillStyle = '#2f8a4e'; x.fillText('🎄 Wichteldorf', tx(0), tx(0) + 4);
   for (const c2 of CR.cops) { x.fillStyle = '#2a5ad8'; x.beginPath(); x.arc(tx(c2.m.position.x), tx(c2.m.position.z), 4, 0, 7); x.fill(); }
   x.save(); x.translate(tx(P.pos.x), tx(P.pos.z)); x.rotate(-player.rotation.y + Math.PI); x.fillStyle = '#ff2a2a'; x.beginPath(); x.moveTo(0, -11); x.lineTo(7, 8); x.lineTo(-7, 8); x.closePath(); x.fill(); x.restore();
@@ -2908,15 +2962,16 @@ if (S.build) setTimeout(() => { if (S.build && !HX.site) makeSite(); }, 0);
 
 // ================= Schneeballschlacht im Team (Dorfplatz) =================
 const SB = { on: false, bots: [], balls: [], t: 0, php: 5, el: null };
-function sbStart() {
-  if (SB.on || P.mode !== 'walk') return; SB.on = true; SB.t = 120; SB.php = 5; SB.bots = []; SB.balls = []; if (GEAR.riding) toggleRide(); if (WOOD.carry) dropLog();
-  const mk = (team, i) => { const m = MD.makeWichtel({ coat: team === 'r' ? 'coatRed' : 'coatBlue', hat: team === 'r' ? 0xc4161c : 0x2a6ad8, beard: i === 1, female: i === 2 }); const a = (team === 'r' ? Math.PI * .5 : -Math.PI * .5) + (i - 1) * .5; const x = Math.cos(a) * 15, z = Math.sin(a) * 15; m.position.set(x, W.H(x, z), z); village.add(m); return { m, team, hp: 3, cd: 1.5 + Math.random() * 2, tgt: null, goal: null, hitT: 0, name: (team === 'r' ? ['Flocki', 'Pips', 'Linus'] : ['Max', 'Zeno', 'Hugo'])[i] }; };
+function sbStart(center = new THREE.Vector3(), onResult = null) {
+  if (SB.on || P.mode !== 'walk') return; SB.on = true; SB.center = center; SB.onResult = onResult; SB.t = 120; SB.php = 5; SB.bots = []; SB.balls = []; if (GEAR.riding) toggleRide(); if (WOOD.carry) dropLog();
+  const mk = (team, i) => { const m = MD.makeWichtel({ coat: team === 'r' ? 'coatRed' : 'coatBlue', hat: team === 'r' ? 0xc4161c : 0x2a6ad8, beard: i === 1, female: i === 2 }); const a = (team === 'r' ? Math.PI * .5 : -Math.PI * .5) + (i - 1) * .5; const x = SB.center.x + Math.cos(a) * 15, z = SB.center.z + Math.sin(a) * 15; m.position.set(x, W.H(x, z), z); village.add(m); return { m, team, hp: 3, cd: 1.5 + Math.random() * 2, tgt: null, goal: null, hitT: 0, name: (team === 'r' ? ['Flocki', 'Pips', 'Linus'] : ['Max', 'Zeno', 'Hugo'])[i] }; };
   for (let i = 0; i < 2; i++) SB.bots.push(mk('r', i)); for (let i = 0; i < 3; i++) SB.bots.push(mk('b', i));
-  P.pos.set(0, W.H(0, 15), 15); P.vel.set(0, 0, 0); CAM.yaw = 0;
+  P.pos.set(center.x, W.H(center.x, center.z + 15), center.z + 15); P.vel.set(0, 0, 0); CAM.yaw = 0;
   SB.el = document.createElement('div'); SB.el.style.cssText = 'position:fixed;top:calc(env(safe-area-inset-top) + 64px);left:50%;transform:translateX(-50%);background:#0b1430cc;color:#fff;padding:6px 14px;border-radius:14px;font:700 .9rem system-ui;z-index:30;pointer-events:none;text-align:center'; document.body.appendChild(SB.el);
-  sfx('bell'); toast('❄️ Schneeballschlacht! Team Rot (du) gegen Team Blau. Triff jeden Blauen 3-mal! Der Weihnachtsbaum ist deine Deckung.', 5000);
+  sfx('bell'); toast('❄️ Schneeballschlacht! Team Rot (du) gegen Team Blau. Triff jeden Blauen dreimal!', 5000);
 }
 function sbEnd(win) {
+  const result = SB.onResult; SB.onResult = null; result?.(win === true);
   if (CHAMP.sb) { CHAMP.sb = 0; if (win) setTimeout(() => cupWin('sb', 'Schneeball-Turnier'), 1500); }
   SB.on = false; SB.bots.forEach(b => village.remove(b.m)); SB.balls.forEach(b => village.remove(b.m)); SB.bots = []; SB.balls = []; if (SB.el) SB.el.remove(); SB.el = null;
   if (win) { const r = 35 + Math.round(SB.php * 5); addCandy(r); addXP(r); S.sbWins = (S.sbWins || 0) + 1; fireworks(); sfx('rank'); toast('🏆 Team Rot gewinnt! +' + r + ' 🍬', 4500); } else { sfx('fail'); toast(win === null ? '⏱ Zeit um! Unentschieden.' : '❄️ Du bist raus! Team Blau gewinnt. Nochmal?', 4000); } save();
@@ -2929,7 +2984,7 @@ function updateSB(dt) {
     const foes = b.team === 'b' ? alive('r').concat(SB.php > 0 ? [me] : []) : alive('b'); if (!foes.length) continue;
     const tg = foes.reduce((a, c) => c.m.position.distanceTo(m.position) < a.m.position.distanceTo(m.position) ? c : a);
     const d = tg.m.position.distanceTo(m.position);
-    if (!b.goal || m.position.distanceTo(b.goal) < 1 || Math.random() < dt * .3) { const side = b.team === 'b' ? -1 : 1, a = Math.random() * Math.PI - Math.PI / 2 + (side > 0 ? Math.PI / 2 : -Math.PI / 2), r = 8 + Math.random() * 9; b.goal = new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r); if (d > 16) b.goal.lerp(tg.m.position, .5); }
+    if (!b.goal || m.position.distanceTo(b.goal) < 1 || Math.random() < dt * .3) { const side = b.team === 'b' ? -1 : 1, a = Math.random() * Math.PI - Math.PI / 2 + (side > 0 ? Math.PI / 2 : -Math.PI / 2), r = 8 + Math.random() * 9; b.goal = new THREE.Vector3(SB.center.x + Math.cos(a) * r, 0, SB.center.z + Math.sin(a) * r); if (d > 16) b.goal.lerp(tg.m.position, .5); }
     const to = b.goal.clone().sub(m.position); to.y = 0; const l = to.length(); let sp = 0; if (b.hitT > 0) b.hitT -= dt; else if (l > .5) { to.multiplyScalar(1 / l); sp = 3.2; m.position.addScaledVector(to, sp * dt); collide(m.position, colliders, circles, .4); }
     m.position.y = W.H(m.position.x, m.position.z); const fa = Math.atan2(tg.m.position.x - m.position.x, tg.m.position.z - m.position.z); m.rotation.y = sp > 0 && d > 12 ? Math.atan2(to.x, to.z) : fa;
     b.cd -= dt; if (b.cd <= 0 && d < 22) { b.cd = 1.6 + Math.random() * 1.6; sbThrow(b, tg.m.position.clone().setY(tg.m.position.y + .9), tg.me ? 3.2 : 4); }
@@ -3107,7 +3162,8 @@ QUEST = { ev: questEvent };
 
 function restartBackup() {
   try {
-    const old = JSON.parse(localStorage.getItem(BACKUP_KEY));
+    const slot = storedProfiles().active || 'A';
+    const old = JSON.parse(localStorage.getItem(slot === 'A' ? BACKUP_KEY : BACKUP_KEY + '_' + slot));
     return old && typeof old === 'object' && typeof old.name === 'string' && old.name ? old : null;
   } catch { return null; }
 }
@@ -3122,7 +3178,8 @@ function saveChangePanel(restore) {
     if (changingSave) return;
     const next = previous || { gfx: S.gfx, sound: S.sound, music: S.music, voices: S.voices, coat: S.coat, hat: S.hat };
     try {
-      if (S.name) localStorage.setItem(BACKUP_KEY, JSON.stringify(S));
+      const slot = storedProfiles().active || 'A';
+      if (S.name) localStorage.setItem(slot === 'A' ? BACKUP_KEY : BACKUP_KEY + '_' + slot, JSON.stringify(S));
       localStorage.setItem(SKEY, JSON.stringify(next));
       changingSave = true;
       location.reload();
@@ -3132,8 +3189,60 @@ function saveChangePanel(restore) {
   };
 }
 
+const PROFILE_KEY = 'wl3d_profiles';
+function storedProfiles() {
+  try { return JSON.parse(localStorage.getItem(PROFILE_KEY)) || { active: 'A', slots: {} }; }
+  catch { return { active: 'A', slots: {} }; }
+}
+function saveProfilesPanel() {
+  const data = storedProfiles(), active = data.active || 'A';
+  const labels = { A: 'Hauptspiel', B: 'Zweites Leben', C: 'Testspiel' };
+  const safeText = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const p = panel(`<h2>💾 Spielstände</h2><p>Der aktuelle Stand wird beim Wechsel gesichert.</p><div class="shop">${Object.entries(labels).map(([id, label]) => `<button class="buy" data-slot="${id}" ${id === active ? 'disabled' : ''}>${label}<small>${id === active ? 'Aktiv · ' + safeText(S.name || 'neu') : safeText(data.slots?.[id]?.name || 'Leerer Spielstand')}</small></button>`).join('')}</div><button class="btn ghost" data-close>Zurück</button>`);
+  p.addEventListener('click', e => {
+    const id = e.target.closest('[data-slot]')?.dataset.slot;
+    if (!['A', 'B', 'C'].includes(id) || id === active || changingSave) return;
+    try {
+      const next = data.slots?.[id] || { gfx: S.gfx, music: S.music, sound: S.sound, motion: S.motion, textLarge: S.textLarge, aimGuide: S.aimGuide };
+      localStorage.setItem(PROFILE_KEY, JSON.stringify({ active: id, slots: { ...data.slots, [active]: S } }));
+      localStorage.setItem(SKEY, JSON.stringify(next));
+      changingSave = true;
+      location.reload();
+    } catch {
+      try { localStorage.setItem(PROFILE_KEY, JSON.stringify(data)); } catch { }
+      toast('Der Browser konnte den Wechsel nicht speichern.');
+    }
+  });
+}
+function applyLifeSettings() {
+  document.body.classList.toggle('life-large-text', Boolean(S.textLarge));
+  document.body.classList.toggle('life-big-touch', Boolean(S.bigTouch));
+  document.body.classList.toggle('life-left-touch', Boolean(S.leftTouch));
+}
+function lifeSettings() {
+  const settings = [
+    ['cozy', 'Gemütlicher Modus', Boolean(S.cozy)], ['aimGuide', 'Zielhilfe', S.aimGuide !== false],
+    ['textLarge', 'Grössere Schrift', Boolean(S.textLarge)], ['cameraNear', 'Nähere Kamera', Boolean(S.cameraNear)], ['motion', 'Blitze und Kamerawackeln', S.motion !== false],
+    ['bigTouch', 'Grössere Handy-Tasten', Boolean(S.bigTouch)], ['leftTouch', 'Aktionstasten links', Boolean(S.leftTouch)]
+  ];
+  const p = panel(`<h2>⚙️ Einstellungen</h2><p>Der gemütliche Modus pausiert den normalen Hunger- und Energieverbrauch.</p><div class="shop">${settings.map(([id, label, on]) => `<button class="buy" data-setting="${id}" aria-pressed="${on}">${label} · ${on ? 'an' : 'aus'}</button>`).join('')}</div><p><label>Lautstärke <input data-volume type="range" min="0" max="100" value="${Math.round((S.volume ?? 1) * 100)}"></label></p><button class="btn ghost" data-map-settings>Kartenfilter</button><button class="btn ghost" data-close>Schliessen</button>`);
+  p.querySelector('[data-map-settings]').onclick = mapFilters;
+  p.querySelector('[data-volume]').oninput = e => { S.volume = +e.target.value / 100; if (master) master.gain.value = gameVolume(); save(); };
+  p.addEventListener('click', e => {
+    const id = e.target.closest('[data-setting]')?.dataset.setting;
+    const setting = settings.find(row => row[0] === id);
+    if (!setting) return;
+    S[id] = !setting[2];
+    applyLifeSettings();
+    save();
+    lifeSettings();
+  });
+}
+
 // ================= Titel =================
 function title() {
+  applyLifeSettings();
+  $('#tprofiles').onclick = saveProfilesPanel;
   const has = !!S.name; $('#title').classList.add('on');
   $('#tname').value = S.name || '';
   $('#tcont').style.display = has ? '' : 'none';
@@ -3156,6 +3265,8 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(QP.has('qa') && window.__dtmax ? window.__dtmax : .05, (now - last) / 1000); last = now; T += dt; try { pollPad(dt); } catch (e) { }
   COUNCIL.tick(now, P.mode !== 'title');
+  TRANSPORT.tick(dt, T);
+  LIVING.tick(dt, P.mode !== 'title' && P.mode !== 'ui');
   if (S.mayorDown && P.mode !== 'title' && now >= MAYOR_ESTATE.nextCheck) {
     MAYOR_ESTATE.nextCheck = now + 1000;
     payMayorSalary();
@@ -3172,7 +3283,7 @@ function frame(now) {
   const SEL = Math.sin(dayT * Math.PI * 2) * .55, SAZ = dayT * Math.PI * 2 + 1.1; SUNDIR.set(Math.cos(SAZ) * Math.cos(SEL), Math.sin(SEL), Math.sin(SAZ) * Math.cos(SEL));
   { const U = sky.material.uniforms; if (U.uSun) { U.uSun.value.copy(SUNDIR); const ct = { klar: 0, nordlicht: .05, leicht: .55, schnee: .8, sturm: 1, nebel: .95, gewitter: 1 }[WX.kind] ?? .5; U.uCloud.value += (ct - U.uCloud.value) * Math.min(1, dt * .2); } }
   const low = 1 - Math.min(1, Math.abs(SEL) / .2);
-  hemi.intensity = .75 + day * .9; sun.intensity = 1.2 + day * 1.4 + (WX.flash || 0); if (SEL > 0) sun.color.setRGB(.75 + day * .25 + low * .25, .82 + day * .1 - low * .2, 1 - day * .15 - low * .45); else sun.color.setRGB(.62, .72, 1);
+  hemi.intensity = .75 + day * .9; sun.intensity = 1.2 + day * 1.4 + (S.motion === false ? 0 : (WX.flash || 0)); if (SEL > 0) sun.color.setRGB(.75 + day * .25 + low * .25, .82 + day * .1 - low * .2, 1 - day * .15 - low * .45); else sun.color.setRGB(.62, .72, 1);
   village.fog.color.setRGB(.05 + day * .35, .1 + day * .3, .21 + day * .3);
   const inVillage = P.scene === village;
   // Eingabe → Bewegung
@@ -3184,14 +3295,15 @@ function frame(now) {
     const shift = K.ShiftLeft || K.ShiftRight;
     let sp = P.mode === 'mission' ? (shift || (joy.on && mag < .55) ? 2.4 : 6.5) : (shift || (joy.on && mag > .9) ? 9 : 5);
     if (kakaoT > 0 && P.mode !== 'mission') sp *= 1.45;
-    if (S.food < 15 || S.energy < 15) sp *= .75;
+    if (!S.cozy && (S.food < 15 || S.energy < 15)) sp *= .75;
+    sp *= LIVING.pace();
     if (S.shoes) sp *= 1.15; if (S.pw && S.pw.turbo && P.scene === village) sp *= 1.6; if (POW.riesT > 0) sp *= 1.5; if (S.skates && P.scene === village && W.onIce(P.pos.x, P.pos.z)) sp *= 2; if (S.ski && P.scene === village && Math.hypot(P.pos.x, P.pos.z) > 75) sp *= 1.25;
     sp *= speedMul();
     if (inVillage && (WX.kind === 'sturm' || KAT.on?.k === 'sturm')) sp *= .82;
     if (P.mode === 'mission') sp *= 1.6;
     const fx = -Math.sin(CAM.yaw), fz = -Math.cos(CAM.yaw);
     const mx = (fx * iy + -fz * ix) * mag * sp, mz = (fz * iy + fx * ix) * mag * sp;
-    const ice = inVillage && W.onIce(P.pos.x, P.pos.z); const accel = mx * P.vel.x + mz * P.vel.z > 0 || Math.hypot(P.vel.x, P.vel.z) < .5; const k = ice ? 1.2 : (mag > .05 ? (accel ? 14 : 9) : 7.5);
+    const ice = inVillage && W.onIce(P.pos.x, P.pos.z); const accel = mx * P.vel.x + mz * P.vel.z > 0 || Math.hypot(P.vel.x, P.vel.z) < .5; const k = ice ? (LIVING.boots() ? 4 : 1.2) : (mag > .05 ? (accel ? 14 : 9) : 7.5);
     if (P.onG && !ice && P.speed > 6 && mag > .3 && (mx * P.vel.x + mz * P.vel.z) < 0 && Math.random() < dt * 30) FX.emit(P.pos, 2, { speed: 1.4, life: .45, size: .35, grav: 2, up: .3 });
     P.vel.x += (mx - P.vel.x) * Math.min(1, dt * k); P.vel.z += (mz - P.vel.z) * Math.min(1, dt * k);
     P.pos.x += P.vel.x * dt; P.pos.z += P.vel.z * dt;
@@ -3201,7 +3313,9 @@ function frame(now) {
     if (inVillage) { collide(P.pos, colliders, circles); const r = Math.hypot(P.pos.x, P.pos.z); if (r > W.WORLD_RADIUS - 15) { const k = (W.WORLD_RADIUS - 15) / r; P.pos.x *= k; P.pos.z *= k; } }
     else collide(P.pos, RM.colliders, RM.circles);
     const pushed0 = Math.hypot(P.pos.x - bx0, P.pos.z - bz0);
-    const base = inVillage ? (ice ? .02 : W.H(P.pos.x, P.pos.z)) : P.mode === 'town' ? tgy(P.pos.x, P.pos.z) : 0;
+    const terrain = inVillage ? W.H(P.pos.x, P.pos.z) : 0;
+    const harborWater = inVillage && Math.hypot(P.pos.x - W.HARBOR.x, P.pos.z - W.HARBOR.z) < W.HARBOR.r && terrain < W.HARBOR.y;
+    const base = inVillage ? (ice ? .02 : harborWater ? W.HARBOR.y - .38 : terrain) : P.mode === 'town' ? tgy(P.pos.x, P.pos.z) : 0;
     const gy = inVillage ? supportY(P.pos, colliders, circles, base) : supportY(P.pos, RM.colliders, RM.circles, base);
     const jumpHeld = K.Space || holdJ;
     P.coy = P.onG ? .12 : Math.max(0, (P.coy || 0) - dt); if (jumpPressed) P.jbuf = .14; else P.jbuf = Math.max(0, (P.jbuf || 0) - dt);
@@ -3299,8 +3413,10 @@ function frame(now) {
   if (P.mode === 'bus') { dist = 20; pitch = .42; yaw = BUS.m.rotation.y + Math.PI / 2 + Math.PI + .5; CAM.yaw += (yaw - CAM.yaw) * .03; yaw = CAM.yaw; }
   if (P.mode === 'fly') { dist = 13; yaw = F.yaw + Math.PI; pitch = .28 - F.pitch * .4; CAM.yaw += (yaw - CAM.yaw) * .05; }
   if (P.mode === 'title') { dist = 48; pitch = .3; }
+  if (P.mode === 'lifeTransport' && TRANSPORT.ride()) { dist = 11; pitch = .36; yaw = TRANSPORT.ride().yaw + Math.PI; }
   if (P.mode === 'veh' && VEH.cur) { dist = VEH.cur.k === 'bully' || VEH.cur.k === 'feuer' ? 13 : 10; pitch = .3; yaw = VEH.yaw + Math.PI; CAM.yaw += (yaw - CAM.yaw) * .06; yaw = CAM.yaw; }
   if (P.mode === 'travel') { if (TRV && TRV.self) { dist = 12; pitch = .3; yaw = FL.V.yaw + Math.PI; CAM.yaw += (yaw - CAM.yaw) * .08; } else { dist = 9; pitch = .25; yaw = -Math.PI / 2 + Math.sin(T * .3) * .6; } }
+  if (S.cameraNear && ['walk','inside','town'].includes(P.mode)) dist *= .75;
   const cp = new THREE.Vector3(CAM.tgt.x + Math.sin(yaw) * Math.cos(pitch) * dist, CAM.tgt.y + Math.sin(pitch) * dist, CAM.tgt.z + Math.cos(yaw) * Math.cos(pitch) * dist);
   if (inVillage) { const gh = W.H(cp.x, cp.z) + .6; if (cp.y < gh) cp.y = gh; if (P.mode === 'walk' || P.mode === 'build') cp.copy(camBlock(CAM.tgt, cp)); } else { const RMc = P.mode === 'inside' ? IN : P.mode === 'mission' ? MS.kh : null; if (P.mode === 'inside' && IN.vault && P.pos.x > 20) {
     cp.x = THREE.MathUtils.clamp(cp.x, IN.vault.kx - 3.55, IN.vault.kx + 3.55);
@@ -3317,19 +3433,20 @@ function frame(now) {
   camera.position.lerp(cp, P.mode === 'title' || CAM.snap ? 1 : Math.min(1, dt * 8));
   CAM.snap = false;
   { const run = (P.mode === 'walk' || P.mode === 'town') ? Math.max(0, Math.min(1, (P.speed - 5) / 4)) : 0; const fov = 60 + run * 6; if (Math.abs(camera.fov - fov) > .05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); } }
-  if (CAM.shake > 0) { CAM.shake = Math.max(0, CAM.shake - dt * 1.6); camera.position.y -= Math.sin(T * 60) * CAM.shake * .3; }
+  if (CAM.shake > 0) { CAM.shake = Math.max(0, CAM.shake - dt * 1.6); if (S.motion !== false) camera.position.y -= Math.sin(T * 60) * CAM.shake * .3; }
   { const nr = (TOWN && P.scene === TOWN.scene && P.mode !== 'mission') ? (P.mode === 'tfly' || P.mode === 'bus' ? .8 : .3) : .1; if (camera.near !== nr) { camera.near = nr; camera.updateProjectionMatrix(); } }
   camera.lookAt(CAM.tgt);
   expansionCamera();
   // Interaktionen
   near = (P.mode === 'walk' || P.mode === 'fly' || P.mode === 'mission' || P.mode === 'inside' || P.mode === 'town') ? findNear() : null;
   const pr = $('#prompt'); if (near) { pr.textContent = (isTouch ? '✋ ' : '[E] ') + near.label; pr.classList.add('on'); } else pr.classList.remove('on');
-  if (actionPressed) { if (P.mode === 'ui' && P.uiAction) P.uiAction(); else if (near && near.t !== 'prank') interact(near); else if (P.mode === 'build') placeNow(); }
+  if (actionPressed) { if (P.mode === 'lifeTransport') TRANSPORT.leave(); else if (P.mode === 'ui' && P.uiAction) P.uiAction(); else if (near && near.t !== 'prank') interact(near); else if (P.mode === 'build') placeNow(); }
   if (P.mode !== 'ui') P.uiAction = null;
   actionPressed = false; jumpPressed = false;
   // Kompass zum Ziel
   let tt = P.mode === 'walk' || P.mode === 'fly' ? tutTarget() : null; const cmp = $('#compass');
-  if (P.mode === 'walk' || P.mode === 'fly') tt = expansionTarget() || tt;
+  if (P.mode === 'walk' || P.mode === 'fly') tt = expansionTarget() || LOST.target() || TRANSPORT.target() || LIVING.target() || tt;
+  if (P.mode === 'lifeTransport') tt = TRANSPORT.target();
   if (P.mode === 'mission' && MS.kh) { let best = null, bd = 1e9; for (const k of MS.todo) if (!MS.done.includes(k)) { const sp = MS.kh.spots[k], d = Math.hypot(sp.pos.x - P.pos.x, sp.pos.z - P.pos.z); if (d < bd) { bd = d; best = { txt: sp.name, pos: sp.pos }; } } tt = best || { txt: 'Zurück zur Wichteltür', pos: MS.kh.exit }; for (const k in MS.marks) MS.marks[k].material.opacity = .5 + Math.sin(T * 4) * .35; }
   if (P.mode === 'town' && TOWN && TOWN.houses && TOWN.houses.length) { let best = null, bd = 1e9, any = null, ad = 1e9; for (const h of TOWN.houses) { const d = Math.hypot(h.pos.x - P.pos.x, h.pos.z - P.pos.z); if (d < ad) { ad = d; any = h; } if (!h.done && d < bd) { bd = d; best = h; } } const h = best || any; if (h) tt = { txt: '🏠 Kinderhaus' + (h.name ? ': ' + h.name : ''), pos: h.pos }; }
   if (tt && tt.pos) { const dx = tt.pos.x - P.pos.x, dz = tt.pos.z - P.pos.z, a = Math.atan2(dx, dz) - (CAM.yaw + Math.PI); cmp.classList.add('on'); $('#carrow').style.transform = `rotate(${-a}rad)`; $('#ctext').textContent = tt.txt; $('#cdist').textContent = Math.round(Math.hypot(dx, dz)) + ' m'; } else cmp.classList.remove('on');
@@ -3505,7 +3622,7 @@ function bagN() { return Object.values(S.bag || {}).reduce((a, b) => a + b, 0); 
 function bagSum() { return Object.entries(S.bag || {}).reduce((a, [k, v]) => a + PRICE[k] * v, 0); }
 function itemsHtml(o) { const e = Object.entries(o || {}).filter(([, v]) => v > 0); return e.length ? e.map(([k, v]) => `<span class="chip">${ICON[k] || '📦'} ${MARKTN[k] || k} × ${v}</span>`).join(' ') : '<i>leer</i>'; }
 function spotAct(s) {
-  if (s.act === 'mysteryAction') { s.fn(); return; }
+  if (s.act === 'lifeAction' || s.act === 'mysteryAction') { s.fn(); return; }
   if (s.act === 'mayorOffice') { mayorEstatePanel(); return; }
   if (s.act === 'upstairs') { expansionTeleport(s.dest, 0); return; }
   if (s.act === 'atticBed') { sleepLong('im Dachzimmer'); return; }
@@ -3937,6 +4054,7 @@ function speakWichtel(name, words) {
   line.lang = german?.lang || 'de-DE';
   line.pitch = { Bommel: .76, Rolf: .91, Gottfried: 1.15, Merlin: 1.02 }[name] || 1;
   line.rate = .9;
+  line.volume = THREE.MathUtils.clamp(S.volume ?? 1, 0, 1);
   speechSynthesis.cancel();
   speechSynthesis.speak(line);
 }
@@ -4303,6 +4421,9 @@ function openMayorResidence() {
     expansionBox(room.scene, gold, -5, .65, -.7, 2.4, 1.3, 1.1);
     room.colliders.push({ x: -5, z: -.7, hw: 1.2, hd: .55, ry: 0 });
     room.spots.push({ pos: new THREE.Vector3(-5, 0, .5), label: '👑 Bürgermeisterbüro öffnen', act: 'mayorOffice' });
+    expansionBox(room.scene, gold, 0, 1.6, -room.D + .4, 2.8, 3.2, .36);
+    room.spots.push({ pos: new THREE.Vector3(0, 0, -room.D + 1.45), label: '📚 Das alte Bücherregal untersuchen', act: 'lifeAction', fn: () => LOST.startAtPalace() });
+    room.spots.push({ pos: new THREE.Vector3(3.8, 0, 2.7), label: '🏡 Dein Palastleben', act: 'lifeAction', fn: () => LIVING.overview() });
     ROOMS[door.id] = room;
   }
   enterBuilding(door);
@@ -4452,6 +4573,11 @@ function buildSkiPass() {
   const pro = makeCourse(13, 4.7, 1.35, .7);
   pro.posts.visible = false;
   const jumpRamp = start.clone().lerp(finish, .70);
+  for (let i = 0; i < 12; i++) for (const side of [-1, 1]) {
+    const post = start.clone().lerp(finish, i / 11).addScaledVector(tangent, 7.4 * side);
+    expansionBox(group, steel, post.x, W.H(post.x, post.z) + .72, post.z, .09, 1.42, .09);
+    expansionBox(group, red, post.x, W.H(post.x, post.z) + 1.48, post.z, .25, .22, .25);
+  }
   const ramp = expansionBox(group, steel, jumpRamp.x, W.H(jumpRamp.x, jumpRamp.z) + .19, jumpRamp.z, 4.8, .38, 4);
   ramp.rotation.y = Math.atan2(radial.x, radial.z);
   ramp.rotation.x = .20;
@@ -4485,13 +4611,23 @@ function buildSkiPass() {
     village.add(model);
     return { name, time, model };
   });
-  Object.assign(SKIPASS, { start, finish, tangent, downhill, top, bottom, gates: standard.gates, standard, pro, chair, rivals });
+  const ghost = MD.makeWichtel({ coat: 'coatBlue', hat: 0xccf4ff });
+  ghost.visible = false;
+  ghost.traverse(mesh => {
+    if (!mesh.isMesh || Array.isArray(mesh.material)) return;
+    mesh.material = mesh.material.clone();
+    mesh.material.transparent = true;
+    mesh.material.opacity = .34;
+    mesh.material.depthWrite = false;
+  });
+  village.add(ghost);
+  Object.assign(SKIPASS, { start, finish, tangent, downhill, top, bottom, gates: standard.gates, standard, pro, chair, rivals, ghost });
 }
 
 function skiPassPanel() {
   const mark = time => time ? ' · ' + time.toFixed(2) + ' s' : '';
   const jump = S.gipfelJump ? ' · ' + S.gipfelJump.toFixed(1) + ' m hoch' : '';
-  const p = panel(`<h2>⛷️ Gipfelhof</h2><p>Lenke mit A/D oder dem Joystick. Bremse mit S. Verpasste Tore kosten je drei Sekunden.</p><div class="shop"><button class="buy" data-run="standard">🏁 Dorfrennen · 9 Tore${mark(S.gipfelBest)}</button><button class="buy" data-run="pro">🏆 Profi-Slalom · 13 enge Tore${mark(S.gipfelProBest)}</button><button class="buy" data-run="jump">🦅 Schanzenbewerb${jump}<small>Für einen hohen Sprung mittig anfahren und abspringen</small></button><button class="buy" data-run="free">🎿 Freie Abfahrt</button></div><button class="btn ghost" data-close>Zurück</button>`);
+  const p = panel(`<h2>⛷️ Gipfelhof</h2><p>Lenke mit A/D oder dem Joystick. Bremse mit S. Verpasste Tore kosten je drei Sekunden.</p><div class="shop"><button class="buy" data-run="standard">🏁 Dorfrennen · 9 Tore${mark(S.gipfelBest)}</button><button class="buy" data-run="pro">🏆 Profi-Slalom · 13 enge Tore${mark(S.gipfelProBest)}</button><button class="buy" data-run="jump">🦅 Schanzenbewerb${jump}<small>Für einen hohen Sprung mittig anfahren und abspringen</small></button><button class="buy" data-run="free">🎿 Anfänger-Piste · frei üben</button><button class="buy" data-run="night">🌙 Nachtabfahrt · beleuchtete Strecke</button></div><button class="btn ghost" data-close>Zurück</button>`);
   p.addEventListener('click', e => {
     const mode = e.target.closest('[data-run]')?.dataset.run;
     if (mode) startSkiPass(mode);
@@ -4503,7 +4639,7 @@ function startSkiPass(mode) {
   closePanel();
   SKIPASS.standard.posts.visible = kind === 'standard';
   SKIPASS.pro.posts.visible = kind === 'pro';
-  SKIPASS.active = { race: kind === 'standard' || kind === 'pro', kind, elapsed: 0, along: 0, side: 0, gate: 0, missed: 0, height: 0, launch: 0 };
+  SKIPASS.active = { race: kind === 'standard' || kind === 'pro', kind, elapsed: 0, along: 0, side: 0, gate: 0, missed: 0, height: 0, launch: 0, trail: [], sampleAt: 0, distance: 0 };
   startWinterRide(kind === 'jump' ? 'Schanze · mittig anfahren' : 'Abfahrt', () => finishWinterRide(false));
 }
 
@@ -4529,6 +4665,7 @@ function finishWinterRide(completed) {
   SKIPASS.chair.visible = false;
   SKIPASS.standard.posts.visible = true;
   SKIPASS.pro.posts.visible = false;
+  SKIPASS.ghost.visible = false;
   for (const rival of SKIPASS.rivals) rival.model.visible = false;
   $('#winterRide')?.remove();
   P.mode = 'walk';
@@ -4538,10 +4675,11 @@ function finishWinterRide(completed) {
     const record = run.height > (S.gipfelJump || 0);
     if (record) {
       S.gipfelJump = run.height;
+      S.gipfelJumpDistance = run.distance;
       if (run.height > 3.5) addCandy(200);
       save();
     }
-    panel(`<h2>🦅 Schanzenbewerb</h2><p>Sprunghöhe: <b>${run.height.toFixed(1)} m</b>${record ? ' · Neuer Rekord!' : ''}</p><button class="btn" data-close>Weiter</button>`);
+    panel(`<h2>🦅 Schanzenbewerb</h2><p>Sprunghöhe <b>${run.height.toFixed(1)} m</b> · Weite ${run.distance.toFixed(1)} m${record ? ' · Neuer Rekord!' : ''}</p><button class="btn" data-close>Weiter</button>`);
     return;
   }
   if (!completed || !run.race) return;
@@ -4550,7 +4688,10 @@ function finishWinterRide(completed) {
   const results = [...SKIPASS.rivals.map(r => [r.name, r.time + (pro ? 5.1 : 0)]), ['Du', time]].sort((a, b) => a[1] - b[1]);
   const rank = results.findIndex(row => row[0] === 'Du');
   const key = pro ? 'gipfelProBest' : 'gipfelBest';
-  S[key] = Math.min(S[key] || Infinity, time);
+  if (!S[key] || time < S[key]) {
+    S[key] = time;
+    (S.skiGhost ||= {})[run.kind] = run.trail;
+  }
   addCandy((pro ? [800, 200, 90, 0] : [300, 80, 40, 0])[rank]);
   save();
   panel(`<h2>🏁 Gipfelhof · Platz ${rank + 1}</h2><p>${run.missed} Tore verpasst · ${run.missed * 3} s Strafe</p><ol>${results.map(([name, t]) => `<li>${name} · ${t.toFixed(2)} s</li>`).join('')}</ol><button class="btn" data-close>Weiter</button>`);
@@ -4589,6 +4730,20 @@ function updateSkiPass(dt) {
     run.gate++;
     $('#winterRide span').textContent = 'Tor ' + run.gate + '/' + gates.length + ' · ' + run.missed + ' verpasst';
   }
+  if (run.race && run.elapsed >= run.sampleAt && run.trail.length < 240) {
+    run.trail.push([+run.along.toFixed(4), +run.side.toFixed(3)]);
+    run.sampleAt += .1;
+  }
+  const savedGhost = S.skiGhost?.[run.kind];
+  if (run.race && savedGhost?.length) {
+    const sample = savedGhost[Math.min(savedGhost.length - 1, Math.floor(run.elapsed * 10))];
+    const rival = SKIPASS.ghost;
+    rival.position.copy(SKIPASS.start).lerp(SKIPASS.finish, sample[0]).addScaledVector(SKIPASS.tangent, sample[1]);
+    rival.position.y = W.H(rival.position.x, rival.position.z);
+    rival.rotation.y = Math.atan2(SKIPASS.downhill.x, SKIPASS.downhill.z);
+    rival.visible = true;
+    MD.animateWichtel(rival, dt, 0, { ride: true });
+  }
   const point = SKIPASS.start.clone().lerp(SKIPASS.finish, run.along).addScaledVector(SKIPASS.tangent, run.side);
   if (previous < .70 && run.along >= .70) {
     const centered = Math.abs(run.side) < 2.15;
@@ -4598,6 +4753,7 @@ function updateSkiPass(dt) {
   const height = jump * run.launch;
   point.y = W.H(point.x, point.z) + height;
   run.height = Math.max(run.height, height);
+  if (height > 0) run.distance = (run.along - .70) * SKIPASS.start.distanceTo(SKIPASS.finish);
   expansionTeleport(point, Math.atan2(-SKIPASS.downhill.x, -SKIPASS.downhill.z), false);
   player.rotation.y = Math.atan2(SKIPASS.downhill.x, SKIPASS.downhill.z);
   if (run.along === 1) finishWinterRide(true);
@@ -5028,7 +5184,78 @@ const COUNCIL = installCouncil({
   world: village, villages: W.DORFER, point: glacierPoint, addBox: expansionBox, sign: signTex, models: MD,
   addCollider: c => colliders.push(c), lod, moveTo: expansionTeleport,
   isWalking: () => P.scene === village && P.mode === 'walk', playerPosition: () => P.pos, isOutside: () => P.scene === village, museum: MYSTERIES.museum, fireworks,
+  playDuel: (d, done) => { const angle = d.a - 1.72; sbStart(new THREE.Vector3(d.x + 51 * Math.cos(angle), 0, d.z + 51 * Math.sin(angle)), done); },
   townhall: () => { const pos = doorPos('rathaus'); return glacierPoint(pos.x + 4.3, pos.z + 1.1); }
+});
+
+const newNeighbours = [];
+function addCivicResident() {
+  if (newNeighbours.length) return;
+  const d = W.DORFER.find(item => item.id === 'tannenbach');
+  for (const [i, name] of ['Markthändlerin Juna', 'Schreiner Flavio', 'Gärtnerin Nika'].entries()) {
+    const angle = d.a + .5 + i;
+    const x = d.x + Math.cos(angle) * 20, z = d.z + Math.sin(angle) * 20;
+    const actor = mkActor({ coat: i === 1 ? 'coatBlue' : 'coatGreen', hat: 0xd49a4d, female: i !== 1 }, x, z,
+      { name, dorf: d, ph: angle, patrol: 14, say: ['Seit die neuen Wohnungen fertig sind, wohne ich hier.'] });
+    DORF_NPC.push(actor);
+    newNeighbours.push(actor);
+  }
+}
+function openLifeRoom(door, options = {}) {
+  if (!ROOMS[door.id]) {
+    const room = W.buildInterior(door.layout || 'hx761', door.name);
+    for (const spot of options.spots || []) room.spots.push({ ...spot, act: 'lifeAction' });
+    ROOMS[door.id] = room;
+  }
+  enterBuilding(door);
+}
+
+const LIVING = installLife({
+  S, today, hour: gameHour, weather: () => WX, panel, close: closePanel, save, candy: addCandy, xp: addXP, toast,
+  point: glacierPoint, position: () => P.pos, outside: () => P.scene === village, go: expansionTeleport, room: openLifeRoom,
+  furnish: furnMenu, nowNeeds: needs, jobs: jobPanel, people: DORF_NPC, addResident: addCivicResident, sound: sfx,
+  sleep: sleepLong, photo: photoMode, wardrobe: () => kleiderPanel(false), petRefresh,
+  callPet: () => { if (PET.m) { PET.followUntil = T + 15; PET.m.position.copy(P.pos).x += 1.15; } },
+  ownedHome: () => !['none', 'ruine'].includes(S.house) || S.mayorDown || (S.estates || []).length > 0,
+  atHome: () => P.scene === IN?.scene && (IN.door.id === 'home' || IN.door.id === 'buergerpalast' || IN.door.id.startsWith('life_rental_')),
+  roomId: () => IN?.door.id, civic: () => S.council,
+  inns: V.doors.filter(d => d.job === 'winterInn'),
+  place: id => ({ harbor: TRANSPORT.map()[0][0], lost: LOST.gate, pad: glacierPoint(W.PAD.x + 6, W.PAD.z), rescue: RESCUE.base, ski: SKIPASS.start, treasure: SCHATZHAUS, tree: TREAS.oldTree })[id]
+    || V.doors.find(door => door.id === id)?.pos
+});
+
+function openCustomLifeRoom(door, layout, nested) {
+  if (nested && IN && P.scene === IN.scene) {
+    const old = IN;
+    const after = P.pos.clone();
+    ROOMS[door.id] = layout;
+    layout.returnTo = { room: old, pos: after, yaw: CAM.yaw };
+    fade(() => {
+      old.scene.remove(player);
+      layout.door = door; layout.scene.environment = ENV;
+      layout.scene.add(player);
+      IN = layout; P.scene = layout.scene; P.mode = 'inside'; CAM.dist = 4.2;
+      expansionTeleport(layout.spawn, 0);
+      FX.move(layout.scene);
+    });
+    return;
+  }
+  ROOMS[door.id] = layout;
+  enterBuilding(door);
+}
+const LOST = installLostVillage({
+  S, panel, close: closePanel, save, record: LIVING.record, toast, candy: addCandy, xp: addXP,
+  point: glacierPoint, add: expansionBox, world: village, openRoom: openCustomLifeRoom, sign: signTex,
+  makeBuilding: MD.makeBuilding, museum: MYSTERIES.museum, lod, palaceDoor: () => MAYOR_ESTATE.door
+});
+const TRANSPORT = installTransport({
+  S, world: village, villages: W.DORFER, harbor: W.HARBOR, point: glacierPoint, lod, add: expansionBox,
+  panel, close: closePanel, save, toast, cash: addCandy, room: openLifeRoom, position: () => P.pos,
+  setPlayer: (pos, yaw) => { P.pos.copy(pos); player.position.copy(pos); player.rotation.y = yaw; },
+  beginMode: () => { P.mode = 'lifeTransport'; P.vel.set(0, 0, 0); player.visible = false; if (PET.m) PET.m.visible = false; $('#btnD').classList.add('on'); },
+  endMode: (pos, yaw) => { P.mode = 'walk'; player.visible = true; if (PET.m) PET.m.visible = true; $('#btnD').classList.remove('on'); expansionTeleport(pos, yaw); },
+  controls: () => ({ x: (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0) + joy.x, y: (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0) + joy.y, up: K.Space || holdJ, down: K.KeyQ || K.ShiftLeft || holdD }),
+  weather: () => WX, hour: gameHour, today, helicopter: makeHeli, journal: LIVING.record, inWorld: () => P.scene === village
 });
 
 buildBommelTower();
@@ -5037,4 +5264,6 @@ buildSkiPass();
 buildRescueStation();
 buildWinterPlots();
 buildGlacier();
-if (QP.has('qa')) window.__winter = { BOMMEL_TOWER, SKIPASS, HUNTS, huntNear, expansionNear, addHomeRooms, ascendTower, towerHit, updateTowerFight, startSkiPass, updateSkiPass, updateRasmus, WINTER_PLOTS, winterPlotPanel, openVault, updateVaultMain, mallShop, petCat, GLACIER, relicLock, towerRelayHit, towerDamage, MAYOR_ESTATE, payMayorSalary, mayorSitePanel, openMayorResidence, RESCUE, rescuePanel, rescueStep, DAILY_CHEST, dailyChestNear, readHuntClue, expansionTarget, COUNCIL, MYSTERIES, spotAct };
+LOST.initGate();
+TRANSPORT.build();
+if (QP.has('qa')) window.__winter = { BOMMEL_TOWER, SKIPASS, HUNTS, huntNear, expansionNear, addHomeRooms, ascendTower, towerHit, updateTowerFight, startSkiPass, updateSkiPass, updateRasmus, WINTER_PLOTS, winterPlotPanel, openVault, updateVaultMain, mallShop, petCat, GLACIER, relicLock, towerRelayHit, towerDamage, MAYOR_ESTATE, payMayorSalary, mayorSitePanel, openMayorResidence, RESCUE, rescuePanel, rescueStep, DAILY_CHEST, dailyChestNear, readHuntClue, expansionTarget, COUNCIL, MYSTERIES, LIVING, LOST, TRANSPORT, saveProfilesPanel, lifeSettings, spotAct };

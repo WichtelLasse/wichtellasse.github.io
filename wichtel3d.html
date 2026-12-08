@@ -172,6 +172,13 @@ body.touch #prompt{font-size:.8rem!important;padding:7px 14px!important;bottom:c
 body.touch #joy{opacity:.75}body.touch .tbtn{opacity:.85}
 #expressbar,#travelbar{position:fixed;z-index:22;left:50%;transform:translateX(-50%);bottom:calc(24px + env(safe-area-inset-bottom));display:none;align-items:center;font-weight:800;font-size:.9rem;white-space:nowrap}#expressbar.on,#travelbar.on{display:flex}#travelbar{top:40%;bottom:auto;font-size:1.2rem;padding:12px 22px}
 #mission.mini #mlist{display:none}.bk-main{background:#ffffff12;border-radius:14px;padding:12px;text-align:left;display:grid;gap:3px}.bk-main small{opacity:.7}.bk-main b{font-size:1.05rem}.bk-main span{font-size:.78rem;opacity:.75}.bk-list{list-style:none;padding:0;margin:8px 0;display:grid;gap:6px;text-align:left;max-height:44vh;overflow:auto}.bk-list li{background:#ffffff10;border-radius:10px;padding:8px 10px;font-size:.85rem}.bk-list li.ok{opacity:.6}#mission{cursor:pointer}
+.life-large-text #panel, .life-large-text #title { font-size: 1.13rem; }
+.life-large-text #panel .buy, .life-large-text #panel .say { font-size: 1.04rem; }
+.touch.life-big-touch .tbtn { width: clamp(52px, 11vh, 76px); height: clamp(52px, 11vh, 76px); }
+.touch.life-left-touch #joy { left: auto; right: max(20px, env(safe-area-inset-right)); }
+.touch.life-left-touch .tbtn { right: auto !important; left: max(18px, env(safe-area-inset-left)); }
+.touch.life-left-touch #btnJ, .touch.life-left-touch #btnS { left: max(86px, calc(env(safe-area-inset-left) + 66px)); }
+.touch.life-left-touch #btnT, .touch.life-left-touch #btnTs { left: max(153px, calc(env(safe-area-inset-left) + 132px)); }
 </style>
 </head>
 <body>
@@ -189,6 +196,7 @@ body.touch #joy{opacity:.75}body.touch .tbtn{opacity:.85}
     <div class="row"><button data-tc data-v="coatRed" style="background:#aa1e22" aria-label="Rot"></button><button data-tc data-v="coatGreen" style="background:#24663c" aria-label="Grün"></button></div>
     <button class="btn" id="tstart">Neues Wichtel-Leben starten</button>
     <button class="btn ghost" id="tcont">Weiterspielen</button>
+    <button class="btn ghost" id="tprofiles">Spielstände</button>
     <button class="btn ghost" id="trestore" style="display:none">Sicherung laden</button>
     <div><a class="btn ghost" href="index.html" style="font-size:.85rem;padding:8px 16px">← Zurück zur Website</a></div>
     <p style="font-size:.62rem;opacity:.55;margin-top:10px">3D-Figuren &amp; Animationen: Quaternius (CC0). Fuchs-Modell: PixelMannen (CC0), Rig &amp; Animation: tomkranis (CC BY 4.0), glTF: Khronos Group. Oberflächen: Poly Haven (CC0). Kartendaten der Städte: © OpenStreetMap-Mitwirkende (ODbL).</p>
@@ -229,7 +237,7 @@ body.touch #joy{opacity:.75}body.touch .tbtn{opacity:.85}
 <div id="map"><canvas id="mapc" width="800" height="800"></canvas></div>
 <div id="fade"></div>
 <div id="rotate"><div class="phone"></div><b>Bitte dreh dein Handy</b><p>Wichtel 3D wird im Querformat gespielt.</p></div>
-<script type="module" src="w3d-main.js?v=90"></script>
+<script type="module" src="w3d-main.js?v=91"></script>
 <noscript><p style="padding:20px">Wichtel 3D braucht JavaScript.</p></noscript>
 </body>
 </html>
