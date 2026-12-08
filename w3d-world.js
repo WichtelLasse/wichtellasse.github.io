@@ -7,7 +7,12 @@ function hash(x, z) { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; re
 function vnoise(x, z) { const ix = Math.floor(x), iz = Math.floor(z), fx = x - ix, fz = z - iz, sx = fx * fx * (3 - 2 * fx), sz = fz * fz * (3 - 2 * fz); const a = hash(ix, iz), b = hash(ix + 1, iz), c = hash(ix, iz + 1), d = hash(ix + 1, iz + 1); return a + (b - a) * sx + (c - a) * sz + (a - b - c + d) * sx * sz; }
 function fbm(x, z) { let v = 0, a = .5, f = 1; for (let i = 0; i < 5; i++) { v += vnoise(x * f, z * f) * a; f *= 2; a *= .5; } return v; }
 function smooth(a, b, x) { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
-export const WORLD_RADIUS = 600;
+export const WORLD_RADIUS = 1100;
+export const FRONTIERS = [
+  { id: 'west', name: 'Kaimond', x: -890, z: 177, y: 26, r: 103 },
+  { id: 'north', name: 'Gleisstern', x: -114, z: -880, y: 44, r: 105 },
+  { id: 'east', name: 'Wolkenwacht', x: 899, z: -206, y: 82, r: 108 }
+];
 export const LAKE = { x: -46, z: 44, r: 13 };
 export const HARBOR = { x: 255, z: -333, r: 39, y: 27, islandX: 261, islandZ: -328, islandR: 8 };
 const frozenLake = [11, 0, 1, 2].includes(new Date().getMonth());
@@ -57,6 +62,21 @@ export function H(x, z) {
     const shore = HARBOR.y - 2.4 + smooth(HARBOR.r - 4, HARBOR.r + 2, harborDistance) * 3.6;
     const bed = Math.max(shore, HARBOR.y - 2.4 + 4.1 * (1 - smooth(HARBOR.islandR - 3, HARBOR.islandR, island)));
     h += (bed - h) * (1 - smooth(HARBOR.r + 9, HARBOR.r + 27, harborDistance));
+  }
+  if (r > 605) {
+    const ridge = (fbm(x * .007 + 5, z * .007 - 3) - .32) * 136 + 26;
+    h += ridge * smooth(605, 805, r);
+    for (const area of FRONTIERS) {
+      const distance = Math.hypot(x - area.x, z - area.z);
+      if (distance > area.r + 54) continue;
+      const flat = area.y + (fbm(x * .035, z * .035) - .47) * 1.2;
+      let surface = flat;
+      if (area.id === 'west') {
+        const lake = Math.hypot(x - area.x - 10, z - area.z - 6);
+        surface -= 5 * (1 - smooth(43, 61, lake));
+      }
+      h += (surface - h) * (1 - smooth(area.r - 5, area.r + 54, distance));
+    }
   }
   return h;
 }

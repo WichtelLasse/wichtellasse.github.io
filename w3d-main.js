@@ -2,9 +2,10 @@
 import * as THREE from './three.min.js';
 import { makeTextures } from './w3d-tex.js?v=84';
 import * as MD from './w3d-models.js?v=84';
-import * as W from './w3d-world.js?v=91';
+import { installFrontiers } from './w3d-frontiers.js?v=95';
+import * as W from './w3d-world.js?v=94';
 import { Particles, Footprints, candyFly } from './w3d-fx.js?v=84';
-import * as TR from './w3d-travel.js?v=91';
+import * as TR from './w3d-travel.js?v=94';
 import * as CH from './w3d-chars.js?v=84';
 import * as MALL from './w3d-mall.js?v=84';
 import * as TRE from './w3d-treasure.js?v=88';
@@ -156,7 +157,7 @@ sun.shadow.mapSize.set(LOW ? 1024 : 2048, LOW ? 1024 : 2048); Object.assign(sun.
 village.add(sun, sun.target);
 // Gelände
 {
-  const seg = LOW ? 150 : 230, g = new THREE.PlaneGeometry(W.WORLD_RADIUS * 2, W.WORLD_RADIUS * 2, seg, seg); g.rotateX(-Math.PI / 2);
+  const seg = LOW ? 150 : 230, g = new THREE.PlaneGeometry(1200, 1200, seg, seg); g.rotateX(-Math.PI / 2);
   const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, W.H(p.getX(i), p.getZ(i))); g.computeVertexNormals();
   const ground = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: MD.photo('snow', 'd', [60, 60]), normalMap: MD.photo('snow', 'n', [60, 60]), normalScale: new THREE.Vector2(.8, .8), roughness: .85, color: 0xf4f8ff }));
   ground.receiveShadow = true; village.add(ground);
@@ -474,7 +475,7 @@ let near = null;
 function findNear() {
   if (P.mode === 'walk') {
     { const qn = questNpc(); let best = null, bd = 2.6; for (const n of npcs) { const dd = n.m.position.distanceTo(P.pos) - (n.d.n === qn ? 1.2 : 0); if (n.m.visible !== false && dd < bd) { bd = dd; best = n; } } if (best) return { t: 'npc', n: best, label: (best.d.n === qn ? '💬 ' : '') + 'Mit ' + best.d.n + ' reden' }; }
-    { const e = OUTDOORS.near(P.pos) || LOST.near(P.pos) || TRANSPORT.near(P.pos) || LIVING.near(P.pos) || dailyChestNear() || MYSTERIES.near(P.pos) || COUNCIL.near(P.pos) || expansionNear() || huntNear() || treasureNear() || gangNear() || gondelNear() || fwNear() || champNear() || vehNear() || clubNear() || castingNear() || jobNear() || boardNear() || petNear() || showNear() || dorfNear() || treasureNear() || palaceNear() || gangNear() || clueNear() || houseSpotNear() || exploreNear() || sledNear() || snowmanNear() || skateNear() || catNear(); if (e) return e; }
+    { const e = FRONTIER.near(P.pos) || OUTDOORS.near(P.pos) || LOST.near(P.pos) || TRANSPORT.near(P.pos) || LIVING.near(P.pos) || dailyChestNear() || MYSTERIES.near(P.pos) || COUNCIL.near(P.pos) || expansionNear() || huntNear() || treasureNear() || gangNear() || gondelNear() || fwNear() || champNear() || vehNear() || clubNear() || castingNear() || jobNear() || boardNear() || petNear() || showNear() || dorfNear() || treasureNear() || palaceNear() || gangNear() || clueNear() || houseSpotNear() || exploreNear() || sledNear() || snowmanNear() || skateNear() || catNear(); if (e) return e; }
     for (const d of V.doors) if (d.job && P.pos.distanceTo(d.pos) < 3.2) return { t: 'door', d, label: INSIDE_JOB[d.id] ? d.name + ' betreten' : (JOBLABEL[d.job] ? d.name + ': ' + JOBLABEL[d.job] : d.name) };
     { let bd = null, bdd = 2.4; for (const d of V.doors) if (!d.job && /^[nh]x?\d/.test(d.id)) { const dd = P.pos.distanceTo(d.pos); if (dd < bdd) { bdd = dd; bd = d; } } if (bd) { const od = NPCS.find(x => x.home === bd.id && !x.stay); return { t: 'visit', d: bd, od, label: od ? '🚪 Bei ' + od.n + ' klopfen' : '🚪 Leeres Haus anschauen' }; } }
     if (S.mobWreck && (Math.hypot(P.pos.x - W.PAD.x, P.pos.z - W.PAD.z) < 5.5 || Math.hypot(P.pos.x - mobil.position.x, P.pos.z - mobil.position.z) < 4.5)) return { t: 'repair', label: '🔧 Wichtelmobil reparieren lassen (20 🍬)' };
@@ -2104,7 +2105,8 @@ function gottfriedTalk() { const n = (S.tclues || []).length; S.tipGott = 1; sav
   speakWichtel('Gottfried', 'Eine alte Karte führt durch fünf Dörfer. Gute Reise!');
   panel(`<h2>🗺️ Schatzsucher Gottfried</h2><p class="say">«${n >= 7 ? 'Du hast alle sieben Zeichen?! Dann geh zum Herzen des Dorfes. Ich bin zu alt, aber du schaffst das!' : n ? 'Du hast schon ' + n + ' Zeichen gefunden! Weiter so. Ich habe in 60 Jahren nur das erste gefunden …' : 'Ah, ein junger Wichtel! Seit 1000 Jahren sucht man den Schatz von König Nordbart. Auch deine Vorfahren haben ihn gesucht, das weiss ich von ihrem alten Tagebuch hier. Ich selbst suche seit 60 Jahren. Einen Tipp gebe ich dir: Mein Grossvater sagte immer: «Der Weg beginnt beim ältesten Lebewesen des Waldes.» Das ist die uralte Riesentanne im Nordosten, viel grösser als alle anderen Bäume. Such an ihren Wurzeln nach einem Stein, der anders aussieht. Viel Glück!'}»</p><p style="font-size:.8rem">🗒️ Im Tagebuch deiner Vorfahren steht nur ein Satz: «Wir waren die Hüter des ersten Zeichens.»</p><button class="btn" data-maps>📜 Weitere Schatzkarten</button><button class="btn ghost" data-close>Danke</button>`).querySelector('[data-maps]').onclick = huntPanel; }
 // Schatzkammer
-function openVault() { if (S.treasure) { toast('Die Schatzkammer ist leer. Den Schatz hast du schon!', 2500); } sfx('creak'); toast('⛏️ Du gräbst … KLONG! Eine alte Falltür!', 2500); setTimeout(() => { ROOMS.vault = ROOMS.vault || TRE.buildVault(); const d = { id: 'vault', name: 'Schatzkammer', pos: new THREE.Vector3(6.5, 0, 0), ry: Math.PI / 2 }; enterBuilding(d); setTimeout(loreRide, 1200); }, 1500); }
+let vaultOpening = false;
+function openVault() { if (vaultOpening || IN?.door?.id === 'vault') return; vaultOpening = true; if (S.treasure) { toast('Die Schatzkammer ist leer. Den Schatz hast du schon!', 2500); } sfx('creak'); toast('⛏️ Du gräbst … KLONG! Eine alte Falltür!', 2500); setTimeout(() => { ROOMS.vault = ROOMS.vault || TRE.buildVault(); const d = { id: 'vault', name: 'Schatzkammer', pos: new THREE.Vector3(6.5, 0, 0), ry: Math.PI / 2 }; enterBuilding(d); setTimeout(() => { vaultOpening = false; if (IN?.door?.id === 'vault') loreRide(); }, 1200); }, 1500); }
 function loreRide() { const slides = ['Vor 1000 Jahren lebte im hohen Norden König Nordbart. Er fand den Nordstern, das hellste Licht der Welt.', 'Viele wollten seinen Schatz stehlen. Darum baute er tief unter dem Dorf eine Kammer voller Fallen.', 'Sieben Wächter-Familien bekamen je ein Zeichen. Eine davon war deine Familie. Seit 1000 Jahren haben alle danach gesucht …', 'Und jetzt stehst DU hier. Pass auf die Pendel, die Eiszapfen und die Stacheln auf!']; let i = 0;
   const ov = document.createElement('div'); ov.style.cssText = 'position:fixed;inset:0;z-index:60;background:#000c;color:#f2e2b8;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:30px;text-align:center;font:600 1.25rem Georgia,serif;gap:20px'; document.body.appendChild(ov); P.mode = 'ui';
   const show = () => { ov.innerHTML = `<div style="font-size:2.6rem">${['👑', '🏰', '🛡️', '⚔️'][i]}</div><div style="max-width:560px">${slides[i]}</div><button class="btn" id="loreBtn">${i < 3 ? 'Weiter ▶' : 'Los geht’s!'}</button>`; ov.querySelector('button').onclick = () => { i++; if (i < 4) show(); else { ov.remove(); P.mode = 'inside'; } }; }; show(); }
@@ -2512,9 +2514,9 @@ buildGondel(); setTimeout(fwBtn, 800);
 
 // ================= Übersicht: ein Menü-Knopf statt vieler =================
 function quickBtn() { if ($('#quickBtn')) return; const b = document.createElement('button'); b.id = 'quickBtn'; b.className = 'card icon'; b.textContent = '⭐'; b.setAttribute('aria-label', 'Mehr'); b.style.cssText = 'position:fixed;right:14px;bottom:150px;z-index:25;width:54px;height:54px;border-radius:50%;font-size:1.5rem'; document.body.appendChild(b); b.onclick = quickMenu; }
-function quickMenu() { if (P.mode === 'ui') return; const it = [['map', '🗺️ Karte'], ['schatz', '📜 Schatzbuch'], ['leben', '🏡 Wichtelleben'], ['wandern', '🏔️ Draussen unterwegs'], ['einst', '⚙️ Einstellungen'], ['st', '💾 Spielstände'], ['ideen', '🧭 Was kann ich machen?']]; if (S.mayorDown) it.push(['mayor', '👑 Bürgermeisterbüro']); else it.push(['bommel', '⚔️ Direkt zum Bommel-Endkampf']); if (S.phone) it.push(['phone', '📱 Handy']); if (S.pw && POWERS.some(w => w[4] && S.pw[w[0]])) it.push(['pow', '⚡ Superkräfte']); if (Object.values(S.fw || {}).some(n => n > 0)) it.push(['fw', '🎆 Feuerwerk zünden']); if (S.pet) it.push(['pet', '🐾 Haustier-Fähigkeit']); it.push(['zeit', '⏩ Zeit vorspulen'], ['ach', '🏆 Erfolge'], ['save', '💾 Spielstand sichern'], ['restart', '🔄 Neues Spiel beginnen'], ['voices', '🗣️ Stimmen ' + (S.voices ? 'ausschalten' : 'einschalten')]);
+function quickMenu() { if (P.mode === 'ui') return; const it = [['map', '🗺️ Karte'], ['schatz', '📜 Schatzbuch'], ['leben', '🏡 Wichtelleben'], ['wandern', '🏔️ Draussen unterwegs'], ['frontier', '🧭 Neue Regionen'], ['wealth', '💰 Weg zur Million'], ['einst', '⚙️ Einstellungen'], ['st', '💾 Spielstände'], ['ideen', '🧭 Was kann ich machen?']]; if (S.mayorDown) it.push(['mayor', '👑 Bürgermeisterbüro']); else it.push(['bommel', '⚔️ Direkt zum Bommel-Endkampf']); if (S.phone) it.push(['phone', '📱 Handy']); if (S.pw && POWERS.some(w => w[4] && S.pw[w[0]])) it.push(['pow', '⚡ Superkräfte']); if (Object.values(S.fw || {}).some(n => n > 0)) it.push(['fw', '🎆 Feuerwerk zünden']); if (S.pet) it.push(['pet', '🐾 Haustier-Fähigkeit']); it.push(['zeit', '⏩ Zeit vorspulen'], ['ach', '🏆 Erfolge'], ['save', '💾 Spielstand sichern'], ['restart', '🔄 Neues Spiel beginnen'], ['voices', '🗣️ Stimmen ' + (S.voices ? 'ausschalten' : 'einschalten')]);
   const p = panel(`<h2>⭐ Menü</h2><div class="shop">${it.map(([k, n]) => `<button class="buy" data-q="${k}">${n}</button>`).join('')}</div><button class="btn ghost" data-close>Zu</button>`);
-  p.addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; const k = b.dataset.q; if (k !== 'ideen' && k !== 'ach' && k !== 'phone' && k !== 'pow' && k !== 'zeit') closePanel(); ({ zeit: timePanel, map: () => toggleMap(), schatz: huntPanel, leben: LIVING.overview, wandern: OUTDOORS.overview, bommel: bommelShortcutPanel, einst: lifeSettings, st: saveProfilesPanel, ideen: ideasPanel, phone: () => { closePanel(); phoneOpen(); }, pow: () => { closePanel(); powMenu(); }, fw: fwLaunch, pet: petSkill, ach: achPanel, save: exportSave, restart: () => saveChangePanel(false), mayor: mayorEstatePanel, voices: toggleVoices })[k](); }); }
+  p.addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; const k = b.dataset.q; if (k !== 'ideen' && k !== 'ach' && k !== 'phone' && k !== 'pow' && k !== 'zeit') closePanel(); ({ zeit: timePanel, map: () => toggleMap(), schatz: huntPanel, leben: LIVING.overview, wandern: OUTDOORS.overview, frontier: FRONTIER.atlas, wealth: FRONTIER.moneyGuide, bommel: bommelShortcutPanel, einst: lifeSettings, st: saveProfilesPanel, ideen: ideasPanel, phone: () => { closePanel(); phoneOpen(); }, pow: () => { closePanel(); powMenu(); }, fw: fwLaunch, pet: petSkill, ach: achPanel, save: exportSave, restart: () => saveChangePanel(false), mayor: mayorEstatePanel, voices: toggleVoices })[k](); }); }
 function bommelShortcutPanel() {
   if (S.mayorDown) return;
   if (P.scene !== village || P.mode !== 'walk') {
@@ -2557,7 +2559,7 @@ function ideas() { const L = [], add = (ok, t) => { if (ok) L.push(t); };
 function ideasPanel() { const L = ideas(); panel(`<h2>🧭 Was kann ich machen?</h2><p style="line-height:1.6">${L.length ? L.join('<br>') : 'Du hast fast alles geschafft! 🎉'}</p><button class="btn" data-close>Los!</button>`); }
 // ================= Grosse Weltkarte =================
 let MAPZ = 0;
-const MAPPLACES = () => [[NEU.mall, '🏬 Nordstern'], [NEU.bank, '🏦 Bank'], [NEU.polizei, '🚓 Polizei'], [NEU.juwelier, '💎 Juwelier'], [new THREE.Vector3(86, 0, 138), '👷 Baufirma'], [new THREE.Vector3(-36, 0, 162), '🎯 Waffen'], [PALACE, '🎩 Palast'], [SCHATZHAUS, '🗺️ Schatzsucher'], [GONDEL.a, '🚡 Seilbahn'], [GONDEL.b, '🏔️ Gipfel'], [JOB.board, '💼 Jobs'], [TREAS.oldTree, '🌲 Riesentanne'], ...W.DORFER.map(d => [new THREE.Vector3(d.x, 0, d.z), '🏘️ ' + d.n]), [SKIPASS.start, '⛷️ Skigebiet'], ...LIVING.map(), ...OUTDOORS.map(), ...LOST.map(), ...TRANSPORT.map(), ...COUNCIL.map(), ...GLACIER_LANDMARKS.map(site => [glacierPoint(site.x, site.z), site.name]), ...WINTER_PLOTS.map(p => [p.sign.position, S.winterPlots?.[p.id] ? '🏡' : '▫']), ...(S.hideKnown ? [[HIDEOUT, '🦹 Versteck']] : []), ...ESTATES.filter(e => (S.estates || []).includes(e.id)).map(e => [new THREE.Vector3(e.x, 0, e.z), '🏡 Dein Haus'])];
+const MAPPLACES = () => [[NEU.mall, '🏬 Nordstern'], [NEU.bank, '🏦 Bank'], [NEU.polizei, '🚓 Polizei'], [NEU.juwelier, '💎 Juwelier'], [new THREE.Vector3(86, 0, 138), '👷 Baufirma'], [new THREE.Vector3(-36, 0, 162), '🎯 Waffen'], [PALACE, '🎩 Palast'], [SCHATZHAUS, '🗺️ Schatzsucher'], [GONDEL.a, '🚡 Seilbahn'], [GONDEL.b, '🏔️ Gipfel'], [JOB.board, '💼 Jobs'], [TREAS.oldTree, '🌲 Riesentanne'], ...W.DORFER.map(d => [new THREE.Vector3(d.x, 0, d.z), '🏘️ ' + d.n]), [SKIPASS.start, '⛷️ Skigebiet'], ...LIVING.map(), ...OUTDOORS.map(), ...FRONTIER.map(), ...LOST.map(), ...TRANSPORT.map(), ...COUNCIL.map(), ...GLACIER_LANDMARKS.map(site => [glacierPoint(site.x, site.z), site.name]), ...WINTER_PLOTS.map(p => [p.sign.position, S.winterPlots?.[p.id] ? '🏡' : '▫']), ...(S.hideKnown ? [[HIDEOUT, '🦹 Versteck']] : []), ...ESTATES.filter(e => (S.estates || []).includes(e.id)).map(e => [new THREE.Vector3(e.x, 0, e.z), '🏡 Dein Haus'])];
 const MAP_FILTERS = [['towns', 'Dörfer und Rathaus'], ['travel', 'Verkehr und Freizeit'], ['services', 'Läden und Gebäude'], ['secrets', 'Schätze und Spuren']];
 function mapFilters() {
   const prefs = S.mapFilters ||= {};
@@ -2865,13 +2867,22 @@ function mallShop(id) {
   const p = panel(`<h2>${MALL.MALL_SHOPS.find(x => x[0] === id)[2]} ${MALL.MALL_SHOPS.find(x => x[0] === id)[1]}</h2><p class="say">${sh.t}</p><div class="shop">${sh.it.map((it, i) => `<button class="buy ${own(it) ? 'on' : ''}" data-i="${i}" ${own(it) ? 'disabled' : ''}>${it[1]} · ${own(it) ? 'hast du' : it[2] + ' 🍬'}${it[3] === 'f' ? '<small>Im Kühlschrank: ' + (S.fridge[it[0]] || 0) + '</small>' : it[3] === 'm' ? '<small>Im Lager: ' + (S.finv[it[0]] || 0) + ' · aufstellen beim Einrichten</small>' : ''}</button>`).join('')}</div>${['supermarkt', 'elektronik', 'sport'].includes(id) ? '<button class="btn ghost" data-steal style="color:#ff8a8a">🤫 Etwas klauen</button>' : ''}<button class="btn ghost" data-close>Fertig</button>`, 'wide');
   { const st = p.querySelector('[data-steal]'); if (st) st.onclick = () => breakIn('shop'); }
   p.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b || b.disabled) return; const it = sh.it[+b.dataset.i]; if (it[3] === 'e') { if (eatNow([it[0], it[1], it[2], it[4] || 0, it[5] || 0, 'Fein!'])) mallShop(id); return; }
-    if (S.candy < it[2]) { toast('Zu wenig Zuckerstangen.'); return; } addCandy(-it[2]); sfx('coin');
+    if (S.candy < it[2]) { toast('Zu wenig Zuckerstangen.'); return; }
+    if (it[3] === 't') {
+      b.disabled = true;
+      S.pets.push(it[0]); S.pet = it[0]; S.petName = ''; S.petFood = 100;
+      addCandy(-it[2]); sfx('rank'); closePanel();
+      toast('🐾 Dein neues Haustier folgt dir jetzt überall hin!', 3200);
+      requestAnimationFrame(() => { if (S.pet === it[0]) petRefresh(); });
+      return;
+    }
+    addCandy(-it[2]); sfx('coin');
     if (it[3] === 'f') { S.fridge[it[0]] = (S.fridge[it[0]] || 0) + 1; toast(it[1] + ' liegt jetzt in deinem Kühlschrank.', 1800); }
     else if (it[3] === 'm') { S.finv[it[0]] = (S.finv[it[0]] || 0) + 1; toast(it[1] + ' gekauft! Stell es zu Hause beim Einrichten auf.', 2600); }
     else if (it[3] === 'p') { S.phone = 1; sfx('rank'); toast('📱 Du hast jetzt ein Wichtel-Handy! Öffne es mit der 📱-Taste.', 3500); if (typeof phoneBtn === 'function') phoneBtn(); }
     else if (it[3] === 's') { S[it[0]] = 1; sfx('rank'); toast(it[1] + ': sofort an!', 2600); }
     else if (it[3] === 'b') { S.books.push(it[0]); addXP(it[4]); toast(it[0] === 'legende' ? '📜 «Vor 1000 Jahren versteckte König Nordbart seinen Schatz. Sieben Zeichen führen hin. Das erste steht am ältesten Baum des Waldes …»' : '📖 Spannend! +' + it[4] + ' XP', it[0] === 'legende' ? 7000 : 2200); }
-    else if (it[3] === 't') { S.pets.push(it[0]); S.pet = it[0]; S.petName = ''; S.petFood = 100; sfx('rank'); toast('🐾 Dein neues Haustier folgt dir jetzt überall hin!', 3200); if (typeof petRefresh === 'function') petRefresh(); }
+
     else if (it[3] === 'pf') { S.petFoodN = (S.petFoodN || 0) + 5; toast('🍖 5 Portionen Futter gekauft.', 1800); }
     else if (it[3] === 'x') { P.cheer = 1; toast('🩹 Ein Rentier-Pflaster auf die Nase. Sieht lustig aus!', 2200); }
     hud(); save(); mallShop(id); }); }
@@ -3292,6 +3303,7 @@ function frame(now) {
   COUNCIL.tick(now, P.mode !== 'title');
   TRANSPORT.tick(dt, T);
   OUTDOORS.tick(now);
+  FRONTIER.tick(now);
   LIVING.tick(dt, P.mode !== 'title' && P.mode !== 'ui');
   if (S.mayorDown && P.mode !== 'title' && now >= MAYOR_ESTATE.nextCheck) {
     MAYOR_ESTATE.nextCheck = now + 1000;
@@ -3471,7 +3483,7 @@ function frame(now) {
   actionPressed = false; jumpPressed = false;
   // Kompass zum Ziel
   let tt = P.mode === 'walk' || P.mode === 'fly' ? tutTarget() : null; const cmp = $('#compass');
-  if (P.mode === 'walk' || P.mode === 'fly') tt = expansionTarget() || LOST.target() || TRANSPORT.target() || OUTDOORS.target() || LIVING.target() || tt;
+  if (P.mode === 'walk' || P.mode === 'fly') tt = expansionTarget() || FRONTIER.target() || LOST.target() || TRANSPORT.target() || OUTDOORS.target() || LIVING.target() || tt;
   if (P.mode === 'lifeTransport') tt = TRANSPORT.target();
   if (P.mode === 'mission' && MS.kh) { let best = null, bd = 1e9; for (const k of MS.todo) if (!MS.done.includes(k)) { const sp = MS.kh.spots[k], d = Math.hypot(sp.pos.x - P.pos.x, sp.pos.z - P.pos.z); if (d < bd) { bd = d; best = { txt: sp.name, pos: sp.pos }; } } tt = best || { txt: 'Zurück zur Wichteltür', pos: MS.kh.exit }; for (const k in MS.marks) MS.marks[k].material.opacity = .5 + Math.sin(T * 4) * .35; }
   if (P.mode === 'town' && TOWN && TOWN.houses && TOWN.houses.length) { let best = null, bd = 1e9, any = null, ad = 1e9; for (const h of TOWN.houses) { const d = Math.hypot(h.pos.x - P.pos.x, h.pos.z - P.pos.z); if (d < ad) { ad = d; any = h; } if (!h.done && d < bd) { bd = d; best = h; } } const h = best || any; if (h) tt = { txt: '🏠 Kinderhaus' + (h.name ? ': ' + h.name : ''), pos: h.pos }; }
@@ -4383,7 +4395,10 @@ const MAYOR_BUILDINGS = {
   werkstatt: { name: 'Werkstatt', cost: 3500, time: 20, wall: 'woodBlue', roof: 'roofDark', floors: 1 },
   pavillon: { name: 'Gartenpavillon', cost: 2500, time: 15, wall: 'woodGreen', roof: 'roofGreen', floors: 1 },
   turm: { name: 'Aussichtsturm', cost: 6500, time: 45, wall: 'stone', roof: 'roofRed', floors: 3 },
-  bibliothek: { name: 'Dorfbibliothek', cost: 5500, time: 35, wall: 'brick', roof: 'roofDark', floors: 2 }
+  bibliothek: { name: 'Dorfbibliothek', cost: 5500, time: 35, wall: 'brick', roof: 'roofDark', floors: 2 },
+  villa: { name: 'Luxusvilla mit Kaminlounge', cost: 98000, time: 55, wall: 'woodCream', roof: 'roofDark', floors: 3 },
+  spa: { name: 'Palast-Spa', cost: 76000, time: 48, wall: 'stone', roof: 'roofGreen', floors: 2 },
+  galerie: { name: 'Königliche Galerie', cost: 84000, time: 50, wall: 'brick', roof: 'roofRed', floors: 2 }
 };
 
 function payMayorSalary() {
@@ -4462,6 +4477,7 @@ function refreshMayorSite(site) {
     if (i >= 0) colliders.splice(i, 1);
   }
   site.mesh = null;
+  site.door = null;
   site.readyAt = 0;
   const order = S.mayorBuilds?.[site.id];
   const data = order && MAYOR_BUILDINGS[order.kind];
@@ -4474,7 +4490,19 @@ function refreshMayorSite(site) {
     for (const z of [-2.9, 2.9]) expansionBox(group, material, 0, 1.35, z, 7, .2, .2);
     site.mesh = group;
   } else {
-    site.mesh = MD.makeBuilding({ w: 7, d: 5.5, h: 3.3, floors: data.floors, wall: data.wall, roof: data.roof, sign: data.name, seed: 724 });
+    const luxury = ['villa','spa','galerie'].includes(order.kind);
+    site.mesh = MD.makeBuilding({ w: 7, d: 5.5, h: 3.3, floors: data.floors, wall: data.wall, roof: data.roof, sign: data.name, seed: 724 + Object.keys(MAYOR_BUILDINGS).indexOf(order.kind) });
+    if (luxury) {
+      const trim = new THREE.MeshStandardMaterial({color:0xdac58f,metalness:.48,roughness:.38});
+      const glass = new THREE.MeshStandardMaterial({color:0x557a92,roughness:.2,metalness:.25});
+      for (const x of [-2.8,2.8]) {
+        expansionBox(site.mesh,trim,x,1.7,2.87,.25,3.4,.25);
+        expansionBox(site.mesh,glass,x*.69,5.1,2.84,1.3,1.55,.14);
+      }
+      expansionBox(site.mesh,trim,0,3.36,2.8,6.5,.18,.38);
+      expansionBox(site.mesh,trim,0,.13,3.08,3.45,.26,.72);
+    }
+    site.door = {id:site.id+'_'+order.kind,name:data.name,pos:site.marker,ry:MAYOR.g.rotation.y,estate:true};
     site.col = { x: site.pos.x, z: site.pos.z, hw: 3.8, hd: 3, ry: MAYOR.g.rotation.y, top: site.pos.y + data.floors * 3.3 };
     colliders.push(site.col);
   }
@@ -4488,12 +4516,13 @@ function mayorEstatePanel() {
   payMayorSalary();
   const door = MAYOR_ESTATE.door;
   const nearPalace = P.scene === village && P.pos.distanceToSquared(door.pos) < 34 ** 2;
-  const p = panel(`<h2>👑 Bürgermeisterbüro</h2><p class="say">Der Palast und das Gelände gehören dir. Dein Lohn beträgt 10’000 Zuckerstangen pro Kalendertag.</p><div class="shop"><button class="buy" data-council>🏛️ Gemeindekasse, Bauten und Dorfduelle</button>${nearPalace ? '<button class="buy" data-residence>🏰 Meinen Palast betreten</button>' : ''}${MAYOR_ESTATE.sites.map((site, i) => {
+  const p = panel(`<h2>👑 Bürgermeisterbüro</h2><p class="say">Der Palast und das Gelände gehören dir. Dein Lohn beträgt 10’000 Zuckerstangen pro Kalendertag.</p><div class="shop"><button class="buy" data-council>🏛️ Gemeindekasse, Bauten und Dorfduelle</button><button class="buy" data-mega>🏗️ Grossprojekte und Baukasse</button>${nearPalace ? '<button class="buy" data-residence>🏰 Meinen Palast betreten</button>' : ''}${MAYOR_ESTATE.sites.map((site, i) => {
     const order = S.mayorBuilds?.[site.id];
     const status = !order ? 'Freier Bauplatz' : MAYOR_BUILDINGS[order.kind].name + (order.readyAt > Date.now() ? ' · im Bau' : ' · fertig');
     return `<button class="buy" data-ms="${i}">${site.name}<small>${status}</small></button>`;
   }).join('')}</div><button class="btn ghost" data-close>Schliessen</button>`, 'wide');
   p.querySelector('[data-council]').onclick = COUNCIL.overview;
+  p.querySelector('[data-mega]').onclick = FRONTIER.projectPanel;
   p.querySelector('[data-residence]')?.addEventListener('click', () => { closePanel(); openMayorResidence(); });
   p.addEventListener('click', event => {
     const button = event.target.closest('[data-ms]');
@@ -4505,8 +4534,13 @@ function mayorSitePanel(site) {
   const order = S.mayorBuilds?.[site.id];
   const building = order && MAYOR_BUILDINGS[order.kind];
   const remaining = order ? Math.max(0, Math.ceil((order.readyAt - Date.now()) / 1000)) : 0;
-  const p = panel(`<h2>🔨 ${site.name}</h2>${building ? `<p>${building.name} · ${remaining ? 'noch etwa ' + remaining + ' s' : 'fertig'}</p><button class="btn ghost" data-remove>${remaining ? 'Auftrag abbrechen' : 'Gebäude abreissen'}</button>` : `<div class="shop">${Object.entries(MAYOR_BUILDINGS).map(([kind, item]) => `<button class="buy" data-order="${kind}">${item.name} · ${formatCandy(item.cost)} 🍬<small>Bauzeit ${item.time} s</small></button>`).join('')}</div>`}<button class="btn ghost" data-return>Zum Bürgermeisterbüro</button>`, 'wide');
+  const canEnter = !remaining && site.door && P.scene === village && P.pos.distanceToSquared(site.marker) < 4 ** 2;
+  const p = panel(`<h2>🔨 ${site.name}</h2>${building ? `<p>${building.name} · ${remaining ? 'noch etwa ' + remaining + ' s' : 'fertig'}</p>${canEnter ? '<button class="btn" data-enter>🚪 Gebäude betreten</button>' : ''}<button class="btn ghost" data-remove>${remaining ? 'Auftrag abbrechen' : 'Gebäude abreissen'}</button>` : `<div class="shop">${Object.entries(MAYOR_BUILDINGS).map(([kind, item]) => `<button class="buy" data-order="${kind}">${item.name} · ${formatCandy(item.cost)} 🍬<small>Bauzeit ${item.time} s</small></button>`).join('')}</div>`}<button class="btn ghost" data-return>Zum Bürgermeisterbüro</button>`, 'wide');
   p.querySelector('[data-return]').onclick = mayorEstatePanel;
+  p.querySelector('[data-enter]')?.addEventListener('click', () => {
+    closePanel();
+    if (P.mode === 'walk' && site.door) FRONTIER.estateRoom(site.door, order.kind);
+  });
   p.querySelector('[data-remove]')?.addEventListener('click', () => {
     const confirm = panel('<h2>Bauplatz räumen?</h2><p>Die Baukosten werden nicht zurückgezahlt.</p><button class="btn" data-confirm>Räumen</button><button class="btn ghost" data-back>Zurück</button>');
     confirm.querySelector('[data-back]').onclick = () => mayorSitePanel(site);
@@ -5290,6 +5324,16 @@ const OUTDOORS = installOutdoors({
   lod, buildHouse: MD.makeBuilding, collider: object => colliders.push(object), needs
 });
 
+const FRONTIER = installFrontiers({
+  S, areas: W.FRONTIERS, radius: W.WORLD_RADIUS, height: W.H, world: village, point: glacierPoint, add: expansionBox, sign: signTex,
+  collider: object => colliders.push(object), panel, close: closePanel, save, cash: addCandy, record: LIVING.record, move: expansionTeleport,
+  position: () => P.pos, outside: () => P.scene === village && P.mode !== 'title',
+  canTravel: () => P.scene === village && P.mode === 'walk',
+  onCourse: () => P.scene === village && ['walk','veh'].includes(P.mode),
+  room: openCustomLifeRoom, hour: gameHour, base: glacierPoint(0,120), toast,
+  night: () => { dayT = .751; S.dayT = dayT; save(); }
+});
+
 buildBommelTower();
 openMayorEstate();
 buildSkiPass();
@@ -5299,4 +5343,4 @@ buildGlacier();
 LOST.initGate();
 TRANSPORT.build();
 OUTDOORS.setup();
-if (QP.has('qa')) window.__winter = { BOMMEL_TOWER, SKIPASS, HUNTS, huntNear, expansionNear, addHomeRooms, ascendTower, towerHit, updateTowerFight, startSkiPass, updateSkiPass, updateRasmus, WINTER_PLOTS, winterPlotPanel, openVault, updateVaultMain, mallShop, petCat, GLACIER, relicLock, towerRelayHit, towerDamage, MAYOR_ESTATE, payMayorSalary, mayorSitePanel, openMayorResidence, RESCUE, rescuePanel, rescueStep, DAILY_CHEST, dailyChestNear, readHuntClue, expansionTarget, COUNCIL, MYSTERIES, LIVING, LOST, TRANSPORT, OUTDOORS, saveProfilesPanel, lifeSettings, spotAct };
+if (QP.has('qa')) window.__winter = { BOMMEL_TOWER, SKIPASS, HUNTS, huntNear, expansionNear, addHomeRooms, ascendTower, towerHit, updateTowerFight, startSkiPass, updateSkiPass, updateRasmus, WINTER_PLOTS, winterPlotPanel, openVault, updateVaultMain, mallShop, petCat, GLACIER, relicLock, towerRelayHit, towerDamage, MAYOR_ESTATE, payMayorSalary, mayorSitePanel, openMayorResidence, RESCUE, rescuePanel, rescueStep, DAILY_CHEST, dailyChestNear, readHuntClue, expansionTarget, COUNCIL, MYSTERIES, LIVING, LOST, TRANSPORT, OUTDOORS, FRONTIER, saveProfilesPanel, lifeSettings, spotAct };
