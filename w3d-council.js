@@ -1,6 +1,10 @@
 import * as THREE from './three.min.js';
 
 const projects = [
+  {id:'adventurePark',n:'Nordlicht-Freizeitpark',cost:240000000,sec:60,type:'attraction',village:'sonnental',side:2.1,benefit:'Karussell, Parkfest und Feuerwerk.'},
+  {id:'icePalace',n:'Eis-Erlebniswelt',cost:175000000,sec:60,type:'attraction',village:'eisfels',side:2.1,benefit:'Eisparcours mit Erinnerungsmedaille.'},
+  {id:'skyFestival',n:'Gipfel-Festivalarena',cost:110000000,sec:60,type:'attraction',village:'gipfelhof',side:2.1,benefit:'Richte ein Gipfelfest für die Winterdörfer aus.'},
+  {id:'tradeHall',n:'Marktviertel am Laternenplatz',cost:85000000,sec:60,type:'houses',village:'lichterhof',side:2.1,benefit:'Drei neue Marktgebäude und ein Food-Court.'},
   { id: 'shelter', n: 'Notunterkunft Eisfels', cost: 4300, sec: 30, type: 'house', village: 'eisfels', side: 1.6, benefit: 'Wärme und Ausrüstung für Reisende bei Sturm.' },
   { id: 'sport', n: 'Sportplatz Gipfelhof', cost: 5700, sec: 36, type: 'park', village: 'gipfelhof', side: 1.6, benefit: 'Trainingsplatz für die Wintertrupps.' },
   { id: 'panorama', n: 'Panoramastation Sonnental', cost: 6100, sec: 40, type: 'station', village: 'sonnental', side: 1.6, benefit: 'Weitere Verbindung zurück zum Rathaus.' },
@@ -53,6 +57,16 @@ export function installCouncil(api) {
 
   function state() {
     if (!S.council) S.council = initial();
+    if (S.mayorDown && !S.council.expansionGrant) {
+      S.council.expansionGrant = true;
+      S.council.funds += 1_000_000_000;
+      save();
+    }
+    if (S.mayorDown && !S.council.metroGrant) {
+      S.council.metroGrant=true;
+      S.council.funds+=99_000_000_000;
+      save();
+    }
     return S.council;
   }
 
@@ -74,7 +88,24 @@ export function installCouncil(api) {
     const { pos, front } = location(project);
     const group = new THREE.Group();
     const add = (mat, x, y, z, w, h, d) => addBox(group, mat, x, y, z, w, h, d);
-    if (project.type === 'bridge') {
+    if (project.type === 'attraction') {
+      const center=point(pos.x,pos.z);
+      const stage=new THREE.Mesh(new THREE.CylinderGeometry(5.9,6.2,.35,36),blue);
+      stage.position.copy(center).y+=.15;group.add(stage);
+      const carousel=new THREE.Group();
+      carousel.position.copy(center);group.add(carousel);
+      const roof=new THREE.Mesh(new THREE.ConeGeometry(5,2.4,12),project.id==='icePalace'?blue:brick);
+      roof.position.y=4.1;carousel.add(roof);
+      for(let i=0;i<8;i++) {
+        const a=i*Math.PI/4, x=Math.cos(a)*3.7,z=Math.sin(a)*3.7;
+        addBox(carousel,wood,x,1.6,z,.14,3.1,.14);
+        addBox(carousel,i%2?light:blue,x,.72,z,.9,.52,1.25);
+        const post=point(pos.x+x*2.2,pos.z+z*2.2);
+        add(brick,post.x,post.y+.9,post.z,.23,1.8,.23);
+        add(light,post.x,post.y+1.9,post.z,.45,.33,.45);
+      }
+      group.userData.carousel=carousel;
+    } else if (project.type === 'bridge') {
       const forward = new THREE.Vector3(Math.sin(front), 0, Math.cos(front));
       const right = new THREE.Vector3(Math.cos(front), 0, -Math.sin(front));
       for (let i = -8; i <= 8; i++) {
@@ -182,6 +213,9 @@ export function installCouncil(api) {
   function tick(now, started) {
     if (!S.mayorDown || !started || now < next) return;
     next = now + 800;
+    for (const {group} of sites.values()) {
+      if (group.userData.carousel && group.userData.spinUntil > Date.now()) group.userData.carousel.rotation.y += .38;
+    }
     const civic = state();
     const day = today();
     let change = false;
@@ -375,6 +409,23 @@ export function installCouncil(api) {
 
   function useSite(site) {
     const { project } = site;
+    if (project.id === 'tradeHall') return api.food();
+    if (project.type === 'attraction') {
+      const civic=state(), day=today(), hadFest=civic.bigFestival===day;
+      const p=panel(`<h2>${project.n}</h2><p>${project.benefit}</p><div class="shop"><button class="buy" data-ride>${project.id==='icePalace'?'Eisparcours starten':project.id==='adventurePark'?'Karussell starten':'Zur Aussichtsplattform'}</button><button class="buy" data-festival ${hadFest?'disabled':''}>Dorffest organisieren · 25’000 🍬</button></div><button class="btn ghost" data-close>Zu</button>`);
+      p.querySelector('[data-ride]').onclick=()=>{
+        close();site.group.userData.spinUntil=Date.now()+18000;
+        if (project.id==='icePalace') api.iceGame();
+        else if (project.id==='skyFestival') toast('🎪 Von hier oben siehst du das ganze Gipfelfeld.');
+        else api.parkRide(location(project).pos,()=>{site.group.userData.spinUntil=0;});
+      };
+      p.querySelector('[data-festival]').onclick=()=>{
+        if (civic.bigFestival===day || civic.funds<25000) return;
+        civic.funds-=25000;civic.bigFestival=day;civic.approval=clamp(civic.approval+8);
+        save();close();api.fireworks();toast('🎉 Dorffest eröffnet! Zustimmung +8.');
+      };
+      return;
+    }
     if (project.id === 'library') return museum();
     if (project.id === 'clinic') {
       if (!S.pet) return toast('Die Tierstation hilft dir, sobald du ein Haustier hast.');
@@ -405,5 +456,13 @@ export function installCouncil(api) {
     return null;
   }
 
-  return { tick, overview, near, map: () => [...sites.values()].map(site => [site.marker, site.project.n]) };
+  return { tick, overview, near,
+    spendForBuilding(amount) {
+      if (!S.mayorDown) return false;
+      const civic=state();
+      if (civic.funds<amount) return false;
+      civic.funds-=amount;
+      return true;
+    },
+    map: () => [...sites.values()].map(site => [site.marker, site.project.n]) };
 }

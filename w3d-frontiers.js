@@ -54,6 +54,7 @@ export function installFrontiers(api) {
       ['⚓ Kaimond · Markt, Boote und Eisinsel', () => travel(arrivals[0])],
       ['🚆 Gleisstern · Nachtzug und Tunnelstadt', () => travel(arrivals[1])],
       ['🏔️ Wolkenwacht · Bergwacht und Gipfelrallye', () => travel(arrivals[2])],
+      ['🏙️ Nordlicht und Kupferholm', api.city],
       ['🏠 Zurück ins Wichteldorf', () => travel(base)],
       ['💰 Geld und Schatzroute', moneyGuide]
     ]);
@@ -428,7 +429,7 @@ export function installFrontiers(api) {
         }];
       }));
   }
-  function estateRoom(door,kind) {
+  function estateRoom(door,kind,nested=false,family=null) {
     const styling = {
       apotheke:[6,8,0x529b7e,'Arzneischrank','Flaschen und Kräuterpäckchen stehen nach Sorte im Regal.'],
       kiosk:[5,7,0x99403d,'Verkaufstheke','Auf der Theke liegen Gebäck, Zeitungen und Winterkarten.'],
@@ -492,7 +493,11 @@ export function installFrontiers(api) {
       add(space.scene,gold,0,3.38,-1,3.1,.14,.24);
     }
     indoorSpot(space,0,-d+5,feature,() => menu(feature,description));
-    room(door,space);
+    if (family) {
+      api.furnishFamily(space);
+      indoorSpot(space,0,2,'🏡 Familie besuchen',family);
+    }
+    room(door,space,nested);
   }
 
   function buildProject(group,project) {

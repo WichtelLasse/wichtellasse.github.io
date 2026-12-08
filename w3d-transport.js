@@ -32,6 +32,36 @@ export function installTransport(api) {
   const pass = new Map();
   const trade = [];
   let ride = null;
+  const boatModels = [
+    ['rescue','Rettungskutter',14000,14,red],
+    ['jet','Eis-Jetboot',39000,20,lamp],
+    ['cabin','Kajütboot Nordlicht',54000,16,steel],
+    ['yacht','Panoramayacht',120000,18,steel]
+  ];
+  function boatShop(port) {
+    S.harborBoats ||= [];
+    const p=panel(`<h2>⚓ Werft am Nordhafen</h2><div class="shop">${boatModels.map(([id,name,cost,speed])=>`<button class="buy" data-vessel="${id}">${name} · ${S.harborBoats.includes(id)?'ablegen':cost.toLocaleString('de-CH')+' 🍬'}<small>Tempo ${speed}</small></button>`).join('')}</div><button class="btn ghost" data-close>Zu</button>`);
+    p.addEventListener('click',e=>{
+      const row=boatModels.find(([id])=>id===e.target.closest('[data-vessel]')?.dataset.vessel);
+      if(!row || ride) return;
+      const [id,name,cost,speed,mat]=row;
+      if(!S.harborBoats.includes(id)) {
+        if(S.candy<cost) return toast('Für dieses Boot fehlen dir Zuckerstangen.');
+        S.harborBoats.push(id);cash(-cost);
+      }
+      let model=cars.get(id);
+      if(!model) {
+        model=hull(id==='cabin'||id==='yacht');
+        add(model,mat,0,.68,0,1.12,.33,1.55);
+        if(id==='jet') model.scale.set(.92,.85,1.12);
+        if(id==='yacht') model.scale.set(1.22,1.18,1.28);
+        cars.set(id,model);world.add(model);
+      }
+      model.position.copy(port.water);
+      start('boat',model,{yaw:Math.atan2(harbor.x-port.water.x,harbor.z-port.water.z),speed:0,maxSpeed:speed,temporaryBoat:true});
+    });
+  }
+
 
   function hull(ferry) {
     const group = new THREE.Group();
@@ -50,6 +80,46 @@ export function installTransport(api) {
       add(group, lamp, 0, 1.23, -.74, 1.35, .31, .09);
     } else add(group, steel, 0, .63, -1.25, .72, .34, .46);
     return group;
+  }
+
+  const aircraft=[['prop','Propellerflugzeug',180000,48],['glider','Segelflieger',75000,34],['cityheli','Stadt-Helikopter',140000,31]];
+  function aircraftModel(kind) {
+    if(kind==='cityheli')return helicopter(0x30599a);
+    const g=new THREE.Group(),glider=kind==='glider';
+    const paint=glider?steel:red;
+    add(g,paint,0,.45,0,.88,.76,glider?5.3:6.5);
+    add(g,lamp,0,.85,1.1,.52,.23,1.15);
+    add(g,paint,0,.43,.5,glider?13:10,.15,glider?1.1:1.8);
+    add(g,paint,0,.61,-2.45,3.4,.16,1.01);
+    add(g,paint,0,1.04,-2.6,.14,1.1,.91);
+    if(!glider){
+      const prop=add(g,steel,0,.51,3.25,2.1,.11,.08);
+      g.userData.prop=prop;
+    }
+    return g;
+  }
+  function flightShop(pos) {
+    S.cityAircraft ||= [];
+    const p=panel(`<h2>✈️ Flugplatz Nordlicht</h2><p>Helikopter: direkt steigen. Flugzeug: erst Fahrt aufnehmen. Segelflieger: startet von der Winde und sinkt ohne Aufwind langsam.</p><div class="shop">${aircraft.map(([id,name,cost])=>`<button class="buy" data-craft="${id}">${name} · ${S.cityAircraft.includes(id)?'starten':cost.toLocaleString('de-CH')+' 🍬'}</button>`).join('')}</div><button class="btn ghost" data-close>Zu</button>`);
+    p.addEventListener('click',event=>{
+      const a=aircraft.find(a=>a[0]===event.target.closest('[data-craft]')?.dataset.craft);
+      if(!a||ride)return;
+      const [id,,cost,maxSpeed]=a;
+      if(!S.cityAircraft.includes(id)){
+        if(S.candy<cost)return toast('Dir fehlen Zuckerstangen.');
+        S.cityAircraft.push(id);cash(-cost);
+      }
+      const model=aircraftModel(id),glider=id==='glider';
+      model.position.copy(pos).y+=glider?28:.15;world.add(model);
+      start('heli',model,{yaw:0,speed:glider?18:0,maxSpeed,aircraft:id,temporaryFlight:true});
+    });
+  }
+  function carousel(pos,finished) {
+    if(ride)return false;
+    const model=new THREE.Object3D();
+    model.position.copy(pos);world.add(model);
+    start('carousel',model,{origin:{pos:position().clone()},center:pos.clone(),duration:16,finished});
+    return true;
   }
 
   function coach(kind) {
@@ -153,8 +223,9 @@ export function installTransport(api) {
   function start(kind, model, extra) {
     if (ride) return;
     close();
+    model.visible=true;
     ride = { kind, model, elapsed: 0, ...extra };
-    ride.display = status(kind === 'heli' ? 'WASD / Joystick · Sprung steigt · Senken-Taste oder Q sinkt' : kind === 'boat' ? 'WASD / Joystick · Am Anleger aussteigen' : 'Unterwegs mit ' + (kind === 'bus' ? 'dem Postbus' : kind === 'train' ? 'dem Nachtzug' : 'der Fähre'));
+    ride.display = status(kind === 'carousel' ? '🎠 Karussell · Du kannst jederzeit aussteigen' : kind === 'heli' ? 'WASD / Joystick · Sprung steigt · Senken-Taste oder Q sinkt' : kind === 'boat' ? 'WASD / Joystick · Am Anleger aussteigen' : 'Unterwegs mit ' + (kind === 'bus' ? 'dem Postbus' : kind === 'train' ? 'dem Nachtzug' : 'der Fähre'));
     beginMode();
     setPlayer(model.position, ride.yaw || 0);
   }
@@ -163,16 +234,20 @@ export function installTransport(api) {
     if (!ride) return;
     let destination;
     const { kind, model } = ride;
-    if (kind === 'heli') {
+    if(kind==='carousel'){
+      destination=ride.origin.pos;world.remove(model);ride.finished?.();
+    } else if (kind === 'heli') {
       const ground = point(model.position.x, model.position.z);
       if (!force && model.position.y > ground.y + 2) return toast('🚁 Zum Aussteigen zuerst landen.');
       destination = point(ground.x + Math.cos(ride.yaw) * 3, ground.z - Math.sin(ride.yaw) * 3);
-      if (!force) flightLanding(destination);
+      if (!force && !ride.temporaryFlight) flightLanding(destination);
+      if (ride.temporaryFlight) world.remove(model);
     } else if (kind === 'boat') {
       const nearest = ports.find(port => port.water.distanceToSquared(model.position) < 7.5 ** 2);
       if (!force && !nearest) return toast('🚤 Fahr näher zu einem Anleger.');
       destination = (nearest || ports[0]).pos;
       model.position.copy((nearest || ports[0]).water);
+      if(ride.temporaryBoat) model.visible=false;
     } else {
       destination = ride.elapsed >= ride.duration * .85 ? ride.destination.pos : ride.origin.pos;
       world.remove(model);
@@ -224,6 +299,10 @@ export function installTransport(api) {
     const boat = cars.get('boat');
     const there = boat.position.distanceToSquared(port.water) < 9 ** 2;
     const p = panel(`<h2>⚓ ${port.name}</h2><p>Die Fähre verbindet die drei Anleger. Das Motorboot kannst du selbst steuern.</p><div class="shop">${there ? '<button class="buy" data-board-boat>Motorboot übernehmen</button>' : ''}${options.map((d, i) => `<button class="buy" data-ferry="${i}">Fähre nach ${d.name} · 9 🍬</button>`).join('')}${port.name === island.name ? '<button class="buy" data-light>Leuchtturm untersuchen</button><button class="buy" data-wreck>Altes Wrack · ' + (lowWater() ? 'Niedrigwasser' : 'Hochwasser') + '</button>' : ''}</div><button class="btn ghost" data-close>Bleiben</button>`);
+    const shop=document.createElement('button');
+    shop.className='buy';shop.textContent='⚓ Bootswerft: vier Modelle';
+    shop.onclick=()=>boatShop(port);
+    p.querySelector('.shop').append(shop);
     p.querySelector('[data-board-boat]')?.addEventListener('click', () => start('boat', boat, { yaw: boat.rotation.y, speed: 0 }));
     p.querySelector('[data-wreck]')?.addEventListener('click', wreckPanel);
     p.querySelector('[data-light]')?.addEventListener('click', () => {
@@ -307,7 +386,12 @@ export function installTransport(api) {
     if (ride) {
       const f = ride, model = f.model;
       f.elapsed += dt;
-      if (f.line) {
+      if(f.kind==='carousel'){
+        const a=f.elapsed*.8;
+        model.position.copy(f.center).add(new THREE.Vector3(Math.sin(a)*3.7,.9,Math.cos(a)*3.7));
+        f.yaw=a+Math.PI/2;
+        if(f.elapsed>=f.duration){leave(true);return;}
+      } else if (f.line) {
         const t = Math.min(1, f.elapsed / f.duration);
         const pos = f.line.getPointAt(t);
         const direction = f.line.getTangentAt(t);
@@ -317,7 +401,7 @@ export function installTransport(api) {
       } else {
         const input = controls();
         f.yaw -= input.x * dt * (f.kind === 'heli' ? 1.25 : 1.65);
-        const target = input.y * (f.kind === 'heli' ? 23 : 12);
+        const target = input.y * (f.kind === 'heli' ? (f.maxSpeed || 23) : f.maxSpeed || 12);
         f.speed += (target - f.speed) * Math.min(1, dt * 2);
         const x = model.position.x + Math.sin(f.yaw) * f.speed * dt;
         const z = model.position.z + Math.cos(f.yaw) * f.speed * dt;
@@ -325,16 +409,20 @@ export function installTransport(api) {
           if (Math.hypot(x - harbor.x, z - harbor.z) <= harbor.r - 2.3 && Math.hypot(x - harbor.islandX, z - harbor.islandZ) > harbor.islandR - 1) model.position.set(x, harbor.y, z);
           else f.speed = 0;
         } else {
-          const tx = Math.hypot(x, z) < 574 ? x : model.position.x;
-          const tz = Math.hypot(x, z) < 574 ? z : model.position.z;
+          const inBounds=Math.hypot(x,z)<(api.radius || 600)-20;
+          const tx = inBounds ? x : model.position.x;
+          const tz = inBounds ? z : model.position.z;
           const ground = point(tx, tz).y;
-          const height = input.up ? 14 * dt : input.down ? -11 * dt : 0;
-          model.position.set(tx, THREE.MathUtils.clamp(model.position.y + height, ground + .13, Math.max(ground + .13, 115)), tz);
-          model.userData.rot.rotation.y += dt * 29;
-          model.userData.tr.rotation.x += dt * 29;
+          const fixed=f.aircraft==='prop'||f.aircraft==='glider';
+          const lift=f.aircraft==='glider'?6:14;
+          const height=input.down?-11*dt:input.up&&(!fixed||f.speed>13)?lift*dt:fixed?-2.6*dt:0;
+          model.position.set(tx, THREE.MathUtils.clamp(model.position.y + height, ground + .13, Math.max(ground + .13, 235)), tz);
+          if(model.userData.rot)model.userData.rot.rotation.y+=dt*29;
+          if(model.userData.tr)model.userData.tr.rotation.x+=dt*29;
+          if(model.userData.prop)model.userData.prop.rotation.z+=dt*35;
         }
       }
-      model.rotation.y = f.kind === 'heli' ? f.yaw - Math.PI / 2 : f.yaw;
+      model.rotation.y = f.kind === 'heli' && model.userData.rot ? f.yaw - Math.PI / 2 : f.yaw;
       setPlayer(model.position, f.yaw);
       return;
     }
@@ -360,7 +448,7 @@ export function installTransport(api) {
     return null;
   }
 
-  return { build, near, tick, leave, ride: () => ride,
+  return { build, near, tick, leave, flightShop, carousel, ride: () => ride,
     target: () => S.flightDelivery === 1 ? { txt: '🚁 Kiste am roten Signalpfosten', pos: pickUp } : S.flightDelivery === 2 ? { txt: '🚁 Bergwacht Gipfelhof', pos: rescuePad } : null,
     map: () => [[h0, '⚓ Nordhafen'], [island.pos, 'Leuchtturm'], [pad, '🚁 Flugplatz']] };
 }

@@ -2,7 +2,7 @@
 import * as THREE from './three.min.js';
 import * as MD from './w3d-models.js?v=84';
 
-const W = 26, D = 18, UP = 5, HH = 10.5;
+const W = 34, D = 24, UP = 5, HH = 10.5;
 function tex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
 function signT(txt, bg, fg = '#fff', icon = '') { return tex(512, 128, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, bg); gr.addColorStop(1, '#00000055'); g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = fg; g.font = 'bold 58px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(icon + ' ' + txt, w / 2, h / 2 + 3); }); }
 export const MALL_SHOPS = [
@@ -14,6 +14,16 @@ export const MALL_SHOPS = [
   ['zoo', 'Zoohandlung', '🐾', '#3a8a2a', 1, 'L', -9], ['arcade', 'Spielhalle', '🕹️', '#6a1ad8', 1, 'L', 6],
   ['kino', 'Kino', '🎬', '#1a1a1a', 1, 'R', -9], ['juwel', 'Schmuck', '💎', '#b08a2a', 1, 'R', 6],
   ['food', 'Food-Court', '🍕', '#d8501a', 1, 'B', 0],
+  ['bakeryNew','Winterbäckerei','🥐','#996342',0,'L',17],
+  ['jetsNew','Ski und Düsen','🎿','#286594',0,'R',17],
+  ['furnitureNew','Wohnstudio','🛋️','#685444',0,'B',0],
+  ['giftsNew','Feine Geschenke','🎁','#88204b',0,'B',25],
+  ['sweetsNew','Süsswaren','🍭','#a8326e',0,'B',-25],
+  ['outdoorNew','Expeditionsladen','🧭','#285b69',1,'L',17],
+  ['winterFood','Winterküche','🍲','#ac542c',1,'R',17],
+  ['fashionNew','Festmode','🧥','#663581',1,'B',16],
+  ['arcadeNew','Spielarena','🎮','#374687',1,'B',-16],
+  ['jewelsNew','Goldschmiede','💍','#93733b',1,'F',17],
 ];
 export function buildMall() {
   const scene = new THREE.Scene(), colliders = [], circles = [], spots = [], anim = [], crowd = [];

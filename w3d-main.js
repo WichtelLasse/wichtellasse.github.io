@@ -1,19 +1,20 @@
 // Wichtel 3D – Das Leben im Wichteldorf
 import * as THREE from './three.min.js';
+import { installCity } from './w3d-city.js?v=98';
 import { makeTextures } from './w3d-tex.js?v=84';
 import * as MD from './w3d-models.js?v=84';
-import { installFrontiers } from './w3d-frontiers.js?v=96';
-import * as W from './w3d-world.js?v=94';
+import { installFrontiers } from './w3d-frontiers.js?v=98';
+import * as W from './w3d-world.js?v=98';
 import { Particles, Footprints, candyFly } from './w3d-fx.js?v=84';
-import * as TR from './w3d-travel.js?v=94';
+import * as TR from './w3d-travel.js?v=98';
 import * as CH from './w3d-chars.js?v=84';
-import * as MALL from './w3d-mall.js?v=84';
+import * as MALL from './w3d-mall.js?v=97';
 import * as TRE from './w3d-treasure.js?v=88';
 import { installMysteries } from './w3d-mysteries.js?v=90';
-import { installCouncil } from './w3d-council.js?v=91';
+import { installCouncil } from './w3d-council.js?v=98';
 import { installLife } from './w3d-life.js?v=91';
 import { installLostVillage } from './w3d-lost-village.js?v=91';
-import { installTransport } from './w3d-transport.js?v=91';
+import { installTransport } from './w3d-transport.js?v=98';
 import { installOutdoors } from './w3d-outdoors.js?v=92';
 
 const $ = s => document.querySelector(s);
@@ -261,6 +262,13 @@ const NPCS = [
   { n: 'Holzfäller Sepp', coat: 'coatGreen', hat: 0x8a2a1a, beard: true, home: 'bib', stay: front(new THREE.Vector3(140, 0, -34), 4.6, 2.2), say: ['Ein guter Baum braucht hundert Jahre. Fällen geht schneller. Darum wachsen meine nach.', 'Scheite oder ganze Stämme, ich kaufe alles!', 'Pass auf, wohin der Baum fällt. Immer weg von dir!'] },
   { n: 'Herr Knorz', coat: 'coatBlue', hat: 0x6a6a70, beard: true, home: 'bib', stay: front(KNORZ, 5), say: ['Was willst du? Geh weg.', 'Weihnachten, Weihnachten. Immer dieses Weihnachten.', 'Ich habe zu tun. Nichts, aber das gründlich.'] },
 ];
+NPCS.push(
+  {n:'Alva',female:1,adultPartner:true,coat:'coatBlue',hat:0x586ca8,home:'n4',stay:[21,42],say:['Ich zeichne die neuen Wanderkarten.','Beim See ruh ich mich nach der Arbeit aus.']},
+  {n:'Mira',female:1,adultPartner:true,coat:'coatRed',hat:0xdd8f60,home:'n7',stay:[72,12],say:['Ich arbeite in der Konditorei.','Beim nächsten Dorffest bringe ich Kuchen mit.']},
+  {n:'Svea',female:1,adultPartner:true,coat:'coatGreen',hat:0x448871,home:'n9',stay:[17,-19],say:['Heute hatte ich viel zu tun in der Werkstatt.','Ich würde irgendwann gern am Hafen wohnen.']},
+  {n:'Nelia',female:1,adultPartner:true,coat:'coatRed',hat:0x9660b8,home:'n11',stay:[-35,38],say:['Ich organisiere die Rennen im Winter.','Ein freier Nachmittag am See ist mir am liebsten.']}
+);
+
 { const used = new Set(NPCS.map(d => d.home)); const free = V.doors.filter(x => /^[nh]\d/.test(x.id) && !used.has(x.id)).map(x => x.id); for (const d of NPCS) if (d.gen && !V.doors.some(x => x.id === d.home)) d.home = free.shift() || null; NPCS.splice(0, NPCS.length, ...NPCS.filter(d => !d.gen || d.home)); }
 const npcs = NPCS.map((d, i) => { const m = MD.makeWichtel({ coat: d.coat, hat: d.hat, beard: d.beard, female: d.female }); const door = V.doors.find(x => x.id === d.home) || V.doors[0]; m.position.set(door.pos.x, 0, door.pos.z); if (d.stay) m.position.set(d.stay[0], W.H(d.stay[0], d.stay[1]), d.stay[1]); village.add(m); return { d, m, target: null, wait: Math.random() * 3, talkedToday: false }; });
 let PHASE = 'abend';
@@ -475,7 +483,7 @@ let near = null;
 function findNear() {
   if (P.mode === 'walk') {
     { const qn = questNpc(); let best = null, bd = 2.6; for (const n of npcs) { const dd = n.m.position.distanceTo(P.pos) - (n.d.n === qn ? 1.2 : 0); if (n.m.visible !== false && dd < bd) { bd = dd; best = n; } } if (best) return { t: 'npc', n: best, label: (best.d.n === qn ? '💬 ' : '') + 'Mit ' + best.d.n + ' reden' }; }
-    { const e = FRONTIER.near(P.pos) || OUTDOORS.near(P.pos) || LOST.near(P.pos) || TRANSPORT.near(P.pos) || LIVING.near(P.pos) || dailyChestNear() || MYSTERIES.near(P.pos) || COUNCIL.near(P.pos) || expansionNear() || huntNear() || treasureNear() || gangNear() || gondelNear() || fwNear() || champNear() || vehNear() || clubNear() || castingNear() || jobNear() || boardNear() || petNear() || showNear() || dorfNear() || treasureNear() || palaceNear() || gangNear() || clueNear() || houseSpotNear() || exploreNear() || sledNear() || snowmanNear() || skateNear() || catNear(); if (e) return e; }
+    { const e = CITY.near(P.pos) || FRONTIER.near(P.pos) || OUTDOORS.near(P.pos) || LOST.near(P.pos) || TRANSPORT.near(P.pos) || LIVING.near(P.pos) || dailyChestNear() || MYSTERIES.near(P.pos) || COUNCIL.near(P.pos) || expansionNear() || huntNear() || treasureNear() || gangNear() || gondelNear() || fwNear() || champNear() || vehNear() || clubNear() || castingNear() || jobNear() || boardNear() || petNear() || showNear() || dorfNear() || treasureNear() || palaceNear() || gangNear() || clueNear() || houseSpotNear() || exploreNear() || sledNear() || snowmanNear() || skateNear() || catNear(); if (e) return e; }
     for (const d of V.doors) if (d.job && P.pos.distanceTo(d.pos) < 3.2) return { t: 'door', d, label: INSIDE_JOB[d.id] ? d.name + ' betreten' : (JOBLABEL[d.job] ? d.name + ': ' + JOBLABEL[d.job] : d.name) };
     { let bd = null, bdd = 2.4; for (const d of V.doors) if (!d.job && /^[nh]x?\d/.test(d.id)) { const dd = P.pos.distanceTo(d.pos); if (dd < bdd) { bdd = dd; bd = d; } } if (bd) { const od = NPCS.find(x => x.home === bd.id && !x.stay); return { t: 'visit', d: bd, od, label: od ? '🚪 Bei ' + od.n + ' klopfen' : '🚪 Leeres Haus anschauen' }; } }
     if (S.mobWreck && (Math.hypot(P.pos.x - W.PAD.x, P.pos.z - W.PAD.z) < 5.5 || Math.hypot(P.pos.x - mobil.position.x, P.pos.z - mobil.position.z) < 4.5)) return { t: 'repair', label: '🔧 Wichtelmobil reparieren lassen (20 🍬)' };
@@ -518,11 +526,12 @@ function interact(n) {
   else if (n.t === 'snowman') snowmanGame();
   else if (n.t === 'station') { if (IN.door.visit) visitChat(); else JOBS[INSIDE_JOB[IN.door.id]](IN.door); }
   else if (n.t === 'out') exitBuilding();
+  else if (n.t === 'npc' && n.n.d.adultPartner) familyTalk(n.n);
   else if (n.t === 'npc' && questTalk(n.n.d.n)) { if (!n.n.talkedToday) { n.n.talkedToday = true; progress('talk'); } }
   else if (n.t === 'npc' && (letterTalk(n.n) || wishTalk(n.n))) { if (!n.n.talkedToday) { n.n.talkedToday = true; progress('talk'); } }
   else if (n.t === 'npc') { const line = n.n.d.say[Math.floor(Math.random() * n.n.d.say.length)], fr = (S.fr || {})[n.n.d.n] || 0; const p = panel(`<h2>${n.n.d.n}</h2><p class="say">«${line}»</p><p style="font-size:.8rem;margin:2px">💛 Freundschaft: ${'♥'.repeat(Math.ceil(fr / 2))}${'♡'.repeat(5 - Math.ceil(fr / 2))}</p>${giftHtml(n.n)}${['Flocki', 'Pips', 'Max', 'Zeno'].includes(n.n.d.n) && !SB.on ? '<button class="btn" data-sb>❄️ Schneeballschlacht im Team!</button>' : ''}${['Pips', 'Zeno', 'Linus', 'Max', 'Sternli'].includes(n.n.d.n) && !HIDE.on ? '<button class="btn" data-hide>🙈 Verstecken spielen!</button>' : ''}<button class="btn ghost" data-close>Tschüss!</button>`); p.addEventListener('click', e => { const g = e.target.closest('[data-gift]'); if (g) { giveGift(n.n, g.dataset.gift); closePanel(); } if (e.target.closest('[data-sb]')) { closePanel(); sbStart(); } if (e.target.closest('[data-hide]')) { closePanel(); hideStart(); } }); if (!n.n.talkedToday) { n.n.talkedToday = true; progress('talk'); addXP(2); } }
   else if (n.t === 'mobil') travelMenu();
-  else if (n.t === 'repair') mobRepair();
+  else if (n.t === 'repair') roadsidePanel();
   else if (n.t === 'secret') useSecret(n.e);
   else if (n.t === 'cow') milkCow(n.c);
   else if (n.t === 'train') waitExpress();
@@ -548,8 +557,14 @@ const ROOMS = {}; let IN = null;
 function enterBuilding(d) {
   fade(() => {
     IN = ROOMS[d.id] || (ROOMS[d.id] = d.id === 'mall' ? MALL.buildMall() : W.buildInterior(d.id, d.name)); IN.door = d; IN.scene.environment = ENV; if (IN.sec) IN.sec.active = false; nightBreakIn(d); setTimeout(() => { if (IN && IN.door === d) nightLoot(d); }, 950);
-    if (d.id === 'home') addHomeRooms(IN);
-    village.remove(player); IN.scene.add(player); P.scene = IN.scene; P.mode = 'inside'; placeFurnAll(); P.pos.copy(IN.spawn); P.vel.set(0, 0, 0); P.vy = 0; player.rotation.y = Math.PI; CAM.yaw = 0; CAM.pitch = .55; CAM.dist = 4.2; FX.move(IN.scene);
+    if (d.id === 'home') {
+      addHomeRooms(IN);
+      if (!IN.spots.some(spot=>spot.familyWing)) IN.spots.push({
+        familyWing:true,pos:new THREE.Vector3(-1.8,0,IN.D-2.8),label:'🏡 Familienzimmer',act:'lifeAction',
+        fn:()=>FRONTIER.estateRoom({...d,id:'home_family_wing',name:'Familienzimmer'},'chalet',true,familyPanel)
+      });
+    }
+    village.remove(player); IN.scene.add(player); P.scene = IN.scene; P.mode = 'inside'; placeFurnAll(); installDeliveredObjects(IN); P.pos.copy(IN.spawn); P.vel.set(0, 0, 0); P.vy = 0; player.rotation.y = Math.PI; CAM.yaw = 0; CAM.pitch = .55; CAM.dist = 4.2; FX.move(IN.scene);
     $('#quest').style.display = 'none'; sfx('bell');
     // Besitzer/in steht drinnen bei der Arbeit (z. B. Herr Post am Schalter)
     { const od = NPCS.find(x => (x.home === d.id && !x.stay) || x.works === d.id); if (od && d.id !== 'home') { if (!IN.owner) { const m = MD.makeWichtel({ coat: od.coat, hat: od.hat, beard: od.beard, female: od.female }); m.position.copy(IN.host); IN.scene.add(m); IN.owner = { m, d: od }; IN.anim.push((t, dt) => { const o = IN.owner, a = Math.atan2(P.pos.x - o.m.position.x, P.pos.z - o.m.position.z); o.m.rotation.y += Math.atan2(Math.sin(a - o.m.rotation.y), Math.cos(a - o.m.rotation.y)) * Math.min(1, dt * 3); MD.animateWichtel(o.m, dt, 0, { talk: P.pos.distanceTo(o.m.position) < 3 }); if (o.bubT > 0) { o.bubT -= dt; if (o.bubT <= 0 && o.bub) { o.m.remove(o.bub); o.bub = null; } } }); IN.colliders.push({ x: IN.host.x, z: IN.host.z, hw: .4, hd: .4, ry: 0 }); }
@@ -562,7 +577,7 @@ function enterBuilding(d) {
 function visitChat() { const o = IN.owner; if (!o) { toast('Hier wohnt gerade niemand. Gemütlich ist es trotzdem.'); return; } const k = 'v_' + o.d.n; S.visits = S.visits || {}; const first = S.visits[k] !== today(); const lines = ['Schön, dass du vorbeikommst! Setz dich, ich mache dir einen Kakao.', 'Weisst du was? Im Winter ist es nirgends so gemütlich wie hier am Kamin.', 'Erzähl mal, was hast du heute erlebt?', 'Nimm dir einen Guetzli! Selbst gebacken.'];
   panel(`<h2>☕ ${o.d.n}</h2><p class="say">«${lines[(o.d.n.length + (S.visits.n || 0)) % lines.length]}»</p>${first ? '<p style="font-size:.85rem">☕ +15 % Hunger · 💛 +1 Freundschaft</p>' : '<p style="font-size:.8rem;opacity:.75">Heute warst du schon zu Besuch.</p>'}<button class="btn" data-close>Danke!</button>`);
   if (first) { S.visits[k] = today(); S.visits.n = (S.visits.n || 0) + 1; S.food = Math.min(100, S.food + 15); friendUp(o.d.n, 1); kakaoT = Math.max(kakaoT, 20); sfx('coin'); needs(); save(); } say(o, 'Zum Wohl!'); }
-function exitBuilding() {
+function exitBuilding(afterExit) {
   if (IN?.returnTo) {
     const from = IN, { room, pos, yaw } = from.returnTo;
     fade(() => {
@@ -576,11 +591,11 @@ function exitBuilding() {
   }
   if (FU.on) endFurn();
   if (IN && IN.door && IN.door.id === 'markt' && bagN()) { S.bag = {}; sfx('fail'); toast('🚨 Piep piep piep! Du hast nicht bezahlt. Die Sachen bleiben im Laden.', 3800); }
-  fade(() => { if (!IN) return; IN.scene.remove(player); village.add(player); P.scene = village; P.mode = 'walk'; const d = IN.door; P.pos.set(d.pos.x, W.H(d.pos.x, d.pos.z), d.pos.z); player.rotation.y = d.ry; CAM.yaw = d.ry + Math.PI; CAM.dist = 7.5; FX.move(village); $('#quest').style.display = ''; IN = null; });
+  fade(() => { if (!IN) return; IN.scene.remove(player); village.add(player); P.scene = village; P.mode = 'walk'; const d = IN.door; P.pos.set(d.pos.x, W.H(d.pos.x, d.pos.z), d.pos.z); player.rotation.y = d.ry; CAM.yaw = d.ry + Math.PI; CAM.dist = 7.5; FX.move(village); $('#quest').style.display = ''; IN = null; afterExit?.(); });
 }
 
 // ================= Jobs / Minispiele =================
-const JOBS = { autohaus: () => autoPanel(), palast: () => palastSafe(), estate: d => estatePanel(d), waffen: () => waffenPanel(), zauber: () => zauberPanel(), dorfladen: d => dorfladenPanel(d), schatzhaus: () => gottfriedTalk(), baufirma: () => baufirmaPanel(), bank: () => bankPanel(), juwelier: () => jewelPanel(), polizei: () => policePanel(), mall: () => foodPanel() };
+const JOBS = { skiOutlet: () => mallShop('sport'), foodOutlet: foodPanel, toyOutlet: toysPanel, autohaus: () => autoPanel(), palast: () => palastSafe(), estate: d => estatePanel(d), waffen: () => waffenPanel(), zauber: () => zauberPanel(), dorfladen: d => dorfladenPanel(d), schatzhaus: () => gottfriedTalk(), baufirma: () => baufirmaPanel(), bank: () => bankPanel(), juwelier: () => jewelPanel(), polizei: () => policePanel(), mall: () => foodPanel() };
 JOBS.bake = () => {
   let round = 0, total = 0, pos = 0, dir = 1, raf, zone = Math.max(.12, .26 - rank() * .025), z0 = .3 + Math.random() * .4, speed = 1 + rank() * .15;
   const p = panel(`<h2>🍪 Plätzchen backen</h2><p>Stopp die Nadel im goldenen Bereich, dann sind die Plätzchen perfekt!</p><div class="meter"><div class="zone" id="bz"></div><div class="needle" id="bn"></div></div><p id="bmsg" class="big">Blech 1/5</p><button class="btn" id="bgo">Jetzt aus dem Ofen!</button><button class="btn ghost" data-close>Abbrechen</button>`);
@@ -1587,7 +1602,50 @@ function mobExplode(m) {
   else if (P.mode === 'tfly') { landTownFly(); TF.wreck = true; }
   toast('💥💥 BUMM! Das Wichtelmobil ist explodiert! Du bist zum Glück mit der Mütze abgesprungen. Reparieren kostet 20 🍬.', 6000);
 }
-function mobRepair(m) { if (S.candy < 20) { toast('🔧 Die Reparatur kostet 20 Zuckerstangen. Verdien dir welche (z. B. mit Holz)!', 3500); return false; } addCandy(-20); S.mobHP = 100; S.mobWreck = 0; TF.wreck = false; charMobil(mobil, false); if (TF.m) charMobil(TF.m, false); CRASH.wreckAt = null; mobil.position.set(W.PAD.x, W.H(W.PAD.x, W.PAD.z) + .7, W.PAD.z); mobil.rotation.set(0, Math.PI, 0); sfx('rank'); toast('🔧 Ruedi hat das Wichtelmobil repariert! Es steht wieder wie neu da.', 3500); save(); return true; }
+let roadsideCar = null;
+function mobRepair() {
+  const grounded = P.mode !== 'fly' && P.mode !== 'tfly';
+  if (!grounded) return false;
+  S.mobHP=100; S.mobWreck=0; TF.wreck=false;
+  charMobil(mobil,false);
+  if (TF.m) charMobil(TF.m,false);
+  CRASH.wreckAt=null;
+  mobil.position.set(W.PAD.x,W.H(W.PAD.x,W.PAD.z)+.7,W.PAD.z);
+  mobil.rotation.set(0,Math.PI,0);
+  return true;
+}
+function roadHP(v) { return v.id ? S.roadDamage?.[v.id] ?? 100 : v.hp ?? 100; }
+function roadHealth(v,hp) {
+  if (v.id) (S.roadDamage ||= {})[v.id]=hp;
+  else v.hp=hp;
+}
+function roadsidePanel() {
+  const current=VEH.cur || VEH.lastDamaged;
+  const air=!!S.mobWreck || mobHP()<100;
+  const car=current && roadHP(current)<100 ? current : null;
+  const active=S.roadside;
+  const p=panel(`<h2>🔧 Pannendienst</h2><p>${active ? 'Ruedi ist unterwegs. Noch '+Math.max(0,Math.ceil((active.ready-Date.now())/1000))+' s.' : 'Eine Reparatur kostet 20 🍬 und dauert 20 Sekunden.'}</p><div class="shop">${!active && air ? '<button class="buy" data-fix="air">Wichtelmobil reparieren · 20 🍬</button>' : ''}${!active && car ? '<button class="buy" data-fix="car">Auto oder Schneetöff reparieren · 20 🍬</button>' : ''}</div><button class="btn ghost" data-close>Zu</button>`);
+  p.addEventListener('click',e=>{
+    const kind=e.target.closest('[data-fix]')?.dataset.fix;
+    if (!kind || S.roadside) return;
+    if(S.candy<20) return toast('Für den Pannendienst brauchst du 20 🍬.');
+    if(kind==='car') roadsideCar=car;
+    S.roadside={kind,id:kind==='car'?car.id:null,ready:Date.now()+20000};
+    addCandy(-20); closePanel(); toast('🔧 Ruedi kommt in 20 Sekunden.');
+  });
+}
+function updateRoadside() {
+  const order=S.roadside;
+  if (!order || Date.now()<order.ready) return;
+  if(order.kind==='air') {
+    if (!mobRepair()) return;
+  } else {
+    if(order.id && S.roadDamage) delete S.roadDamage[order.id];
+    if(roadsideCar) roadHealth(roadsideCar,100);
+  }
+  S.roadside=null; roadsideCar=null;
+  sfx('rank'); toast('🔧 Reparatur abgeschlossen. Gute Fahrt!'); save();
+}
 // Zusammenstösse im Wichteldorf (Häuser, Bäume, Weihnachtsbaum, Boden)
 const _prevMob = new THREE.Vector3();
 function mobCollide(dt) {
@@ -1677,6 +1735,66 @@ buildThinIce();
 // ================= Bewohner: Geschenke, eigene Wünsche/Aufträge =================
 const STORYN = new Set(['Graf Frostbart', 'Herr Knorz', 'Lasse', 'Franz', 'Gunnar', 'Till', 'Herr Krümel', 'Herr Kroll', 'Holzfäller Sepp']);
 function hashS(s) { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 100003; return h; }
+function familyTalk(person) {
+  const name=person.d.n, family=S.family ||= {connections:{}};
+  const tie=family.connections[name] ||= {visits:0};
+  const friendship=(S.fr||{})[name]||0;
+  const married=family.partner===name;
+  const p=panel(`<h2>💬 ${name}</h2><p class="say">«${person.d.say[tie.visits%person.d.say.length]}»</p><p>Freundschaft ${friendship}/10 · gemeinsame Treffen ${tie.visits}</p><div class="shop"><button class="buy" data-coffee>☕ Gemeinsam Kakao trinken · 12 🍬</button>${!family.partner ? '<button class="buy" data-propose>💍 Heiratsantrag machen</button>' : ''}${married ? '<button class="buy" data-family>🏡 Familienleben</button>' : ''}</div>${giftHtml(person)}<button class="btn ghost" data-close>Bis bald</button>`);
+  p.addEventListener('click',e=>{
+    if (e.target.closest('[data-family]')) return familyPanel();
+    const gift=e.target.closest('[data-gift]');
+    if(gift) { giveGift(person,gift.dataset.gift); return familyTalk(person); }
+    if(e.target.closest('[data-coffee]')) {
+      if (Date.now()-(tie.lastVisit||0)<25000) return toast('Kommt später wieder auf einen Kakao zusammen.');
+      if (S.candy<12) return toast('Der Kakao kostet 12 🍬.');
+      tie.lastVisit=Date.now();tie.visits++;friendUp(name,2);addCandy(-12);
+      return familyTalk(person);
+    }
+    if(e.target.closest('[data-propose]')) {
+      if (family.partner) return;
+      const conditions={Alva:[8,3],Mira:[9,3],Svea:[8,4],Nelia:[10,3]}[name];
+      if(friendship<conditions[0] || tie.visits<conditions[1]) return toast('«Ich möchte dich noch besser kennenlernen.»');
+      family.partner=name;family.marriedAt=Date.now();save();fireworks();
+      familyPanel();
+    }
+  });
+}
+function furnishFamily(space) {
+  const partner=NPCS.find(n=>n.n===S.family?.partner);
+  if(!partner) return;
+  const adult=MD.makeWichtel({coat:partner.coat,hat:partner.hat,female:true});
+  adult.position.set(-3.3,0,-2.8);
+  space.scene.add(adult);
+  if(S.family.child) {
+    const child=MD.makeWichtel({coat:'coatGreen',hat:0xe3aa69,female:true});
+    child.scale.setScalar(.58);
+    child.position.set(2.7,0,-2);
+    space.scene.add(child);
+    const maple=new THREE.MeshStandardMaterial({color:0xb78765});
+    const blanket=new THREE.MeshStandardMaterial({color:0x6385b7});
+    expansionBox(space.scene,maple,3.5,.26,-4,1.15,.52,1.7);
+    expansionBox(space.scene,blanket,3.5,.57,-4,1.05,.18,1.55);
+  }
+}
+function familyPanel() {
+  const family=S.family;
+  if(!family?.partner) return panel('<h2>🏡 Familie</h2><p>Lerne Alva, Mira, Svea oder Nelia im Dorf kennen.</p><button class="btn" data-close>Zu</button>');
+  if(family.childAt && !family.child && Date.now()>=family.childAt) {
+    family.child='Sternchen';save();
+  }
+  const home=S.mayorDown || S.house && !['none','ruine'].includes(S.house);
+  const p=panel(`<h2>🏡 Familie mit ${family.partner}</h2><p>${family.child ? 'Euer Kind '+family.child+' ist da. Ihr habt jetzt ein Kinderzimmer im Palast oder bei euch zu Hause.' : family.childAt ? 'Ihr bereitet das Kinderzimmer vor. Schaut in Kürze wieder vorbei.' : 'Ihr seid verheiratet. Möchtet ihr später ein gemeinsames Kind?'}</p><div class="shop">${!family.childAt && !family.child ? '<button class="buy" data-plan>🧸 Gemeinsam ein Kinderzimmer vorbereiten</button>' : ''}${family.child ? '<button class="buy" data-read>📚 Eine Geschichte vorlesen</button>' : ''}</div><button class="btn ghost" data-close>Zu</button>`);
+  p.querySelector('[data-plan]')?.addEventListener('click',()=>{
+    if(!home) return toast('Ihr braucht zuerst ein Zuhause.');
+    if(Date.now()-family.marriedAt<60000) return toast('Geniesst zuerst ein bisschen Zeit als Ehepaar.');
+    family.childAt=Date.now()+90000;save();familyPanel();
+  });
+  p.querySelector('[data-read]')?.addEventListener('click',()=>{
+    family.readings=(family.readings||0)+1;save();
+    toast('📚 Sternchen hört dir gespannt zu.');
+  });
+}
 function friendUp(name, n) { S.fr = S.fr || {}; const a = S.fr[name] || 0; S.fr[name] = Math.min(10, a + n); if (Math.floor(S.fr[name] / 5) > Math.floor(a / 5)) { toast('💛 ' + name + ' ist jetzt ' + (S.fr[name] >= 10 ? 'dein bester Freund!' : 'ein guter Freund!') + ' +20 🍬', 3200); addCandy(20); } }
 const GIFTS = [['zimt', '🍪 Zimtsterne', 4], ['kakao', '☕ Kakao', 6], ['blume', '💐 Eisblume', 3], ['holz', '🪵 3 Holzscheite', 0]];
 function favGift(name) { return GIFTS[hashS(name) % GIFTS.length][0]; }
@@ -1868,7 +1986,7 @@ function buildNeustadt() {
 }
 const JEWELS = [['ring', '💍 Goldring', 60], ['diamant', '💎 Diamant', 150], ['rubin', '❤️ Rubin', 110], ['krone', '👑 Kleine Krone', 250]];
 const FOODS = [['pizza', '🍕 Pizza', 8, 45, 0, 'Mmmh, mit viel Käse!'], ['wurst', '🌭 Bratwurst mit Bürli', 6, 35, 5, 'Knusprig!'], ['raclette', '🧀 Raclette', 10, 55, 0, 'Warm bis in die Zehen.'], ['glace', '🍦 Glace', 4, 15, 15, 'Brrr, kalt, aber fein!'], ['kakao', '☕ Heisser Kakao', 3, 10, 20, 'Wärmt so schön.'], ['zucker', '🍭 Zuckerstange', 2, 8, 30, 'Zuckerschub! Du bist schneller.']];
-const WEAPONS = [['kanone', '❄️ Schneeball-Kanone', 60, 'Wirft 3 Schneebälle auf einmal'], ['konfetti', '🎉 Konfetti-Blaster', 40, 'Bunte Konfetti-Wolke, alle lachen'], ['wasser', '💧 Eis-Wasserpistole', 70, 'Friert Getroffene kurz ein'], ['netz', '🕸️ Netz-Werfer', 90, 'Fängt Räuber mit einem Glitzernetz'], ['feder', '🪶 Kitzel-Feder', 25, 'Getroffene müssen lachen'], ['glitzer', '✨ Glitzerbombe', 80, 'Glitzer-Explosion rundherum']];
+const WEAPONS = [['kanone', '❄️ Schneeball-Kanone', 60, 'Wirft 3 Schneebälle auf einmal'], ['konfetti', '🎉 Konfetti-Blaster', 40, 'Bunte Konfetti-Wolke, alle lachen'], ['wasser', '💧 Eis-Wasserpistole', 70, 'Friert Getroffene kurz ein'], ['netz', '🕸️ Netz-Werfer', 90, 'Fängt Räuber mit einem Glitzernetz'], ['feder', '🪶 Kitzel-Feder', 25, 'Getroffene müssen lachen'], ['schaum', '🟣 Schaumpistole', 160, 'Bunte Schaumkugeln gegen Zielscheiben'], ['glitzer', '✨ Glitzerbombe', 80, 'Glitzer-Explosion rundherum']];
 function eatNow(f) { const [id, name, price0, food, en, txt] = f; const price = Math.ceil(price0 * PRICEF()); if (S.candy < price) { toast('Zu wenig Zuckerstangen.'); return false; } addCandy(-price); S.food = Math.min(100, S.food + food); S.energy = Math.min(100, (S.energy || 0) + en); if (id === 'zucker') GEAR.boostT = Math.max(GEAR.boostT || 0, 20); if (id === 'kakao' || id === 'raclette') kakaoT = Math.max(kakaoT, 40); P.cheer = 1; sfx('coin'); FX.emit(P.pos.clone().setY(P.pos.y + 1.4), 12, { speed: 1.2, life: .8, size: .25, glow: 1, color: 0xffd27a, grav: -1 }); toast(name + ' gegessen. ' + txt + ' (Hunger +' + food + ')', 2600); needs(); save(); return true; }
 function foodPanel() { const p = panel(`<h2>🍕 Food-Court</h2><p class="say">«Was darf's sein? Wird gleich hier gegessen!»</p><div class="shop">${FOODS.map((f, i) => `<button class="buy" data-f="${i}">${f[1]} · ${f[2]} 🍬<small>Hunger +${f[3]}${f[4] ? ' · Energie +' + f[4] : ''}</small></button>`).join('')}</div><p style="font-size:.8rem">🍽️ Hunger: ${Math.round(S.food)} % · ⚡ Energie: ${Math.round(S.energy || 0)} %</p><button class="btn ghost" data-close>Fertig</button>`, 'wide'); p.addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b && eatNow(FOODS[+b.dataset.f])) foodPanel(); }); }
 function kleiderPanel(tryOn) { S.costumes = S.costumes || []; const own = id => S.costumes.includes(id);
@@ -2317,7 +2435,7 @@ function petTalk() { const n = S.petName || { katze: 'Mimi', hund: 'Bello', ping
     if (a === 'swap') { const i = (S.pets.indexOf(S.pet) + 1) % S.pets.length; S.pet = S.pets[i]; S.petName = ''; petRefresh(); closePanel(); } save(); }); }
 // ---- Waffenladen (Wichtel-Waffen, stark aber harmlos) ----
 const BIGW = [['eiskanone', '🧊 Eis-Kanone', 220, 'Friert alle im Umkreis von 5 m ein'], ['netzbazooka', '🕸️ Netz-Bazooka', 260, 'Fängt alle im Umkreis von 4 m im Riesennetz'], ['schleim', '🟢 Schleim-Werfer', 160, 'Grüner Schleim: Getroffene kleben fest'], ['donner', '💥 Donner-Schneeball', 200, 'Riesen-Knall, alle fliegen weg'], ['werfer', '💦 Wasserwerfer-Rucksack', 300, '5 Eis-Wasserstrahlen auf einmal']];
-const NEW_WFX = { eiskanone: [0x9ad8ff], netzbazooka: [0xfff0b0], schleim: [0x4aff4a], donner: [0xffd24a, 0xffffff], werfer: [0x6ad0ff] }; Object.assign(WFX, NEW_WFX);
+const NEW_WFX = { eiskanone: [0x9ad8ff], netzbazooka: [0xfff0b0], schleim: [0x4aff4a], donner: [0xffd24a, 0xffffff], werfer: [0x6ad0ff] }; Object.assign(WFX, NEW_WFX, {schaum:[0xb578ff,0xfacaff]});
 function waffenPanel() { S.weapons = S.weapons || []; const p = panel(`<h2>🎯 Waffenladen Grimbart</h2><p class="say">«Die stärksten Wichtel-Waffen im ganzen Norden! Damit legst du dich sogar mit den Securitys an. Keiner wird verletzt, aber alle sind erledigt.»</p><div class="shop"><button class="buy ${!S.weapon ? 'on' : ''}" data-w="">⚪ Normale Schneebälle</button>${BIGW.map(w => `<button class="buy ${S.weapon === w[0] ? 'on' : ''}" data-w="${w[0]}">${w[1]}${S.weapons.includes(w[0]) ? (S.weapon === w[0] ? ' ✓' : ' · nehmen') : ' · ' + w[2] + ' 🍬'}<small>${w[3]}</small></button>`).join('')}</div><button class="btn" data-tools>🧰 Einbruch-Werkzeug</button><button class="btn ghost" data-close>Fertig</button>`, 'wide');
   p.querySelector('[data-tools]').onclick = toolPanel;
   p.addEventListener('click', e => { const b = e.target.closest('[data-w]'); if (!b) return; const id = b.dataset.w, w = BIGW.find(x => x[0] === id); if (id && !S.weapons.includes(id)) { if (S.candy < w[2]) { toast('Zu wenig Zuckerstangen.'); return; } addCandy(-w[2]); S.weapons.push(id); sfx('rank'); } S.weapon = id || ''; save(); waffenPanel(); }); }
@@ -2351,9 +2469,11 @@ function buildEstates() { const list = [];
     const fr = front(p, 3 + 1.8); const sg = new THREE.Mesh(new THREE.PlaneGeometry(2, .9), new THREE.MeshStandardMaterial({ map: signTex('Zu verkaufen'), roughness: .9 })); sg.position.set(fr[0] + Math.cos(ry) * 2.2, W.H(fr[0], fr[1]) + 1.3, fr[1] - Math.sin(ry) * 2.2); sg.rotation.y = ry; village.add(sg); e.sign = sg;
     const door = { id: e.id, name: e.name, job: 'estate', x: e.x, z: e.z, ry, far: 1, pos: new THREE.Vector3(fr[0], W.H(fr[0], fr[1]), fr[1]), estate: e }; V.doors.push(door); e.door = door; ESTATES.push(e); if ((S.estates || []).includes(e.id)) sg.material.map = signTex(S.name ? 'Haus ' + S.name : 'Dein Haus'); } }
 function estatePanel(d) { const e = d.estate; S.estates = S.estates || []; const own = S.estates.includes(e.id);
-  if (!own) { const p = panel(`<h2>🏡 ${e.name}</h2><p class="say">«Dieses Haus ist zu verkaufen! Preis: <b>${Math.ceil(e.price * PRICEF())} 🍬</b>. Mit eigenem Bett, und hier findet dich die Polizei nicht so schnell.»</p><button class="btn" data-k>🔑 Kaufen</button><button class="btn ghost" data-close>Nein danke</button>`); p.querySelector('[data-k]').onclick = () => { const pr = Math.ceil(e.price * PRICEF()); if (S.candy < pr) { toast('Zu wenig Zuckerstangen.'); return; } addCandy(-pr); S.estates.push(e.id); e.sign.material.map = signTex('Dein Haus'); sfx('rank'); fireworks(); toast('🏡 ' + e.name + ' gehört jetzt dir!', 3500); save(); closePanel(); }; return; }
+  const remaining = Math.ceil(((S.estateBuilds?.[e.id] || 0)-Date.now())/1000);
+  if (own && remaining>0) return panel(`<h2>🚧 ${e.name}</h2><p>Hammer & Söhne brauchen noch ${remaining} Sekunden.</p><button class="btn" data-close>OK</button>`);
+  if (!own) { const p = panel(`<h2>🏡 ${e.name}</h2><p class="say">«Dieses Haus ist zu verkaufen! Preis: <b>${formatCandy(Math.ceil(e.price * PRICEF()))} 🍬</b>. ${e.layout ? 'Schlüsselfertig in einer Minute.' : 'Mit eigenem Bett.'}»</p><button class="btn" data-k>🔑 Kaufen</button><button class="btn ghost" data-close>Nein danke</button>`); p.querySelector('[data-k]').onclick = () => { const pr = Math.ceil(e.price * PRICEF()); if (S.candy < pr) { toast('Zu wenig Zuckerstangen.'); return; } S.estates.push(e.id); if(e.layout) (S.estateBuilds ||= {})[e.id]=Date.now()+60000; addCandy(-pr); e.sign.material.map = signTex('Dein Haus'); sfx('rank'); fireworks(); toast('🏡 ' + e.name + ' gehört jetzt dir!', 3500); save(); closePanel(); }; return; }
   const others = ESTATES.filter(x => S.estates.includes(x.id) && x !== e); const p = panel(`<h2>🏡 ${e.name}</h2><p class="say">Dein Haus. Was willst du machen?</p><div class="shop"><button class="buy" data-in>🚪 Reingehen</button>${(S.house && !['none', 'ruine'].includes(S.house)) ? '<button class="buy" data-t="home">🏠 Schnellreise: nach Hause</button>' : ''}${others.map(o => `<button class="buy" data-t="${o.id}">🚀 Schnellreise: ${o.name}</button>`).join('')}</div><button class="btn ghost" data-close>Zu</button>`);
-  p.addEventListener('click', ev => { if (ev.target.closest('[data-in]')) { closePanel(); enterBuilding({ ...d, id: 'hx' + (ESTATES.indexOf(e) + 1), name: e.name, estate: e, pos: d.pos, ry: d.ry }); } const t = ev.target.closest('[data-t]'); if (t) { closePanel(); const to = t.dataset.t === 'home' ? homeDoor() : ESTATES.find(x => x.id === t.dataset.t).door; fade(() => { P.pos.set(to.pos.x, W.H(to.pos.x, to.pos.z), to.pos.z); }); toast('🚀 Schnellreise!', 1500); } }); }
+  p.addEventListener('click', ev => { if (ev.target.closest('[data-in]')) { closePanel(); if (e.layout) FRONTIER.estateRoom(d,e.layout); else enterBuilding({ ...d, id: 'hx' + (ESTATES.indexOf(e) + 1), name: e.name, estate: e, pos: d.pos, ry: d.ry }); } const t = ev.target.closest('[data-t]'); if (t) { closePanel(); const to = t.dataset.t === 'home' ? homeDoor() : ESTATES.find(x => x.id === t.dataset.t).door; fade(() => { P.pos.set(to.pos.x, W.H(to.pos.x, to.pos.z), to.pos.z); }); toast('🚀 Schnellreise!', 1500); } }); }
 // ================= Jobs mit Lohn (Jobbörse im Rathaus) =================
 const JOBLIST = [['pizza', '🍕 Pizza-Kurier', 'Bring 3 Pizzas zu den Häusern, bevor sie kalt werden.', 25], ['schnee', '❄️ Schneeräumer', 'Räum 6 Schneehaufen im Dorf weg.', 20], ['polizei', '👮 Polizei-Streife', 'Lauf die 5 Kontrollpunkte ab.', 22], ['feuer', '🚒 Feuerwehr', 'Lösche das brennende Haus mit dem Wasserschlauch.', 35], ['kasse', '🧾 Kassierer im Nordstern Center', 'Scanne 15 Produkte an der Kasse.', 18], ['bau', '🔨 Bauarbeiter bei Hammer & Söhne', 'Schlag 25 Nägel ein.', 20]];
 const JOB = { on: null };
@@ -2431,7 +2551,7 @@ function buildVehicles() { const add = (k, x, z, ry) => { const m = VEHT[k].mk()
   const gipfel = W.DORFER[3], park = villageClue(gipfel);
   add('renn', park.x + 6, park.z, gipfel.a);
 }
-function vehNear() { if (P.scene !== village || P.mode !== 'walk' || VEH.noEnterT > T) return null; for (const v of VEH.list) if (v.m.position.distanceTo(P.pos) < VEHT[v.k].r + 2.2) return { t: 'hspot', s: { fn: () => enterVeh(v) }, label: '🚗 In ' + VEHT[v.k].n.slice(3) + ' einsteigen' }; return null; }
+function vehNear() { if (P.scene !== village || P.mode !== 'walk' || VEH.noEnterT > T) return null; for (const v of VEH.list) if (v.m.position.distanceTo(P.pos) < VEHT[v.k].r + 2.2) return { t: 'hspot', s: { fn: () => enterVeh(v) }, label: '🚗 Einsteigen: ' + (v.name || VEHT[v.k].n) }; return null; }
 function enterVeh(v) { if (v.k === 'polizei' && !S.cop) { crime(2, 'Polizeiauto geklaut'); } if (v.bommel && !S.mayorDown) { crime(4, 'Bommels ' + v.name + ' geklaut'); } if (v.civ && !v.mine) { v.mine = 1; crime(2, 'Auto geklaut'); } VEH.cur = v; VEH.yaw = v.m.rotation.y; VEH.sp = 0; P.mode = 'veh'; player.visible = false; if (PET.m) PET.m.visible = false; vehHud(true); toast('🚗 ' + VEHT[v.k].n + ': fahren mit WASD oder Joystick.' + (v.k === 'feuer' ? ' 💦 löscht Feuer.' : '') + (v.k === 'polizei' ? ' 🚨 Sirene!' : ''), 3500); }
 function exitVeh() { const v = VEH.cur; if (!v) return; VEH.cur = null; actionPressed = false; VEH.noEnterT = T + 1; P.mode = 'walk'; player.visible = true; if (PET.m) PET.m.visible = true; const s = new THREE.Vector3(Math.cos(VEH.yaw), 0, -Math.sin(VEH.yaw)).multiplyScalar(VEHT[v.k].r + 1.4); P.pos.copy(v.m.position).add(s); P.pos.y = W.H(P.pos.x, P.pos.z); vehHud(false); save(); }
 function vehHud(on) { let e = $('#vehHud'); if (e) e.remove(); if (!on) return; e = document.createElement('div'); e.id = 'vehHud'; e.style.cssText = 'position:fixed;right:12px;bottom:90px;z-index:30;display:flex;flex-direction:column;gap:8px'; const k = VEH.cur.k; e.innerHTML = `<button class="card icon" id="vhOut" style="width:56px;height:56px;border-radius:50%;font-size:1.4rem">🚪</button>${k === 'feuer' ? '<button class="card icon" id="vhAct" style="width:56px;height:56px;border-radius:50%;font-size:1.4rem">💦</button>' : ''}${k === 'polizei' || k === 'feuer' ? '<button class="card icon" id="vhSir" style="width:56px;height:56px;border-radius:50%;font-size:1.4rem">🚨</button>' : '<button class="card icon" id="vhSir" style="width:56px;height:56px;border-radius:50%;font-size:1.4rem">📯</button>'}`; document.body.appendChild(e);
@@ -2439,9 +2559,17 @@ function vehHud(on) { let e = $('#vehHud'); if (e) e.remove(); if (!on) return; 
 addEventListener('keydown', e => { if (P.mode !== 'veh') return; if (e.code === 'KeyE') exitVeh(); if (e.code === 'Space') VEH.spray = .4; if (e.code === 'KeyH') VEH.sirenT = VEH.sirenT > 0 ? 0 : 30; });
 function updateVeh(dt) { for (const v of VEH.list) { const lb = v.m.userData.lb; if (lb) { const on = VEH.cur === v && VEH.sirenT > 0 && (T * 4 | 0) % 2; lb.forEach((l, i) => l.material.emissiveIntensity = on ? (i % 2 ? .3 : 3) : (VEH.cur === v && VEH.sirenT > 0 ? 3 : .3)); } }
   const v = VEH.cur; if (!v || P.mode !== 'veh') return; const D = VEHT[v.k]; const ix = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0) + joy.x, iy = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0) + joy.y;
-  const grip = WX.kind === 'sturm' || WX.kind === 'gewitter' ? .8 : 1;
-  VEH.sp += (iy * D.max * grip - VEH.sp) * Math.min(1, dt * (iy ? D.acc / D.max : 1.2)); if (Math.abs(VEH.sp) > .5) VEH.yaw -= ix * D.turn * dt * Math.sign(VEH.sp) * Math.min(1, Math.abs(VEH.sp) / 6);
-  const m = v.m, old = m.position.clone(); m.position.x += Math.sin(VEH.yaw) * VEH.sp * dt; m.position.z += Math.cos(VEH.yaw) * VEH.sp * dt; const pp = new THREE.Vector3(m.position.x, 0, m.position.z); collide(pp, colliders, circles, D.r); if (pp.distanceTo(new THREE.Vector3(m.position.x, 0, m.position.z)) > .05) { VEH.sp *= .5; if (Math.abs(VEH.sp) > 6) { CRASH.shake = .3; sfx('fail'); } } m.position.x = pp.x; m.position.z = pp.z; const r = Math.hypot(m.position.x, m.position.z); if (r > W.WORLD_RADIUS - 18) { m.position.multiplyScalar((W.WORLD_RADIUS - 18) / r); VEH.sp = 0; }
+  const grip = (WX.kind === 'sturm' || WX.kind === 'gewitter' ? .8 : 1) * (roadHP(v) <= 0 ? 0 : .48 + .52*roadHP(v)/100);
+  const boost=CAR_ENGINES[S.carTuning?.[v.id]?.engine]?.[1] || 1;
+  VEH.sp += (iy * D.max * grip * boost - VEH.sp) * Math.min(1, dt * (iy ? D.acc / D.max : 1.2)); if (Math.abs(VEH.sp) > .5) VEH.yaw -= ix * D.turn * dt * Math.sign(VEH.sp) * Math.min(1, Math.abs(VEH.sp) / 6);
+  const m = v.m, old = m.position.clone(); m.position.x += Math.sin(VEH.yaw) * VEH.sp * dt; m.position.z += Math.cos(VEH.yaw) * VEH.sp * dt; const pp = new THREE.Vector3(m.position.x, 0, m.position.z); collide(pp, colliders, circles, D.r); if (pp.distanceTo(new THREE.Vector3(m.position.x, 0, m.position.z)) > .05) { const speed=Math.abs(VEH.sp); VEH.sp *= .5;
+    if (speed>9 && (!v.lastImpact || T-v.lastImpact>.8)) {
+      v.lastImpact=T;
+      const hp=Math.max(0,roadHP(v)-Math.round(speed*1.9));
+      roadHealth(v,hp); VEH.lastDamaged=v;
+      CRASH.shake=.3; sfx('fail'); save();
+      toast(hp ? '💥 Fahrzeugzustand: '+hp+' % · Pannendienst im Menü' : '🔧 Fahrzeug liegen geblieben! Ruf den Pannendienst im Menü.');
+    } } m.position.x = pp.x; m.position.z = pp.z; const r = Math.hypot(m.position.x, m.position.z); if (r > W.WORLD_RADIUS - 18) { m.position.multiplyScalar((W.WORLD_RADIUS - 18) / r); VEH.sp = 0; }
   const h = W.H(m.position.x, m.position.z), hf = W.H(m.position.x + Math.sin(VEH.yaw) * 1.5, m.position.z + Math.cos(VEH.yaw) * 1.5); m.position.y += (h - m.position.y) * Math.min(1, dt * 12); m.rotation.set(0, 0, 0); m.rotateY(VEH.yaw); m.rotateX(-Math.atan2(hf - h, 1.5) * .8);
   P.pos.copy(m.position); P.pos.y = h; player.position.copy(P.pos);
   if (v.k === 'toef' || v.k === 'renn' || v.k === 'bully') { if (Math.abs(VEH.sp) > 3 && Math.random() < dt * 20) FX.emit(m.position.clone().add(new THREE.Vector3(-Math.sin(VEH.yaw) * 1.5, .3, -Math.cos(VEH.yaw) * 1.5)), 3, { speed: 2, life: .6, size: .3, color: 0xffffff, grav: 3 }); if (v.k === 'bully' && Math.random() < dt * 4) trackAt(m.position.x, m.position.z, VEH.yaw, 0); }
@@ -2514,9 +2642,9 @@ buildGondel(); setTimeout(fwBtn, 800);
 
 // ================= Übersicht: ein Menü-Knopf statt vieler =================
 function quickBtn() { if ($('#quickBtn')) return; const b = document.createElement('button'); b.id = 'quickBtn'; b.className = 'card icon'; b.textContent = '⭐'; b.setAttribute('aria-label', 'Mehr'); b.style.cssText = 'position:fixed;right:14px;bottom:150px;z-index:25;width:54px;height:54px;border-radius:50%;font-size:1.5rem'; document.body.appendChild(b); b.onclick = quickMenu; }
-function quickMenu() { if (P.mode === 'ui') return; const it = [['map', '🗺️ Karte'], ['schatz', '📜 Schatzbuch'], ['leben', '🏡 Wichtelleben'], ['wandern', '🏔️ Draussen unterwegs'], ['frontier', '🧭 Neue Regionen'], ['wealth', '💰 Weg zur Million'], ['einst', '⚙️ Einstellungen'], ['st', '💾 Spielstände'], ['ideen', '🧭 Was kann ich machen?']]; if (S.mayorDown) it.push(['mayor', '👑 Bürgermeisterbüro']); else it.push(['bommel', '⚔️ Direkt zum Bommel-Endkampf']); if (S.phone) it.push(['phone', '📱 Handy']); if (S.pw && POWERS.some(w => w[4] && S.pw[w[0]])) it.push(['pow', '⚡ Superkräfte']); if (Object.values(S.fw || {}).some(n => n > 0)) it.push(['fw', '🎆 Feuerwerk zünden']); if (S.pet) it.push(['pet', '🐾 Haustier-Fähigkeit']); it.push(['zeit', '⏩ Zeit vorspulen'], ['ach', '🏆 Erfolge'], ['save', '💾 Spielstand sichern'], ['restart', '🔄 Neues Spiel beginnen'], ['voices', '🗣️ Stimmen ' + (S.voices ? 'ausschalten' : 'einschalten')]);
+function quickMenu() { if (P.mode === 'ui') return; const it = [['map', '🗺️ Karte'], ['schatz', '📜 Schatzbuch'], ['leben', '🏡 Wichtelleben'], ['wandern', '🏔️ Draussen unterwegs'], ['frontier', '🧭 Neue Regionen'], ['city','🏙️ Nordlicht und Kupferholm'], ['wealth', '💰 Weg zur Million'], ['roadside','🔧 Pannendienst'], ['family','🏡 Familie'], ['garage','🔧 Meine Fahrzeuge'], ['einst', '⚙️ Einstellungen'], ['st', '💾 Spielstände'], ['ideen', '🧭 Was kann ich machen?']]; if (S.mayorDown) it.push(['mayor', '👑 Bürgermeisterbüro']); else it.push(['bommel', '⚔️ Direkt zum Bommel-Endkampf']); if (S.phone) it.push(['phone', '📱 Handy']); if (S.pw && POWERS.some(w => w[4] && S.pw[w[0]])) it.push(['pow', '⚡ Superkräfte']); if (Object.values(S.fw || {}).some(n => n > 0)) it.push(['fw', '🎆 Feuerwerk zünden']); if (S.pet) it.push(['pet', '🐾 Haustier-Fähigkeit']); it.push(['zeit', '⏩ Zeit vorspulen'], ['ach', '🏆 Erfolge'], ['save', '💾 Spielstand sichern'], ['restart', '🔄 Neues Spiel beginnen'], ['voices', '🗣️ Stimmen ' + (S.voices ? 'ausschalten' : 'einschalten')]);
   const p = panel(`<h2>⭐ Menü</h2><div class="shop">${it.map(([k, n]) => `<button class="buy" data-q="${k}">${n}</button>`).join('')}</div><button class="btn ghost" data-close>Zu</button>`);
-  p.addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; const k = b.dataset.q; if (k !== 'ideen' && k !== 'ach' && k !== 'phone' && k !== 'pow' && k !== 'zeit') closePanel(); ({ zeit: timePanel, map: () => toggleMap(), schatz: huntPanel, leben: LIVING.overview, wandern: OUTDOORS.overview, frontier: FRONTIER.atlas, wealth: FRONTIER.moneyGuide, bommel: bommelShortcutPanel, einst: lifeSettings, st: saveProfilesPanel, ideen: ideasPanel, phone: () => { closePanel(); phoneOpen(); }, pow: () => { closePanel(); powMenu(); }, fw: fwLaunch, pet: petSkill, ach: achPanel, save: exportSave, restart: () => saveChangePanel(false), mayor: mayorEstatePanel, voices: toggleVoices })[k](); }); }
+  p.addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; const k = b.dataset.q; if (k !== 'ideen' && k !== 'ach' && k !== 'phone' && k !== 'pow' && k !== 'zeit') closePanel(); ({ zeit: timePanel, map: () => toggleMap(), schatz: huntPanel, leben: LIVING.overview, wandern: OUTDOORS.overview, frontier: FRONTIER.atlas, city: CITY.explorer, wealth: FRONTIER.moneyGuide, roadside: roadsidePanel, family: familyPanel, garage: garageCatalog, bommel: bommelShortcutPanel, einst: lifeSettings, st: saveProfilesPanel, ideen: ideasPanel, phone: () => { closePanel(); phoneOpen(); }, pow: () => { closePanel(); powMenu(); }, fw: fwLaunch, pet: petSkill, ach: achPanel, save: exportSave, restart: () => saveChangePanel(false), mayor: mayorEstatePanel, voices: toggleVoices })[k](); }); }
 function bommelShortcutPanel() {
   if (S.mayorDown) return;
   if (P.scene !== village || P.mode !== 'walk') {
@@ -2559,7 +2687,7 @@ function ideas() { const L = [], add = (ok, t) => { if (ok) L.push(t); };
 function ideasPanel() { const L = ideas(); panel(`<h2>🧭 Was kann ich machen?</h2><p style="line-height:1.6">${L.length ? L.join('<br>') : 'Du hast fast alles geschafft! 🎉'}</p><button class="btn" data-close>Los!</button>`); }
 // ================= Grosse Weltkarte =================
 let MAPZ = 0;
-const MAPPLACES = () => [[NEU.mall, '🏬 Nordstern'], [NEU.bank, '🏦 Bank'], [NEU.polizei, '🚓 Polizei'], [NEU.juwelier, '💎 Juwelier'], [new THREE.Vector3(86, 0, 138), '👷 Baufirma'], [new THREE.Vector3(-36, 0, 162), '🎯 Waffen'], [PALACE, '🎩 Palast'], [SCHATZHAUS, '🗺️ Schatzsucher'], [GONDEL.a, '🚡 Seilbahn'], [GONDEL.b, '🏔️ Gipfel'], [JOB.board, '💼 Jobs'], [TREAS.oldTree, '🌲 Riesentanne'], ...W.DORFER.map(d => [new THREE.Vector3(d.x, 0, d.z), '🏘️ ' + d.n]), [SKIPASS.start, '⛷️ Skigebiet'], ...LIVING.map(), ...OUTDOORS.map(), ...FRONTIER.map(), ...LOST.map(), ...TRANSPORT.map(), ...COUNCIL.map(), ...GLACIER_LANDMARKS.map(site => [glacierPoint(site.x, site.z), site.name]), ...WINTER_PLOTS.map(p => [p.sign.position, S.winterPlots?.[p.id] ? '🏡' : '▫']), ...(S.hideKnown ? [[HIDEOUT, '🦹 Versteck']] : []), ...ESTATES.filter(e => (S.estates || []).includes(e.id)).map(e => [new THREE.Vector3(e.x, 0, e.z), '🏡 Dein Haus'])];
+const MAPPLACES = () => [[NEU.mall, '🏬 Nordstern'], [NEU.bank, '🏦 Bank'], [NEU.polizei, '🚓 Polizei'], [NEU.juwelier, '💎 Juwelier'], [new THREE.Vector3(86, 0, 138), '👷 Baufirma'], [new THREE.Vector3(-36, 0, 162), '🎯 Waffen'], [PALACE, '🎩 Palast'], [SCHATZHAUS, '🗺️ Schatzsucher'], [GONDEL.a, '🚡 Seilbahn'], [GONDEL.b, '🏔️ Gipfel'], [JOB.board, '💼 Jobs'], [TREAS.oldTree, '🌲 Riesentanne'], ...W.DORFER.map(d => [new THREE.Vector3(d.x, 0, d.z), '🏘️ ' + d.n]), [SKIPASS.start, '⛷️ Skigebiet'], ...LIVING.map(), ...OUTDOORS.map(), ...FRONTIER.map(), ...CITY.map(), ...LOST.map(), ...TRANSPORT.map(), ...COUNCIL.map(), ...GLACIER_LANDMARKS.map(site => [glacierPoint(site.x, site.z), site.name]), ...WINTER_PLOTS.map(p => [p.sign.position, S.winterPlots?.[p.id] ? '🏡' : '▫']), ...(S.hideKnown ? [[HIDEOUT, '🦹 Versteck']] : []), ...ESTATES.filter(e => (S.estates || []).includes(e.id)).map(e => [new THREE.Vector3(e.x, 0, e.z), '🏡 Dein Haus'])];
 const MAP_FILTERS = [['towns', 'Dörfer und Rathaus'], ['travel', 'Verkehr und Freizeit'], ['services', 'Läden und Gebäude'], ['secrets', 'Schätze und Spuren']];
 function mapFilters() {
   const prefs = S.mapFilters ||= {};
@@ -2609,6 +2737,16 @@ const LUX = [
   { id: 'lux2', name: 'Schloss am Berg', x: 190, z: -70, price: 80000, w: 18, d: 14, h: 5, floors: 3, wall: 'stone', roof: 'roofDark', towers: 1 },
   { id: 'lux3', name: 'Penthouse-Turm', x: 150, z: 150, price: 150000, w: 10, d: 10, h: 4, floors: 9, wall: 'woodBlue', roof: 'roofDark', glass: 1 },
   { id: 'lux4', name: 'Luxus-Palast mit Goldkuppel', x: -120, z: -190, price: 300000, w: 24, d: 16, h: 5, floors: 3, wall: 'woodCream', roof: 'roofDark', gold: 1, pool: 1, towers: 1 },
+  ...[
+    ['Aurora-Chalet',-205,-85,125000,'woodBlue','roofDark','chalet'],
+    ['Spa-Residenz am Tannenhang',-185,-135,240000,'woodCream','roofGreen','spa'],
+    ['Galerie-Villa',-145,-245,290000,'brick','roofDark','galerie'],
+    ['Villa Silberblick',145,-183,340000,'woodCream','roofDark','villa'],
+    ['Wintergarten-Anwesen',179,-155,195000,'woodGreen','roofGreen','gaertnerei'],
+    ['Sonnenterrassen-Chalet',198,154,170000,'woodRed','roofRed','chalet'],
+    ['Glasvilla beim Nordpass',122,-223,490000,'woodBlue','roofDark','villa'],
+    ['Schloss Frostaue',-165,190,620000,'stone','roofRed','feiersaal']
+  ].map(([name,x,z,price,wall,roof,layout],i)=>({id:'luxCustom'+i,name,x,z,price,wall,roof,layout,w:14+(i%4)*2,d:10+(i%3)*2,h:3.8+(i%3)*.45,floors:i===7?4:2,gold:i===7,glass:i===6,pool:i===1||i===3,towers:i===7})),
 ];
 function buildLux() { for (const e of LUX) { const p = new THREE.Vector3(e.x, 0, e.z); clearTreesAround(p, Math.max(e.w, e.d) + 8); const g = new THREE.Group(), M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .4, ...o }), gold = M(0xe8b830, { metalness: .9, roughness: .2 });
     const b = MD.makeBuilding({ w: e.w, d: e.d, h: e.h, wall: e.wall, roof: e.roof, floors: e.floors, door: 1, seed: e.x | 0, sign: '' }); g.add(b); const top = .7 + e.h * e.floors;
@@ -2616,17 +2754,226 @@ function buildLux() { for (const e of LUX) { const p = new THREE.Vector3(e.x, 0,
     if (e.towers) for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.8, top + 4, 16), M(0xe8e2d4)); t.position.set(sx * e.w / 2, (top + 4) / 2, sz * e.d / 2); g.add(t); const c = new THREE.Mesh(new THREE.ConeGeometry(2.2, 3.5, 16), e.gold ? gold : M(0x3a3a5a)); c.position.set(sx * e.w / 2, top + 5.7, sz * e.d / 2); g.add(c); }
     if (e.gold) { const dm = new THREE.Mesh(new THREE.SphereGeometry(e.w * .28, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), gold); dm.position.y = top + 2; g.add(dm); }
     if (e.pool) { const pl = new THREE.Mesh(new THREE.BoxGeometry(e.w * .7, .12, 5), M(0x2aa8e8, { emissive: 0x0a4a7a, emissiveIntensity: .5, roughness: .03 })); pl.position.set(0, .07, e.d / 2 + 6); g.add(pl); for (const s of [-1, 1]) { const pa = new THREE.Mesh(new THREE.CylinderGeometry(.15, .15, 4), M(0x8a5a34)); pa.position.set(s * e.w * .4, 2, e.d / 2 + 9.5); g.add(pa); const lv = new THREE.Mesh(new THREE.SphereGeometry(1.2, 8, 6), M(0x2a8a3a)); lv.scale.y = .4; lv.position.set(s * e.w * .4, 4, e.d / 2 + 9.5); g.add(lv); } }
+    if(e.layout) {
+      const accent=M(e.layout==='spa'?0x84d2c9:e.layout==='galerie'?0xd9b267:0xc3b8a3,{metalness:.28});
+      const glazing=M(0x78a8b5,{roughness:.22,metalness:.22});
+      if(e.layout==='gaertnerei') {
+        const glass=M(0x87c7a9,{transparent:true,opacity:.6,roughness:.2});
+        for(const x of [-e.w/2-1.7,e.w/2+1.7]) {
+          expansionBox(g,glass,x,1.6,0,3.4,3.2,e.d*.7);
+          for(const z of [-2,0,2]) expansionBox(g,accent,x,3.25,z,3.6,.13,.21);
+        }
+      } else if(e.layout==='galerie'||e.layout==='feiersaal') {
+        for(const x of [-4,-2,2,4]) expansionBox(g,accent,x,2.35,e.d/2+.48,.35,4.7,.35);
+        expansionBox(g,accent,0,4.8,e.d/2+.66,10,.45,.9);
+      } else if(e.layout==='spa') {
+        expansionBox(g,glazing,0,2.8,e.d/2+.04,7.4,2.6,.08);
+        for(const x of [-3.6,0,3.6]) expansionBox(g,accent,x,2.87,e.d/2+.12,.17,2.65,.17);
+      } else {
+        expansionBox(g,accent,0,e.h+.56,e.d/2+.76,8,.23,1.6);
+        for(const x of [-3.8,3.8]) expansionBox(g,accent,x,e.h+1.04,e.d/2+1.43,.15,.82,.15);
+        expansionBox(g,glazing,0,e.h+1.35,e.d/2+1.43,7.7,.46,.1);
+      }
+    }
     const ry = Math.atan2(-e.x, -e.z); g.position.set(e.x, W.H(e.x, e.z) - .2, e.z); g.rotation.y = ry; g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); village.add(g); lod(bake(g), e.x, e.z, 260); colliders.push({ x: e.x, z: e.z, hw: e.w / 2 + .4, hd: e.d / 2 + .4, ry, top: W.H(e.x, e.z) + top + 1 });
     const fr = front(p, e.d / 2 + 2); const sg = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1), new THREE.MeshStandardMaterial({ map: signTex((S.estates || []).includes(e.id) ? 'Dein Haus' : 'Zu verkaufen'), roughness: .9 })); sg.position.set(fr[0] + Math.cos(ry) * 3, W.H(fr[0], fr[1]) + 1.4, fr[1] - Math.sin(ry) * 3); sg.rotation.y = ry; village.add(sg); e.sign = sg;
     const door = { id: e.id, name: e.name, job: 'estate', x: e.x, z: e.z, ry, far: 1, pos: new THREE.Vector3(fr[0], W.H(fr[0], fr[1]), fr[1]), estate: e }; V.doors.push(door); e.door = door; ESTATES.push(e); } }
 // Autohaus: Fahrzeuge kaufen (gehören dir, kein Diebstahl)
 const AUTOS = [['toef', '🛷 Schneetöff', 1500, 'toef'], ['auto', '🚗 Familienauto', 3000, 'auto'], ['bully', '🚜 Pistenbully', 6000, 'bully'], ['sport', '🏎️ Sportwagen', 15000, 'sport', 0x2a2a2a], ['ferrari', '🏎️ Ferrari', 40000, 'sport', 0xd81a1a], ['lambo', '🏎️ Lamborghini', 60000, 'sport', 0xf2d21a], ['feuer', '🚒 Eigenes Feuerwehrauto', 20000, 'feuer']];
-function carMesh(a) { if (a[3] === 'toef') return snowmobile(); if (a[3] === 'bully') return pistenbully(); if (a[3] === 'feuer') return fireTruck(); if (a[3] === 'auto') return civCar(0x2a6ad8); const c = new THREE.Group(), M = (x, o = {}) => new THREE.MeshStandardMaterial({ color: x, roughness: .25, metalness: .6, ...o }); const b = new THREE.Mesh(MD.roundBox(1.9, .55, 4.2, .25), M(a[4])); b.position.y = .45; c.add(b); const cab = new THREE.Mesh(MD.roundBox(1.5, .4, 1.6, .2), M(0x111820, { roughness: .05 })); cab.position.set(0, .85, -.3); c.add(cab); const sp = new THREE.Mesh(new THREE.BoxGeometry(1.8, .08, .4), M(0x111111)); sp.position.set(0, .95, -1.9); c.add(sp); for (const x of [-1, 1]) for (const z of [-1.4, 1.4]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.33, .33, .28, 16), M(0x111111)); w.rotation.z = Math.PI / 2; w.position.set(x * .95, .33, z); c.add(w); } return c; }
-function spawnOwnCar(a, x, z) { const m = carMesh(a); m.position.set(x, W.H(x, z), z); m.traverse(o => { if (o.isMesh) o.castShadow = true; }); village.add(m); VEH.list.push({ k: a[3], m, own: 1, name: a[1] }); }
-function autoPanel() { S.cars = S.cars || []; const p = panel(`<h2>🚘 Autohaus Blitzblank</h2><p class="say">«Die schnellsten Fahrzeuge im ganzen Norden! Gekauft gehört es dir, keiner jagt dich deswegen.»</p><div class="shop">${AUTOS.map(a => `<button class="buy ${S.cars.includes(a[0]) ? 'on' : ''}" data-a="${a[0]}" ${S.cars.includes(a[0]) ? 'disabled' : ''}>${a[1]} · ${S.cars.includes(a[0]) ? 'hast du' : a[2].toLocaleString('de-CH') + ' 🍬'}</button>`).join('')}</div><button class="btn ghost" data-close>Zu</button>`, 'wide');
-  p.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const a = AUTOS.find(x => x[0] === b.dataset.a); if (S.candy < a[2]) { toast('Zu wenig Zuckerstangen. Spar noch ein bisschen!'); return; } addCandy(-a[2]); S.cars.push(a[0]); spawnOwnCar(a, AUTOHAUS.x + 6, AUTOHAUS.z - 8 - S.cars.length * 3); sfx('rank'); fireworks(); toast('🔑 ' + a[1] + ' gehört dir! Es steht vor dem Autohaus.', 3500); save(); autoPanel(); }); }
+function carMesh(a) { if (a[3] === 'renn') { const m=racingSnowmobile(); m.scale.setScalar(.94+(a[6]||0)*.025); m.children[0].material.color.setHex(a[4]); return m; } if (a[3] === 'toef') return snowmobile(); if (a[3] === 'bully') return pistenbully(); if (a[3] === 'feuer') return fireTruck(); if (a[3] === 'auto') return civCar(a[4] || 0x2a6ad8); const c = new THREE.Group(), M = (x, o = {}) => new THREE.MeshStandardMaterial({ color: x, roughness: .25, metalness: .6, ...o }); const b = new THREE.Mesh(MD.roundBox(1.9, .55, 4.2, .25), M(a[4])); b.position.y = .45; c.add(b); const cab = new THREE.Mesh(MD.roundBox(1.5, .4, 1.6, .2), M(0x111820, { roughness: .05 })); cab.position.set(0, .85, -.3); c.add(cab); const sp = new THREE.Mesh(new THREE.BoxGeometry(1.8, .08, .4), M(0x111111)); sp.position.set(0, .95, -1.9); c.add(sp); for (const x of [-1, 1]) for (const z of [-1.4, 1.4]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.33, .33, .28, 16), M(0x111111)); w.rotation.z = Math.PI / 2; w.position.set(x * .95, .33, z); c.add(w); } if (a[5] !== undefined) { c.scale.set(1+a[5]*.045, .9+(a[6]%4)*.09, 1+(a[6]%5)*.047); sp.scale.z += (a[6]%4)*.32; if (a[5]===1) cab.scale.x=1.12; } return c; }
+const AUTO_SERIES = [
+  ['lamborghini', 'Lamborghini', 'sport', ['Miura','Countach','Diablo','Murciélago','Gallardo','Aventador','Huracán','Revuelto','Temerario','Sián']],
+  ['bugatti', 'Bugatti', 'sport', ['EB110','Veyron','Grand Sport','Super Sport','Chiron','Chiron Pur Sport','Divo','Centodieci','Bolide','Tourbillon']],
+  ['pista', 'Pista', 'sport', ['Sprint','Corsa','Rally','GT','Roadster','Club','Track','Endurance','Aero','RS']],
+  ['frost', 'Frosttöff', 'renn', ['Tour','Trail','Pass','Sprint','Summit','Pro','Ice','Alpin','Powder','Racing']],
+  ['nord', 'Nordwerk', 'auto', ['City','Estate','Tour','Scout','Cargo','Family','Ranger','Cross','Classic','Executive']],
+  ['volta','Volta','sport',['Pulse','Ion','Nova','Circuit','Eclipse','Flux','Vector','Spark','Solstice','Volt GT']],
+  ['arctic','Arctic','renn',['Tundra','Glacier','Boreal','Polar','Drift','Avalanche','Northstar','Horizon','Frostline','Expedition']]
+];
+const AUTO_PAINT = [['Gold',0xe8b63d],['Rot',0xcc2344],['Eisblau',0x479dcc],['Graphit',0x272c3a]];
+const AUTO_HALLS = AUTO_SERIES.flatMap(([id,brand,kind,models], series) => [0,1].map(part => ({
+  name: brand+' · Halle '+(part+1), cars: models.slice(part*5,part*5+5).flatMap((model,index) => AUTO_PAINT.map(([paint,color],i) => [
+    id+'_'+(part*5+index)+'_'+i, brand+' '+model+' · '+paint, [60000,145000,30000,5000,4200,38500,12900][series]+(part*5+index)*1500+i*700,kind,color,series,part*5+index
+  ]))
+})));
+AUTO_HALLS.unshift({name:'Klassiker und Einsatzfahrzeuge',cars:AUTOS});
 const AUTOHAUS = new THREE.Vector3(80, 0, 170);
-function buildAutohaus() { const p = AUTOHAUS; clearTreesAround(p, 14); const o = { w: 14, d: 9, h: 5, sign: 'Autohaus', door: 0x2a6ad8 }; const m = fancyShop(o, 'woodCream'); placeProp(m, p, o.w, o.d, o.h); const fr = front(p, o.d / 2 + 1.3); V.doors.push({ id: 'autohaus', name: 'Autohaus Blitzblank', job: 'autohaus', x: p.x, z: p.z, ry: m.rotation.y, far: 1, pos: new THREE.Vector3(fr[0], W.H(fr[0], fr[1]), fr[1]) }); (S.cars || []).forEach((id, i) => { const a = AUTOS.find(x => x[0] === id); if (a) spawnOwnCar(a, p.x + 6, p.z - 11 - i * 3); }); }
+const GARAGE = new Map();
+let autoDoor;
+
+function spawnOwnCar(a, x, z) {
+  const v = { id:a[0], k:a[3], m:ownedCarMesh(a), own:1, name:a[1] };
+  v.m.position.set(x,W.H(x,z),z);
+  village.add(v.m); VEH.list.push(v); GARAGE.set(a[0],v);
+  return v;
+}
+const CAR_RIMS = [['Original',null],['Silber',0xdce5ed],['Kupfer',0xc08a53],['Schwarz',0x22222a]];
+const CAR_ENGINES = [['Serie',1,0],['Touring',1.1,12500],['Rallye',1.19,22000],['Rennmotor',1.29,39000]];
+function ownedCarMesh(a) {
+  const tune=S.carTuning?.[a[0]] || {};
+  const paint=AUTO_PAINT[tune.paint]?.[1];
+  const car=displayCar(paint===undefined?a:a.map((value,index)=>index===4?paint:value));
+  if(paint!==undefined && car.children[0]?.material?.color) car.children[0].material.color.setHex(paint);
+  const rims=CAR_RIMS[tune.rims]?.[1];
+  if(rims!==undefined&&rims!==null && ['auto','sport'].includes(a[3])){
+    const material=new THREE.MeshStandardMaterial({color:rims,metalness:.48,roughness:.35});
+    for(const x of [-.98,.98])for(const z of [-1.4,1.4]){
+      const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.24,.24,.105,12),material);
+      wheel.rotation.z=Math.PI/2;wheel.position.set(x,.33,z);car.add(wheel);
+    }
+  }
+  return car;
+}
+function tuneCar(a) {
+  if(!S.cars?.includes(a[0]))return;
+  S.carTuning ||= {};
+  const tune=S.carTuning[a[0]] ||= {};
+  const p=panel(`<h2>🔧 ${a[1]}</h2><div class="shop"><label>Lack <select data-paint><option value="-1">Original</option>${AUTO_PAINT.map(([name],i)=>`<option value="${i}" ${tune.paint===i?'selected':''}>${name}</option>`).join('')}</select></label><label>Felgen <select data-rims>${CAR_RIMS.map(([name],i)=>`<option value="${i}" ${tune.rims===i?'selected':''}>${name}</option>`).join('')}</select></label><label>Motor <select data-engine>${CAR_ENGINES.map(([name,,price],i)=>`<option value="${i}" ${tune.engine===i?'selected':''}>${name} · ${formatCandy(price)} 🍬</option>`).join('')}</select></label></div><button class="btn" data-tune>Umbau bezahlen</button><button class="btn ghost" data-close>Zu</button>`);
+  p.querySelector('[data-tune]').onclick=()=>{
+    const paint=+p.querySelector('[data-paint]').value,rims=+p.querySelector('[data-rims]').value,engine=+p.querySelector('[data-engine]').value;
+    const price=(paint!==(tune.paint??-1)?1200:0)+(rims!==(tune.rims??0)?2400:0)+(engine!==(tune.engine??0)?CAR_ENGINES[engine][2]:0);
+    if(S.candy<price)return toast('Zu wenig Zuckerstangen für den Umbau.');
+    Object.assign(tune,{paint,rims,engine});addCandy(-price);
+    const car=GARAGE.get(a[0]);
+    if(car){
+      const old=car.m;car.m=ownedCarMesh(a);car.m.position.copy(old.position);car.m.rotation.copy(old.rotation);
+      village.remove(old);village.add(car.m);
+    }
+    closePanel();toast('🔧 Umbau fertig.');
+  };
+}
+function garageDestination(id) {
+  const target=S.carDelivery?.[id],door=target==='palace'?MAYOR_ESTATE.door:target==='home'&&S.house&&!['none','ruine'].includes(S.house)?homeDoor():null;
+  if(!door)return null;
+  const same=Object.keys(S.carDelivery).filter(a=>S.carDelivery[a]===target);
+  const index=same.indexOf(id)%6;
+  const angle=door.ry||0,side=target==='palace'?9:6;
+  const pos=door.pos.clone().add(new THREE.Vector3(side+index%3*3.5,0,4+Math.floor(index/3)*5).applyAxisAngle(new THREE.Vector3(0,1,0),angle));
+  const spot=pos.clone();spot.y=0;collide(spot,colliders,circles,1.5);
+  return glacierPoint(spot.x,spot.z);
+}
+function carDelivery(a, target) {
+  S.carDelivery ||= {};
+  const already=S.carDelivery[a[0]]===target;
+  if(!already && Object.values(S.carDelivery).filter(x=>x===target).length>=6)return toast('In dieser Garage sind alle sechs Stellplätze belegt.');
+  const owned=S.cars?.includes(a[0]);
+  if(!owned&&S.candy<a[2])return toast('Zu wenig Zuckerstangen.');
+  S.carDelivery[a[0]]=target;
+  const pos=garageDestination(a[0]);
+  if(!pos){delete S.carDelivery[a[0]];return toast('Dort steht noch kein eigenes Haus.');}
+  if(!owned){(S.cars ||= []).push(a[0]);addCandy(-a[2]);}else save();
+  const v=GARAGE.get(a[0])||spawnOwnCar(a,pos.x,pos.z);v.m.position.copy(pos);
+  closePanel();toast('🚘 Fahrzeug an '+(target==='palace'?'den Palast':'dein Haus')+' geliefert.');
+}
+function garageCatalog() {
+  const cars=AUTO_HALLS.flatMap(h=>h.cars).filter(a=>S.cars?.includes(a[0]));
+  const p=panel(`<h2>🔧 Meine Fahrzeuge</h2><p>Wähle ein eigenes Fahrzeug zum Umbauen oder Liefern.</p><div class="shop">${cars.map((a,i)=>`<button class="buy" data-owned="${i}">${a[1]}</button>`).join('')}</div><button class="btn ghost" data-close>Zu</button>`,'wide');
+  p.addEventListener('click',e=>{
+    const b=e.target.closest('[data-owned]');
+    if(b)autoBuy(cars[+b.dataset.owned],true);
+  });
+}
+function garageDrive(a) {
+  const pos = new THREE.Vector3(92, W.H(92,163),163);
+  const v = GARAGE.get(a[0]) || spawnOwnCar(a,pos.x,pos.z);
+  for (const parked of GARAGE.values()) if (parked!==v && parked.m.position.distanceToSquared(pos)<12) {
+    parked.m.position.set(95,W.H(95,168),168);
+  }
+  v.m.position.copy(pos); v.m.rotation.y=Math.PI;
+  if (roadHP(v)<100) VEH.lastDamaged=v;
+  expansionTeleport(pos,0);
+  enterVeh(v);
+}
+function displayCar(a) {
+  const model=carMesh(a);
+  if (a[5]===0 || a[5]===1) {
+    const badge=new THREE.Mesh(new THREE.PlaneGeometry(.59,.19),new THREE.MeshBasicMaterial({
+      map:signTex(a[5]===0?'🐂 LAMBORGHINI':'BUGATTI',a[5]===0?'#171715':'#9c1731','#fff1c6'),side:THREE.DoubleSide
+    }));
+    badge.rotation.x=-.5;badge.position.set(0,.68,1.57);model.add(badge);
+  }
+  return model;
+}
+function autoBuy(a, workshop=false) {
+  S.cars ||= [];
+  const owned=S.cars.includes(a[0]);
+  const p=panel(`<h2>${a[1]}</h2><p>${owned?'Steht in deiner Garage.':formatCandy(a[2])+' 🍬'}</p><button class="btn" data-drive>${owned?'Aus der Garage fahren':'Kaufen und losfahren'}</button>${owned?'<button class="btn" data-workshop>Tuning</button>':''}${homeDoor()&&S.house&&!['none','ruine'].includes(S.house)?'<button class="btn" data-deliver="home">Zur Garage am Wohnhaus liefern</button>':''}${S.mayorDown?'<button class="btn" data-deliver="palace">An den Palast liefern</button>':''}<button class="btn ghost" data-close>Zurück</button>`);
+  p.querySelector('[data-workshop]')?.addEventListener('click',()=>tuneCar(a));
+  p.querySelectorAll('[data-deliver]').forEach(button=>button.onclick=()=>carDelivery(a,button.dataset.deliver));
+  p.querySelector('[data-drive]').disabled=workshop && P.scene!==village;
+  p.querySelector('[data-drive]').onclick=()=>{
+    if (!S.cars.includes(a[0])) {
+      if (S.candy<a[2]) return toast('Zu wenig Zuckerstangen.');
+      S.cars.push(a[0]);addCandy(-a[2]);
+    }
+    closePanel();
+    if (IN?.door?.id.startsWith('auto_hall_')) exitBuilding(()=>garageDrive(a));
+    else if (P.scene===village && P.mode==='walk') garageDrive(a);
+  };
+}
+function autoPanel() {
+  const p=panel(`<h2>🚘 Autohaus Blitzblank</h2><p>${AUTO_SERIES.length*40} Varianten in ${AUTO_HALLS.length-1} Modellhallen. Geh zu einem ausgestellten Fahrzeug und drück Aktion.</p><div class="shop">${AUTO_HALLS.map((h,i)=>`<button class="buy" data-hall="${i}">${h.name} · ${h.cars.length}</button>`).join('')}</div><button class="btn ghost" data-close>Schliessen</button>`,'wide');
+  p.addEventListener('click',e=>{
+    const b=e.target.closest('[data-hall]');
+    if (!b || !autoDoor) return;
+    closePanel();openAutoHall(+b.dataset.hall);
+  });
+}
+function openAutoHall(index) {
+  const hall=AUTO_HALLS[index], scene=new THREE.Scene(), Wd=17, D=31;
+  scene.background=new THREE.Color(0x172132);
+  scene.add(new THREE.HemisphereLight(0xf4faff,0x7c8a9d,2.2));
+  const floor=new THREE.MeshStandardMaterial({color:0x354964,roughness:.45});
+  const plinth=new THREE.MeshStandardMaterial({color:0x668298,roughness:.5});
+  const wall=new THREE.MeshStandardMaterial({color:0x253343});
+  expansionBox(scene,floor,0,-.22,0,Wd*2,.44,D*2);
+  for (const x of [-Wd,Wd]) expansionBox(scene,wall,x,2.4,0,.35,4.8,D*2);
+  for (const z of [-D,D]) expansionBox(scene,wall,0,2.4,z,Wd*2,4.8,.35);
+  const spots=[], colliders=[];
+  for(const [i,a] of hall.cars.entries()) {
+    const x=[-12,-5,5,12][i%4], z=20-Math.floor(i/4)*10;
+    const car=displayCar(a);car.position.set(x,.16,z);car.rotation.y=x<0?.22:-.22;scene.add(car);
+    expansionBox(scene,plinth,x,.05,z,3.4,.1,5.3);
+    colliders.push({x,z,hw:1.2,hd:2,ry:0,top:1.3});
+    const badge=new THREE.Mesh(new THREE.PlaneGeometry(3.6,.8),new THREE.MeshBasicMaterial({map:signTex(a[1]),side:THREE.DoubleSide}));
+    badge.position.set(x,1.5,z+2.45);scene.add(badge);
+    spots.push({pos:new THREE.Vector3(x,0,z+3.5),label:'🚘 '+a[1],act:'lifeAction',fn:()=>autoBuy(a)});
+  }
+  const door={...autoDoor,id:'auto_hall_'+index,name:hall.name};
+  openCustomLifeRoom(door,{scene,W:Wd,D,spots,colliders,circles:[],anim:[],spawn:new THREE.Vector3(0,0,D-3),exit:new THREE.Vector3(0,0,D-.7),station:new THREE.Vector3(0,-80,0)});
+}
+function buildAutohaus() {
+  const p=AUTOHAUS;
+  clearTreesAround(p,19);
+  const o={w:20,d:11,h:6,sign:'Autohaus Blitzblank',door:0x2a6ad8};
+  const m=fancyShop(o,'woodCream'); placeProp(m,p,o.w,o.d,o.h);
+  const fr=front(p,o.d/2+1.7);
+  autoDoor={id:'autohaus',name:'Autohaus Blitzblank',job:'autohaus',x:p.x,z:p.z,ry:m.rotation.y,far:1,pos:new THREE.Vector3(fr[0],W.H(fr[0],fr[1]),fr[1])};
+  V.doors.push(autoDoor);
+  for(const [id,name,x,z,job,paint] of [
+    ['garage_sports','Alpin-Sport',111,177,'skiOutlet','woodBlue'],
+    ['garage_food','Boxenstopp-Imbiss',111,193,'foodOutlet','woodRed'],
+    ['garage_toys','Schneeball-Spielwaren',99,200,'toyOutlet','woodGreen']
+  ]) {
+    const p=new THREE.Vector3(x,0,z);
+    const shop=fancyShop({w:7,d:6,h:3.6,sign:name,door:0x637f98},paint);
+    placeProp(shop,p,7,6,3.6);
+    const f=front(p,4.35);
+    V.doors.push({id,name,job,ry:shop.rotation.y,pos:new THREE.Vector3(f[0],W.H(f[0],f[1]),f[1])});
+  }
+  const bay=new THREE.Group(), metal=new THREE.MeshStandardMaterial({color:0x41536a}), stripe=new THREE.MeshStandardMaterial({color:0xefbe53});
+  const gy=W.H(92,163);
+  for(const x of [89.4,94.6]) for(const z of [160.3,165.7]) expansionBox(bay,metal,x,gy+1.4,z,.18,2.8,.18);
+  expansionBox(bay,metal,92,gy+2.85,163,5.5,.23,5.6);
+  for(const x of [90.4,93.6]) expansionBox(bay,stripe,x,gy+.02,163,.1,.04,5.7);
+  village.add(bay);
+  for(const id of S.cars||[]){
+    const pos=garageDestination(id);
+    const a=pos&&AUTO_HALLS.flatMap(h=>h.cars).find(car=>car[0]===id);
+    if(a)spawnOwnCar(a,pos.x,pos.z);
+  }
+  (S.cars||[]).filter(id=>!GARAGE.has(id)&&AUTOS.some(a=>a[0]===id)).forEach((id,i)=>spawnOwnCar(AUTOS.find(a=>a[0]===id),p.x+6,p.z-11-i*3));
+}
 
 setTimeout(() => { buildLux(); buildAutohaus(); }, 0);
 
@@ -2849,24 +3196,31 @@ function updateMall(dt) {
 }
 const KINO = { on: false, t: 0, seat: new THREE.Vector3() };
 const SHOP_ITEMS = {
+  wohn: {t:'Möbel für die Villa und dein Zuhause.',it:[['bett','🛏️ Gästebett',125,'m'],['sofa','🛋️ Lounge-Sofa',190,'m'],['kommode','🪵 Sideboard',160,'m']]},
+  schreib: {t:'Mitbringsel fürs eigene Zuhause.',it:[['lampe','💡 Leselampe',95,'m'],['teppich','🧶 Winterteppich',110,'m']]},
+  ausruestung: {t:'Ausrüstung für lange Winterwege.',it:[['ski','🎿 Tourenski',90,'s'],['skiJet','🌬️ Ski-Düsenrucksack',2800,'s'],['shoes','👟 Turbo-Turnschuhe',60,'s']]},
+
   supermarkt: { t: '«Willkommen im Supermarkt! Für den Kühlschrank oder gleich zum Essen.»', it: [['milch', '🥛 Milch', 2, 'f'], ['brot', '🍞 Brot', 2, 'f'], ['eier', '🥚 Eier', 2, 'f'], ['mehl', '🌾 Mehl', 1, 'f'], ['zucker', '🧂 Zucker', 1, 'f'], ['aepfel', '🍎 Äpfel', 2, 'f'], ['rueebli', '🥕 Rüebli', 1, 'f'], ['reis', '🍚 Reis', 2, 'f'], ['kaese', '🧀 Käse', 3, 'f'], ['chips', '🥔 Chips', 3, 'e', 18, 0], ['schoggi', '🍫 Schoggi', 3, 'e', 12, 12], ['banane', '🍌 Banane', 1, 'e', 10, 5], ['joghurt', '🥣 Joghurt', 2, 'e', 12, 4], ['sandwich', '🥪 Sandwich', 4, 'e', 28, 4], ['sushi', '🍣 Sushi', 7, 'e', 30, 6], ['apfelsaft', '🧃 Apfelsaft', 2, 'e', 6, 12], ['cola', '🥤 Wichtel-Cola', 3, 'e', 4, 25], ['gummi', '🐻 Gummibärchen', 2, 'e', 8, 15], ['glacepack', '🍨 Glace-Packung', 5, 'e', 20, 10], ['brezel', '🥨 Brezel', 2, 'e', 15, 3], ['pizza2', '🍕 Tiefkühl-Pizza', 6, 'e', 40, 0], ['nudeln', '🍝 Nudeln mit Sauce', 5, 'e', 35, 2], ['popcorn', '🍿 Popcorn', 3, 'e', 10, 8], ['mandarine', '🍊 Mandarinen', 2, 'e', 8, 8], ['nuss', '🥜 Nüsse', 2, 'e', 12, 6], ['wurst2', '🌭 Wienerli', 3, 'e', 20, 2], ['kuchen', '🎂 Geburtstagskuchen', 9, 'e', 45, 15]] },
   cafe: { t: '«Grüezi im Café Flocke! Frisch aus dem Ofen.»', it: [['gipfeli', '🥐 Gipfeli', 3, 'e', 20, 5], ['schoggi2', '☕ Heisse Schoggi', 4, 'e', 10, 20], ['torte', '🍰 Schwarzwäldertorte', 7, 'e', 35, 10], ['grittibaenz', '🧑‍🍳 Grittibänz', 4, 'e', 25, 5]] },
   apotheke: { t: '«Hier gibt es alles, damit du gesund und fit bleibst.»', it: [['bonbon', '🍬 Hustenbonbons', 3, 'e', 0, 15], ['vitamin', '💊 Vitamine', 8, 'e', 0, 40], ['tee', '🍵 Kräutertee', 4, 'e', 5, 25], ['pflaster', '🩹 Pflaster mit Rentieren', 2, 'x']] },
   elektronik: { t: '«Die neusten Geräte! Das Wichtel-Handy ist der Renner.»', it: [['phone', '📱 Wichtel-Handy', 80, 'p'], ['tv', '📺 Fernseher (für dein Haus)', 60, 'm'], ['konsole', '🎮 Spielkonsole (für dein Haus)', 70, 'm'], ['lautsprecher', '🔊 Musikbox (für dein Haus)', 30, 'm']] },
-  sport: { t: '«Für schnelle Wichtel! Damit bist du überall flinker.»', it: [['shoes', '👟 Turbo-Turnschuhe (+15 % Tempo)', 60, 's'], ['skates', '⛸️ Schlittschuhe (doppelt so schnell auf dem Eis)', 40, 's'], ['ski', '🎿 Ski (schneller im Tiefschnee)', 90, 's']] },
+  sport: { t: '«Für schnelle Wichtel! Damit bist du überall flinker.»', it: [['shoes', '👟 Turbo-Turnschuhe (+15 % Tempo)', 60, 's'], ['skates', '⛸️ Schlittschuhe (doppelt so schnell auf dem Eis)', 40, 's'], ['ski', '🎿 Ski (schneller im Tiefschnee)', 90, 's'], ['skiJet','🎿 Düsenrucksack für Ski (+28 % auf Schnee)', 2800, 's']] },
   buecher: { t: '«Bücher machen schlau! Jedes Buch gibt Erfahrung.»', it: [['comic', '📗 Comic «Wichtel-Man»', 10, 'b', 20], ['raetsel', '📘 Rätselbuch', 12, 'b', 25], ['legende', '📜 «Die Legende vom Nordstern-Schatz»', 25, 'b', 30]] },
   zoo: { t: '«Unsere Tiere suchen ein Zuhause. Sie folgen dir überall hin!»', it: [['katze', '🐱 Katze', 60, 't'], ['hund', '🐶 Hund', 80, 't'], ['pinguin', '🐧 Pinguin', 120, 't'], ['rentier', '🦌 Rentier-Baby', 200, 't'], ['futter', '🍖 Tierfutter (5 Portionen)', 10, 'pf']] },
 };
 function mallShop(id) {
+  const aliases={bakeryNew:'food',jetsNew:'sport',furnitureNew:'wohn',giftsNew:'schreib',sweetsNew:'supermarkt',outdoorNew:'ausruestung',winterFood:'food',fashionNew:'kleider',arcadeNew:'arcade',jewelsNew:'juwel'};
+  const original=id;
+  id=aliases[id]||id;
   if (id === 'kleider') return kleiderPanel(false); if (id === 'toys') return toysPanel(); if (id === 'food') return foodPanel(); if (id === 'juwel') return jewelPanel();
   if (id === 'info') { panel(`<h2>ℹ️ Nordstern Center</h2><p class="say">«Grüezi! Hier findest du alles:»</p><p><b>Erdgeschoss:</b> 🛒 Supermarkt · 💊 Apotheke · 📱 Elektronik · ⛷️ Sport · 🧸 Spielwaren · 👕 Mode & Kostüme · ☕ Café · 📚 Bücher · 🏧 Bankomat<br><b>1. Stock (Rolltreppe):</b> 🍕 Food-Court · 🐾 Zoohandlung · 🕹️ Spielhalle · 🎬 Kino · 💎 Schmuck</p><button class="btn" data-close>Danke!</button>`); return; }
   if (id === 'kino') { const k = IN.shops.kino; const p = panel(`<h2>🎬 Kino</h2><p class="say">«Heute: <b>Der fliegende Wichtel</b>. Ein Ticket kostet 6 🍬, Popcorn inklusive!»</p><button class="btn" data-k>🎟️ Ticket kaufen und schauen</button><button class="btn ghost" data-close>Nein danke</button>`); p.querySelector('[data-k]').onclick = () => { if (S.candy < 6) { toast('Zu wenig Zuckerstangen.'); return; } addCandy(-6); closePanel(); const v = new THREE.Vector3(0, 0, .4).applyAxisAngle(new THREE.Vector3(0, 1, 0), k.ry); KINO.seat.set(k.cx + v.x, k.y0, k.cz + v.z); KINO.on = true; P.pos.copy(KINO.seat); P.mode = 'ui'; setTimeout(() => { KINO.on = false; P.mode = 'inside'; S.energy = Math.min(100, (S.energy || 0) + 20); needs(); P.cheer = 1; toast('🎬 Der Film ist aus. Super Film! Energie +20', 3000); save(); }, (window.__kinoS || 14) * 1000); player.rotation.y = k.ry + Math.PI; CAM.yaw = k.ry; CAM.dist = 3.5; CAM.pitch = .15; toast('🍿 Licht aus, Film ab!', 2200); }; return; }
   if (id === 'arcade') return arcadeGame();
   const sh = SHOP_ITEMS[id]; if (!sh) return; S.finv = S.finv || {}; S.pets = S.pets || []; S.books = S.books || []; S.fridge = S.fridge || {};
   const own = it => (it[3] === 'p' && S.phone) || (it[3] === 's' && S[it[0]]) || (it[3] === 't' && S.pets.includes(it[0])) || (it[3] === 'b' && S.books.includes(it[0]));
-  const p = panel(`<h2>${MALL.MALL_SHOPS.find(x => x[0] === id)[2]} ${MALL.MALL_SHOPS.find(x => x[0] === id)[1]}</h2><p class="say">${sh.t}</p><div class="shop">${sh.it.map((it, i) => `<button class="buy ${own(it) ? 'on' : ''}" data-i="${i}" ${own(it) ? 'disabled' : ''}>${it[1]} · ${own(it) ? 'hast du' : it[2] + ' 🍬'}${it[3] === 'f' ? '<small>Im Kühlschrank: ' + (S.fridge[it[0]] || 0) + '</small>' : it[3] === 'm' ? '<small>Im Lager: ' + (S.finv[it[0]] || 0) + ' · aufstellen beim Einrichten</small>' : ''}</button>`).join('')}</div>${['supermarkt', 'elektronik', 'sport'].includes(id) ? '<button class="btn ghost" data-steal style="color:#ff8a8a">🤫 Etwas klauen</button>' : ''}<button class="btn ghost" data-close>Fertig</button>`, 'wide');
+  const p = panel(`<h2>${MALL.MALL_SHOPS.find(x => x[0] === original)[2]} ${MALL.MALL_SHOPS.find(x => x[0] === original)[1]}</h2><p class="say">${sh.t}</p><div class="shop">${sh.it.map((it, i) => `<button class="buy ${own(it) ? 'on' : ''}" data-i="${i}" ${own(it) ? 'disabled' : ''}>${it[1]} · ${own(it) ? 'hast du' : it[2] + ' 🍬'}${it[3] === 'f' ? '<small>Im Kühlschrank: ' + (S.fridge[it[0]] || 0) + '</small>' : it[3] === 'm' ? '<small>Lieferung ins Haus oder ins Lager</small>' : ''}</button>`).join('')}</div>${['supermarkt', 'elektronik', 'sport'].includes(id) ? '<button class="btn ghost" data-steal style="color:#ff8a8a">🤫 Etwas klauen</button>' : ''}<button class="btn ghost" data-close>Fertig</button>`, 'wide');
   { const st = p.querySelector('[data-steal]'); if (st) st.onclick = () => breakIn('shop'); }
-  p.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b || b.disabled) return; const it = sh.it[+b.dataset.i]; if (it[3] === 'e') { if (eatNow([it[0], it[1], it[2], it[4] || 0, it[5] || 0, 'Fein!'])) mallShop(id); return; }
+  p.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b || b.disabled) return; const it = sh.it[+b.dataset.i]; if (it[3] === 'e') { if (eatNow([it[0], it[1], it[2], it[4] || 0, it[5] || 0, 'Fein!'])) mallShop(original); return; }
     if (S.candy < it[2]) { toast('Zu wenig Zuckerstangen.'); return; }
     if (it[3] === 't') {
       b.disabled = true;
@@ -2876,16 +3230,16 @@ function mallShop(id) {
       requestAnimationFrame(() => { if (S.pet === it[0]) petRefresh(); });
       return;
     }
+    if (it[3]==='m') return deliveryPurchase(it);
     addCandy(-it[2]); sfx('coin');
     if (it[3] === 'f') { S.fridge[it[0]] = (S.fridge[it[0]] || 0) + 1; toast(it[1] + ' liegt jetzt in deinem Kühlschrank.', 1800); }
-    else if (it[3] === 'm') { S.finv[it[0]] = (S.finv[it[0]] || 0) + 1; toast(it[1] + ' gekauft! Stell es zu Hause beim Einrichten auf.', 2600); }
     else if (it[3] === 'p') { S.phone = 1; sfx('rank'); toast('📱 Du hast jetzt ein Wichtel-Handy! Öffne es mit der 📱-Taste.', 3500); if (typeof phoneBtn === 'function') phoneBtn(); }
     else if (it[3] === 's') { S[it[0]] = 1; sfx('rank'); toast(it[1] + ': sofort an!', 2600); }
     else if (it[3] === 'b') { S.books.push(it[0]); addXP(it[4]); toast(it[0] === 'legende' ? '📜 «Vor 1000 Jahren versteckte König Nordbart seinen Schatz. Sieben Zeichen führen hin. Das erste steht am ältesten Baum des Waldes …»' : '📖 Spannend! +' + it[4] + ' XP', it[0] === 'legende' ? 7000 : 2200); }
 
     else if (it[3] === 'pf') { S.petFoodN = (S.petFoodN || 0) + 5; toast('🍖 5 Portionen Futter gekauft.', 1800); }
     else if (it[3] === 'x') { P.cheer = 1; toast('🩹 Ein Rentier-Pflaster auf die Nase. Sieht lustig aus!', 2200); }
-    hud(); save(); mallShop(id); }); }
+    hud(); save(); mallShop(original); }); }
 function arcadeGame() { if (S.candy < 2) { toast('Ein Spiel kostet 2 🍬.'); return; } addCandy(-2); let score = 0, left = 15, cur = -1;
   const p = panel(`<h2>🕹️ Schneeball-Reflex</h2><p>Tippe so schnell wie möglich auf das leuchtende Feld! <b id="arT">15</b> s · Punkte: <b id="arS">0</b></p><div id="arG" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${[...Array(9)].map((_, i) => `<button class="opt" data-a="${i}" style="height:58px;font-size:1.6rem">·</button>`).join('')}</div>`);
   const next = () => { const bs = [...p.querySelectorAll('[data-a]')]; bs.forEach(b => { b.textContent = '·'; b.style.background = ''; }); cur = Math.floor(Math.random() * 9); bs[cur].textContent = '❄️'; bs[cur].style.background = '#6ad0ff'; };
@@ -2975,10 +3329,10 @@ function updateHouse(dt) {
   if (P.scene === village && inPool(P.pos) && P.mode === 'walk') { player.position.y -= .65; if (!HX.swim) { HX.swim = 1; splash(P.pos); toast('🏊 Platsch! Du schwimmst im Pool.', 1800); } if (P.vel && Math.hypot(P.vel.x, P.vel.z) > 1 && Math.random() < .3) FX.emit(P.pos.clone().setY(P.pos.y + .1), 2, { speed: 1, life: .5, size: .15, color: 0xffffff, grav: 3 }); } else HX.swim = 0; }
 function startHouse(k, loan) { const T = HTYPES[k], cost = houseCost(k); if (S.build) { toast('Es wird schon gebaut!'); return; }
   if (S.candy < cost) { if (!loan) { toast('Zu wenig Zuckerstangen.'); return; } const miss = cost - S.candy; bankTick(); S.bank.loan += Math.ceil(miss * 1.1); addCandy(-S.candy); toast('📄 Kredit für den Bau: ' + miss + ' 🍬. Zurückzahlen bei der Bank: ' + Math.ceil(miss * 1.1) + ' 🍬.', 4200); } else addCandy(-cost);
-  S.build = { kind: k, t0: Date.now(), dur: (window.__buildMs || T.min * 60000) }; sfx('rank'); save(); makeSite(); toast('🚧 Hammer & Söhne fangen an! In ' + T.min + ' min ist dein Haus fertig. Schlaf solange bei einem Kollegen auf dem Sofa.', 5200); }
+  S.build = { kind: k, t0: Date.now(), dur: (window.__buildMs || 60000) }; sfx('rank'); save(); makeSite(); toast('🚧 Hammer & Söhne fangen an! In 1 min ist dein Haus fertig. Schlaf solange bei einem Kollegen auf dem Sofa.', 5200); }
 function houseCost(k) { const cur = HTYPES[S.house || 'normal']; return Math.max(0, HTYPES[k].p - Math.floor(cur.p * .3)); }
 function baufirmaPanel(only) { const cur = S.house || 'normal'; const list = only !== undefined ? [typeof only === 'number' ? HK[only] : only].filter(k => HTYPES[k]) : HK;
-  const p = panel(`<h2>👷 Hammer & Söhne · Baufirma</h2><p class="say">«${S.build ? 'Meine Söhne bauen gerade an deinem Haus. Noch ' + Math.ceil(buildLeft() / 60000) + ' min!' : 'Grüezi! Wir bauen dir jedes Haus, von der Schrottbude bis zur Villa. Dein altes Haus nehmen wir zurück, das gibt 30 % Rabatt.'}»</p><div class="shop">${list.map(k => { const T = HTYPES[k], c = houseCost(k); return `<button class="buy ${k === cur ? 'on' : ''}" data-h="${k}" ${k === cur || S.build ? 'disabled' : ''}>${T.n} · ${k === cur ? 'wohnst du' : c ? c + ' 🍬' : 'gratis'}<small>${T.t} Bauzeit ${T.min} min.</small></button>${k !== cur && !S.build && c > S.candy ? `<button class="buy" data-l="${k}">📄 ${T.n.slice(3)} mit Kredit bauen<small>Dir fehlen ${c - S.candy} 🍬, zurück +10 %</small></button>` : ''}`; }).join('')}
+  const p = panel(`<h2>👷 Hammer & Söhne · Baufirma</h2><p class="say">«${S.build ? 'Meine Söhne bauen gerade an deinem Haus. Noch ' + Math.ceil(buildLeft() / 60000) + ' min!' : 'Grüezi! Wir bauen dir jedes Haus, von der Schrottbude bis zur Villa. Dein altes Haus nehmen wir zurück, das gibt 30 % Rabatt.'}»</p><div class="shop">${list.map(k => { const T = HTYPES[k], c = houseCost(k); return `<button class="buy ${k === cur ? 'on' : ''}" data-h="${k}" ${k === cur || S.build ? 'disabled' : ''}>${T.n} · ${k === cur ? 'wohnst du' : c ? c + ' 🍬' : 'gratis'}<small>${T.t} Bauzeit 1 min.</small></button>${k !== cur && !S.build && c > S.candy ? `<button class="buy" data-l="${k}">📄 ${T.n.slice(3)} mit Kredit bauen<small>Dir fehlen ${c - S.candy} 🍬, zurück +10 %</small></button>` : ''}`; }).join('')}
   <button class="buy" data-bed>🛏️ Sofort ein Bett dazustellen · 20 🍬<small>Kommt gleich in dein Haus</small></button></div><button class="btn ghost" data-close>Tschüss</button>`, 'wide');
   p.addEventListener('click', e => { const h = e.target.closest('[data-h]'), l = e.target.closest('[data-l]'); if (h && !h.disabled) { startHouse(h.dataset.h); baufirmaPanel(only); } if (l) { startHouse(l.dataset.l, true); baufirmaPanel(only); }
     if (e.target.closest('[data-bed]')) { if (S.candy < 20) { toast('Zu wenig Zuckerstangen.'); return; } addCandy(-20); S.furn = S.furn || []; const sz = W.HOUSE_SIZE[S.house] || W.HOUSE_SIZE.normal; S.furn.push({ id: 'bett', x: +(sz[0] - 2).toFixed(1), z: +(1 - (S.furn.filter(f => f.id === 'bett').length * 2.4)).toFixed(1), r: 0 }); sfx('rank'); toast('🛏️ Ein neues Bett steht in deinem Haus!', 2600); save(); } }); }
@@ -3304,6 +3658,8 @@ function frame(now) {
   TRANSPORT.tick(dt, T);
   OUTDOORS.tick(now);
   FRONTIER.tick(now);
+  CITY.tick(now);
+  updateRoadside();
   LIVING.tick(dt, P.mode !== 'title' && P.mode !== 'ui');
   if (S.mayorDown && P.mode !== 'title' && now >= MAYOR_ESTATE.nextCheck) {
     MAYOR_ESTATE.nextCheck = now + 1000;
@@ -3335,7 +3691,7 @@ function frame(now) {
     if (kakaoT > 0 && P.mode !== 'mission') sp *= 1.45;
     if (!S.cozy && (S.food < 15 || S.energy < 15)) sp *= .75;
     sp *= LIVING.pace();
-    if (S.shoes) sp *= 1.15; if (S.pw && S.pw.turbo && P.scene === village) sp *= 1.6; if (POW.riesT > 0) sp *= 1.5; if (S.skates && P.scene === village && W.onIce(P.pos.x, P.pos.z)) sp *= 2; if (S.ski && P.scene === village && Math.hypot(P.pos.x, P.pos.z) > 75) sp *= 1.25;
+    if (S.shoes) sp *= 1.15; if (S.pw && S.pw.turbo && P.scene === village) sp *= 1.6; if (POW.riesT > 0) sp *= 1.5; if (S.skates && P.scene === village && W.onIce(P.pos.x, P.pos.z)) sp *= 2; if (S.ski && P.scene === village && Math.hypot(P.pos.x, P.pos.z) > 75) sp *= S.skiJet ? 1.6 : 1.25;
     sp *= speedMul();
     if (inVillage && (WX.kind === 'sturm' || KAT.on?.k === 'sturm')) sp *= .82;
     if (P.mode === 'mission') sp *= 1.6;
@@ -3964,6 +4320,50 @@ function makeFurn(id) {
 const FU = { on: false, item: null, ghost: null, r: 0, ok: false, objs: [] };
 function homeIn() { return P.mode === 'inside' && IN && IN.door && IN.door.id === 'home'; }
 function placeFurnAll() { if (!homeIn()) return; FU.objs.forEach(o => IN.scene.remove(o)); FU.objs = []; for (const f of (S.furn || [])) { const m = makeFurn(f.id); m.position.set(f.x, 0, f.z); m.rotation.y = f.r; IN.scene.add(m); FU.objs.push(m); } }
+function deliveryPurchase(item) {
+  const [id,label,price]=item;
+  if(!FURN.some(f=>f.id===id))return toast('Für dieses Möbel gibt es noch keinen Lieferplatz.');
+  const destinations=[['stock','Ins Lager']];
+  if(S.house&&!['none','ruine'].includes(S.house))destinations.push(['home','Ins Wohnhaus']);
+  if(S.mayorDown)destinations.push(['buergerpalast','In die Palastlounge'],['palace_wing_familie','In den Familienflügel']);
+  const p=panel(`<h2>${label}</h2><p>${formatCandy(price)} 🍬 · Wohin soll die Lieferung?</p><div class="shop">${destinations.map(([key,name])=>`<button class="buy" data-place="${key}">${name}</button>`).join('')}</div><button class="btn ghost" data-close>Abbrechen</button>`);
+  p.addEventListener('click',e=>{
+    const key=e.target.closest('[data-place]')?.dataset.place;
+    if(!key || S.candy<price)return;
+    if(key==='stock'){
+      S.finv ||= {};S.finv[id]=(S.finv[id]||0)+1;
+    } else {
+      const list=(S.homeDeliveries ||= {})[key] ||= [];
+      if(list.length>=5)return toast('In diesem Raum sind alle fünf Lieferplätze belegt.');
+      list.push(id);
+      if(IN?.door.id===key)installDeliveredObjects(IN);
+    }
+    addCandy(-price);closePanel();toast('📦 '+label+' wurde geliefert.');
+  });
+}
+function installDeliveredObjects(space) {
+  for(const obj of space.deliveryModels||[])space.scene.remove(obj);
+  space.deliveryModels=[];
+  const list=S.homeDeliveries?.[space.door.id]||[];
+  for(const [index,id] of list.entries()){
+    const item=FURN.find(f=>f.id===id);
+    if(!item)continue;
+    const width=space.W-1.5,depth=space.D-2;
+    const category=['tv','konsole','lautsprecher'].includes(id)?'media':['bett','kinderbett'].includes(id)?'sleep':'lounge';
+    const sign=category==='media'?1:-1;
+    const candidates=[];
+    for(let row=0;row<6;row++)for(const x of [sign*width,-sign*width,sign*width*.65,-sign*width*.65]){
+      const z=(category==='sleep'?-depth:0)+(row%2?-1:1)*(Math.floor(row/2)+1)*1.4;
+      if(Math.abs(z)<=depth)candidates.push({x,z});
+    }
+    const pos=candidates.find(p=>!space.colliders.some(c=>Math.abs(p.x-c.x)<c.hw+item.r*.85&&Math.abs(p.z-c.z)<c.hd+item.r*.85)
+      && !space.deliveryModels.some(o=>Math.hypot(p.x-o.position.x,p.z-o.position.z)<item.r+1)
+      && !(space.door.id==='home' && (S.furn||[]).some(f=>Math.hypot(p.x-f.x,p.z-f.z)<item.r+1)));
+    if(!pos)continue;
+    const model=makeFurn(id);model.position.set(pos.x,0,pos.z);model.rotation.y=pos.x>0?-Math.PI/2:Math.PI/2;
+    model.userData.delivery=index;space.scene.add(model);space.deliveryModels.push(model);
+  }
+}
 function furnMenu() {
   S.finv = S.finv || {}; S.furn = S.furn || [];
   panel(`<h2>🛋️ Haus einrichten</h2><p style="opacity:.85">Kauf Möbel und stell sie in dein Wichtelhaus. Du hast ${S.candy} 🍬.</p><div class="rlist">${FURN.map(f => `<button class="btn ${S.candy < f.p ? 'off' : ''}" data-f="${f.id}">${f.n}<br><small>${f.p} 🍬</small></button>`).join('')}</div><button class="btn ghost" id="fuRemove">🧹 Nächstes Möbel wegräumen (Geld zurück)</button><button class="btn ghost" data-close>Zu</button>`);
@@ -4465,6 +4865,11 @@ function openMayorResidence() {
     expansionBox(room.scene, gold, 0, 1.6, -room.D + .4, 2.8, 3.2, .36);
     room.spots.push({ pos: new THREE.Vector3(0, 0, -room.D + 1.45), label: '📚 Das alte Bücherregal untersuchen', act: 'lifeAction', fn: () => LOST.startAtPalace() });
     room.spots.push({ pos: new THREE.Vector3(3.8, 0, 2.7), label: '🏡 Dein Palastleben', act: 'lifeAction', fn: () => LIVING.overview() });
+    for(const [x,label,layout,id] of [[-4,'Musik- und Festflügel','feiersaal','fest'],[4,'Galerieflügel','galerie','galerie'],[0,'Privater Familienflügel','chalet','familie']]) {
+      const z=-room.D+3.5;
+      room.spots.push({pos:new THREE.Vector3(x,0,z),label:'🚪 '+label,act:'lifeAction',
+        fn:()=>FRONTIER.estateRoom({...door,id:'palace_wing_'+id,name:label},S.palaceWings?.[id]||layout,true,id==='familie'?familyPanel:null)});
+    }
     ROOMS[door.id] = room;
   }
   enterBuilding(door);
@@ -4511,18 +4916,38 @@ function refreshMayorSite(site) {
   village.add(site.mesh);
 }
 
+function wingPlanner() {
+  const wings=[['fest','Westflügel','feiersaal'],['galerie','Ostflügel','galerie'],['familie','Privatflügel','chalet']];
+  const themes=[['feiersaal','Festsaal'],['spa','Spa'],['galerie','Galerie'],['bibliothek','Bibliothek'],['villa','Kaminlounge'],['chalet','Wohnsuite'],['atelier','Atelier']];
+  const p=panel(`<h2>🏰 Palastflügel planen</h2><p>Wähle die Einrichtung pro Flügel. Der Umbau kostet je 30’000 🍬.</p>${wings.map(([id,label,initial])=>`<p><label>${label} <select data-wing="${id}">${themes.map(([value,name])=>`<option value="${value}" ${(S.palaceWings?.[id]||initial)===value?'selected':''}>${name}</option>`).join('')}</select></label></p>`).join('')}<button class="btn" data-wing-pay="private">Privat bezahlen</button><button class="btn ghost" data-wing-pay="public">Aus Gemeindekasse</button><button class="btn ghost" data-close>Zu</button>`);
+  p.addEventListener('click',e=>{
+    const source=e.target.closest('[data-wing-pay]')?.dataset.wingPay;
+    if(!source)return;
+    const updates=wings.flatMap(([id,,initial])=>{
+      const value=p.querySelector('[data-wing="'+id+'"]').value;
+      return value===(S.palaceWings?.[id]||initial)?[]:[[id,value]];
+    });
+    if(!updates.length)return toast('Wähle zuerst eine andere Einrichtung.');
+    const cost=updates.length*30000;
+    if(source==='public'?!COUNCIL.spendForBuilding(cost):S.candy<cost)return toast('Die gewählte Kasse reicht dafür nicht.');
+    Object.assign(S.palaceWings ||= {},Object.fromEntries(updates));
+    if(source==='public')save();else addCandy(-cost);
+    closePanel();toast('🏰 Die gewählten Flügel sind eingerichtet.');
+  });
+}
 function mayorEstatePanel() {
   if (!S.mayorDown) return;
   payMayorSalary();
   const door = MAYOR_ESTATE.door;
   const nearPalace = P.scene === village && P.pos.distanceToSquared(door.pos) < 34 ** 2;
-  const p = panel(`<h2>👑 Bürgermeisterbüro</h2><p class="say">Der Palast und das Gelände gehören dir. Dein Lohn beträgt 10’000 Zuckerstangen pro Kalendertag.</p><div class="shop"><button class="buy" data-council>🏛️ Gemeindekasse, Bauten und Dorfduelle</button><button class="buy" data-mega>🏗️ Grossprojekte und Baukasse</button>${nearPalace ? '<button class="buy" data-residence>🏰 Meinen Palast betreten</button>' : ''}${MAYOR_ESTATE.sites.map((site, i) => {
+  const p = panel(`<h2>👑 Bürgermeisterbüro</h2><p class="say">Der Palast und das Gelände gehören dir. Dein Lohn beträgt 10’000 Zuckerstangen pro Kalendertag.</p><div class="shop"><button class="buy" data-council>🏛️ Gemeindekasse, Bauten und Dorfduelle</button><button class="buy" data-mega>🏗️ Grossprojekte und Baukasse</button><button class="buy" data-wings>🏰 Palastflügel planen</button>${nearPalace ? '<button class="buy" data-residence>🏰 Meinen Palast betreten</button>' : ''}${MAYOR_ESTATE.sites.map((site, i) => {
     const order = S.mayorBuilds?.[site.id];
     const status = !order ? 'Freier Bauplatz' : MAYOR_BUILDINGS[order.kind].name + (order.readyAt > Date.now() ? ' · im Bau' : ' · fertig');
     return `<button class="buy" data-ms="${i}">${site.name}<small>${status}</small></button>`;
   }).join('')}</div><button class="btn ghost" data-close>Schliessen</button>`, 'wide');
   p.querySelector('[data-council]').onclick = COUNCIL.overview;
   p.querySelector('[data-mega]').onclick = FRONTIER.projectPanel;
+  p.querySelector('[data-wings]').onclick = wingPlanner;
   p.querySelector('[data-residence]')?.addEventListener('click', () => { closePanel(); openMayorResidence(); });
   p.addEventListener('click', event => {
     const button = event.target.closest('[data-ms]');
@@ -4530,13 +4955,14 @@ function mayorEstatePanel() {
   });
 }
 
-function mayorSitePanel(site) {
+function mayorSitePanel(site, civicFunding = false) {
   const order = S.mayorBuilds?.[site.id];
   const building = order && MAYOR_BUILDINGS[order.kind];
   const remaining = order ? Math.max(0, Math.ceil((order.readyAt - Date.now()) / 1000)) : 0;
   const canEnter = !remaining && site.door && P.scene === village && P.pos.distanceToSquared(site.marker) < 4 ** 2;
-  const p = panel(`<h2>🔨 ${site.name}</h2>${building ? `<p>${building.name} · ${remaining ? 'noch etwa ' + remaining + ' s' : 'fertig'}</p>${canEnter ? '<button class="btn" data-enter>🚪 Gebäude betreten</button>' : ''}<button class="btn ghost" data-remove>${remaining ? 'Auftrag abbrechen' : 'Gebäude abreissen'}</button>` : `<div class="shop">${Object.entries(MAYOR_BUILDINGS).map(([kind, item]) => `<button class="buy" data-order="${kind}">${item.name} · ${formatCandy(item.cost)} 🍬<small>Bauzeit ${item.time} s</small></button>`).join('')}</div>`}<button class="btn ghost" data-return>Zum Bürgermeisterbüro</button>`, 'wide');
+  const p = panel(`<h2>🔨 ${site.name}</h2>${building ? `<p>${building.name} · ${remaining ? 'noch etwa ' + remaining + ' s' : 'fertig'}</p>${canEnter ? '<button class="btn" data-enter>🚪 Gebäude betreten</button>' : ''}<button class="btn ghost" data-remove>${remaining ? 'Auftrag abbrechen' : 'Gebäude abreissen'}</button>` : `<div class="shop">${Object.entries(MAYOR_BUILDINGS).map(([kind, item]) => `<button class="buy" data-order="${kind}">${item.name} · ${formatCandy(item.cost)} 🍬<small>Bauzeit ${item.time} s · ${civicFunding ? 'Gemeindekasse' : 'Privatkonto'}</small></button>`).join('')}</div><button class="btn ghost" data-funding>${civicFunding ? 'Privatkonto wählen' : 'Aus Gemeindekasse bezahlen'}</button>`}<button class="btn ghost" data-return>Zum Bürgermeisterbüro</button>`, 'wide');
   p.querySelector('[data-return]').onclick = mayorEstatePanel;
+  p.querySelector('[data-funding]')?.addEventListener('click',()=>mayorSitePanel(site,!civicFunding));
   p.querySelector('[data-enter]')?.addEventListener('click', () => {
     closePanel();
     if (P.mode === 'walk' && site.door) FRONTIER.estateRoom(site.door, order.kind);
@@ -4555,10 +4981,10 @@ function mayorSitePanel(site) {
     const kind = event.target.closest('[data-order]')?.dataset.order;
     if (!kind || S.mayorBuilds?.[site.id]) return;
     const item = MAYOR_BUILDINGS[kind];
-    if (S.candy < item.cost) return toast('Zu wenig Zuckerstangen.');
+    if (civicFunding ? !COUNCIL.spendForBuilding(item.cost) : S.candy < item.cost) return toast('Zu wenig Zuckerstangen.');
     S.mayorBuilds ||= {};
     S.mayorBuilds[site.id] = { kind, readyAt: Date.now() + item.time * 1000 };
-    addCandy(-item.cost);
+    if (civicFunding) save(); else addCandy(-item.cost);
     refreshMayorSite(site);
     mayorSitePanel(site);
   });
@@ -5245,7 +5671,8 @@ const COUNCIL = installCouncil({
   addCollider: c => colliders.push(c), lod, moveTo: expansionTeleport,
   isWalking: () => P.scene === village && P.mode === 'walk', playerPosition: () => P.pos, isOutside: () => P.scene === village, museum: MYSTERIES.museum, fireworks,
   playDuel: (d, done) => { const angle = d.a - 1.72; sbStart(new THREE.Vector3(d.x + 51 * Math.cos(angle), 0, d.z + 51 * Math.sin(angle)), done); },
-  townhall: () => { const pos = doorPos('rathaus'); return glacierPoint(pos.x + 4.3, pos.z + 1.1); }
+  townhall: () => { const pos = doorPos('rathaus'); return glacierPoint(pos.x + 4.3, pos.z + 1.1); },
+  food: foodPanel, iceGame: hockey, parkRide: (pos,done)=>TRANSPORT.carousel(pos,done)
 });
 
 const newNeighbours = [];
@@ -5295,6 +5722,7 @@ function openCustomLifeRoom(door, layout, nested) {
       layout.door = door; layout.scene.environment = ENV;
       layout.scene.add(player);
       IN = layout; P.scene = layout.scene; P.mode = 'inside'; CAM.dist = 4.2;
+      installDeliveredObjects(IN);
       expansionTeleport(layout.spawn, 0);
       FX.move(layout.scene);
     });
@@ -5309,7 +5737,7 @@ const LOST = installLostVillage({
   makeBuilding: MD.makeBuilding, museum: MYSTERIES.museum, lod, palaceDoor: () => MAYOR_ESTATE.door
 });
 const TRANSPORT = installTransport({
-  S, world: village, villages: W.DORFER, harbor: W.HARBOR, point: glacierPoint, lod, add: expansionBox,
+  S, world: village, radius: W.WORLD_RADIUS, villages: W.DORFER, harbor: W.HARBOR, point: glacierPoint, lod, add: expansionBox,
   panel, close: closePanel, save, toast, cash: addCandy, room: openLifeRoom, position: () => P.pos,
   setPlayer: (pos, yaw) => { P.pos.copy(pos); player.position.copy(pos); player.rotation.y = yaw; },
   beginMode: () => { P.mode = 'lifeTransport'; P.vel.set(0, 0, 0); player.visible = false; if (PET.m) PET.m.visible = false; $('#btnD').classList.add('on'); },
@@ -5324,13 +5752,23 @@ const OUTDOORS = installOutdoors({
   lod, buildHouse: MD.makeBuilding, collider: object => colliders.push(object), needs
 });
 
+const CITY = installCity({
+  S,world:village,point:glacierPoint,add:expansionBox,sign:signTex,collider:object=>colliders.push(object),
+  room:openCustomLifeRoom,panel,close:closePanel,save,cash:addCandy,record:LIVING.record,position:()=>P.pos,
+  move:expansionTeleport,walking:()=>P.scene===village&&P.mode==='walk',outside:()=>P.scene===village&&P.mode!=='title',
+  inside:()=>P.mode==='inside',tell:toast,leave:exitBuilding,spend:COUNCIL.spendForBuilding,
+  siteClear:pos=>!colliders.some(c=>Math.abs(pos.x-c.x)<c.hw+6 && Math.abs(pos.z-c.z)<c.hd+6),home:()=>glacierPoint(0,120),person:MD.makeWichtel,hour:gameHour,aircraft:TRANSPORT.flightShop,
+  shop:kind=>({furniture:()=>mallShop('furnitureNew'),hotel:foodPanel,workshop:garageCatalog,fashion:()=>kleiderPanel(false),tech:()=>mallShop('elektronik'),cafe:foodPanel})[kind]()
+});
+
 const FRONTIER = installFrontiers({
   S, areas: W.FRONTIERS, radius: W.WORLD_RADIUS, height: W.H, world: village, point: glacierPoint, add: expansionBox, sign: signTex,
   collider: object => colliders.push(object), panel, close: closePanel, save, cash: addCandy, record: LIVING.record, move: expansionTeleport,
   position: () => P.pos, outside: () => P.scene === village && P.mode !== 'title',
   canTravel: () => P.scene === village && P.mode === 'walk',
   onCourse: () => P.scene === village && ['walk','veh'].includes(P.mode),
-  room: openCustomLifeRoom, hour: gameHour, base: glacierPoint(0,120), toast,
+  room: openCustomLifeRoom, furnishFamily, hour: gameHour, base: glacierPoint(0,120), toast,
+  city: CITY.explorer,
   night: () => { dayT = .751; S.dayT = dayT; save(); }
 });
 
@@ -5343,4 +5781,4 @@ buildGlacier();
 LOST.initGate();
 TRANSPORT.build();
 OUTDOORS.setup();
-if (QP.has('qa')) window.__winter = { BOMMEL_TOWER, SKIPASS, HUNTS, huntNear, expansionNear, addHomeRooms, ascendTower, towerHit, updateTowerFight, startSkiPass, updateSkiPass, updateRasmus, WINTER_PLOTS, winterPlotPanel, openVault, updateVaultMain, mallShop, petCat, GLACIER, relicLock, towerRelayHit, towerDamage, MAYOR_ESTATE, payMayorSalary, mayorSitePanel, openMayorResidence, RESCUE, rescuePanel, rescueStep, DAILY_CHEST, dailyChestNear, readHuntClue, expansionTarget, COUNCIL, MYSTERIES, LIVING, LOST, TRANSPORT, OUTDOORS, FRONTIER, saveProfilesPanel, lifeSettings, spotAct };
+if (QP.has('qa')) window.__winter = { CITY, tuneCar, garageCatalog, garageDestination, deliveryPurchase, wingPlanner, AUTO_HALLS, openAutoHall, autoBuy, roadHealth, roadHP, updateRoadside, roadsidePanel, BOMMEL_TOWER, SKIPASS, HUNTS, huntNear, expansionNear, addHomeRooms, ascendTower, towerHit, updateTowerFight, startSkiPass, updateSkiPass, updateRasmus, WINTER_PLOTS, winterPlotPanel, openVault, updateVaultMain, mallShop, petCat, GLACIER, relicLock, towerRelayHit, towerDamage, MAYOR_ESTATE, payMayorSalary, mayorSitePanel, openMayorResidence, RESCUE, rescuePanel, rescueStep, DAILY_CHEST, dailyChestNear, readHuntClue, expansionTarget, COUNCIL, MYSTERIES, LIVING, LOST, TRANSPORT, OUTDOORS, FRONTIER, saveProfilesPanel, lifeSettings, spotAct };
