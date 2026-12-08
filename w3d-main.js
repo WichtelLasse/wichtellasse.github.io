@@ -13,6 +13,7 @@ import { installCouncil } from './w3d-council.js?v=91';
 import { installLife } from './w3d-life.js?v=91';
 import { installLostVillage } from './w3d-lost-village.js?v=91';
 import { installTransport } from './w3d-transport.js?v=91';
+import { installOutdoors } from './w3d-outdoors.js?v=92';
 
 const $ = s => document.querySelector(s);
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -473,7 +474,7 @@ let near = null;
 function findNear() {
   if (P.mode === 'walk') {
     { const qn = questNpc(); let best = null, bd = 2.6; for (const n of npcs) { const dd = n.m.position.distanceTo(P.pos) - (n.d.n === qn ? 1.2 : 0); if (n.m.visible !== false && dd < bd) { bd = dd; best = n; } } if (best) return { t: 'npc', n: best, label: (best.d.n === qn ? '💬 ' : '') + 'Mit ' + best.d.n + ' reden' }; }
-    { const e = LOST.near(P.pos) || TRANSPORT.near(P.pos) || LIVING.near(P.pos) || dailyChestNear() || MYSTERIES.near(P.pos) || COUNCIL.near(P.pos) || expansionNear() || huntNear() || treasureNear() || gangNear() || gondelNear() || fwNear() || champNear() || vehNear() || clubNear() || castingNear() || jobNear() || boardNear() || petNear() || showNear() || dorfNear() || treasureNear() || palaceNear() || gangNear() || clueNear() || houseSpotNear() || exploreNear() || sledNear() || snowmanNear() || skateNear() || catNear(); if (e) return e; }
+    { const e = OUTDOORS.near(P.pos) || LOST.near(P.pos) || TRANSPORT.near(P.pos) || LIVING.near(P.pos) || dailyChestNear() || MYSTERIES.near(P.pos) || COUNCIL.near(P.pos) || expansionNear() || huntNear() || treasureNear() || gangNear() || gondelNear() || fwNear() || champNear() || vehNear() || clubNear() || castingNear() || jobNear() || boardNear() || petNear() || showNear() || dorfNear() || treasureNear() || palaceNear() || gangNear() || clueNear() || houseSpotNear() || exploreNear() || sledNear() || snowmanNear() || skateNear() || catNear(); if (e) return e; }
     for (const d of V.doors) if (d.job && P.pos.distanceTo(d.pos) < 3.2) return { t: 'door', d, label: INSIDE_JOB[d.id] ? d.name + ' betreten' : (JOBLABEL[d.job] ? d.name + ': ' + JOBLABEL[d.job] : d.name) };
     { let bd = null, bdd = 2.4; for (const d of V.doors) if (!d.job && /^[nh]x?\d/.test(d.id)) { const dd = P.pos.distanceTo(d.pos); if (dd < bdd) { bdd = dd; bd = d; } } if (bd) { const od = NPCS.find(x => x.home === bd.id && !x.stay); return { t: 'visit', d: bd, od, label: od ? '🚪 Bei ' + od.n + ' klopfen' : '🚪 Leeres Haus anschauen' }; } }
     if (S.mobWreck && (Math.hypot(P.pos.x - W.PAD.x, P.pos.z - W.PAD.z) < 5.5 || Math.hypot(P.pos.x - mobil.position.x, P.pos.z - mobil.position.z) < 4.5)) return { t: 'repair', label: '🔧 Wichtelmobil reparieren lassen (20 🍬)' };
@@ -2511,9 +2512,9 @@ buildGondel(); setTimeout(fwBtn, 800);
 
 // ================= Übersicht: ein Menü-Knopf statt vieler =================
 function quickBtn() { if ($('#quickBtn')) return; const b = document.createElement('button'); b.id = 'quickBtn'; b.className = 'card icon'; b.textContent = '⭐'; b.setAttribute('aria-label', 'Mehr'); b.style.cssText = 'position:fixed;right:14px;bottom:150px;z-index:25;width:54px;height:54px;border-radius:50%;font-size:1.5rem'; document.body.appendChild(b); b.onclick = quickMenu; }
-function quickMenu() { if (P.mode === 'ui') return; const it = [['map', '🗺️ Karte'], ['schatz', '📜 Schatzbuch'], ['leben', '🏡 Wichtelleben'], ['einst', '⚙️ Einstellungen'], ['st', '💾 Spielstände'], ['ideen', '🧭 Was kann ich machen?']]; if (S.mayorDown) it.push(['mayor', '👑 Bürgermeisterbüro']); if (S.phone) it.push(['phone', '📱 Handy']); if (S.pw && POWERS.some(w => w[4] && S.pw[w[0]])) it.push(['pow', '⚡ Superkräfte']); if (Object.values(S.fw || {}).some(n => n > 0)) it.push(['fw', '🎆 Feuerwerk zünden']); if (S.pet) it.push(['pet', '🐾 Haustier-Fähigkeit']); it.push(['zeit', '⏩ Zeit vorspulen'], ['ach', '🏆 Erfolge'], ['save', '💾 Spielstand sichern'], ['restart', '🔄 Neues Spiel beginnen'], ['voices', '🗣️ Stimmen ' + (S.voices ? 'ausschalten' : 'einschalten')]);
+function quickMenu() { if (P.mode === 'ui') return; const it = [['map', '🗺️ Karte'], ['schatz', '📜 Schatzbuch'], ['leben', '🏡 Wichtelleben'], ['wandern', '🏔️ Draussen unterwegs'], ['einst', '⚙️ Einstellungen'], ['st', '💾 Spielstände'], ['ideen', '🧭 Was kann ich machen?']]; if (S.mayorDown) it.push(['mayor', '👑 Bürgermeisterbüro']); if (S.phone) it.push(['phone', '📱 Handy']); if (S.pw && POWERS.some(w => w[4] && S.pw[w[0]])) it.push(['pow', '⚡ Superkräfte']); if (Object.values(S.fw || {}).some(n => n > 0)) it.push(['fw', '🎆 Feuerwerk zünden']); if (S.pet) it.push(['pet', '🐾 Haustier-Fähigkeit']); it.push(['zeit', '⏩ Zeit vorspulen'], ['ach', '🏆 Erfolge'], ['save', '💾 Spielstand sichern'], ['restart', '🔄 Neues Spiel beginnen'], ['voices', '🗣️ Stimmen ' + (S.voices ? 'ausschalten' : 'einschalten')]);
   const p = panel(`<h2>⭐ Menü</h2><div class="shop">${it.map(([k, n]) => `<button class="buy" data-q="${k}">${n}</button>`).join('')}</div><button class="btn ghost" data-close>Zu</button>`);
-  p.addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; const k = b.dataset.q; if (k !== 'ideen' && k !== 'ach' && k !== 'phone' && k !== 'pow' && k !== 'zeit') closePanel(); ({ zeit: timePanel, map: () => toggleMap(), schatz: huntPanel, leben: LIVING.overview, einst: lifeSettings, st: saveProfilesPanel, ideen: ideasPanel, phone: () => { closePanel(); phoneOpen(); }, pow: () => { closePanel(); powMenu(); }, fw: fwLaunch, pet: petSkill, ach: achPanel, save: exportSave, restart: () => saveChangePanel(false), mayor: mayorEstatePanel, voices: toggleVoices })[k](); }); }
+  p.addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; const k = b.dataset.q; if (k !== 'ideen' && k !== 'ach' && k !== 'phone' && k !== 'pow' && k !== 'zeit') closePanel(); ({ zeit: timePanel, map: () => toggleMap(), schatz: huntPanel, leben: LIVING.overview, wandern: OUTDOORS.overview, einst: lifeSettings, st: saveProfilesPanel, ideen: ideasPanel, phone: () => { closePanel(); phoneOpen(); }, pow: () => { closePanel(); powMenu(); }, fw: fwLaunch, pet: petSkill, ach: achPanel, save: exportSave, restart: () => saveChangePanel(false), mayor: mayorEstatePanel, voices: toggleVoices })[k](); }); }
 function timePanel() { const p = panel(`<h2>⏩ Zeit vorspulen</h2><p>Jetzt ist es ${String(Math.floor(gameHour())).padStart(2, '0')}:${String(Math.floor(gameHour() % 1 * 60)).padStart(2, '0')} Uhr.</p><div class="shop">${[[7, '🌅 Morgen (7:00)'], [12, '☀️ Mittag (12:00)'], [17, '🌇 Abend (17:00)'], [22, '🌙 Nacht (22:00)'], [1, '🌌 Mitternacht (1:00)']].map(([h, n]) => `<button class="buy" data-h="${h}">${n}</button>`).join('')}</div><button class="btn ghost" data-close>Zu</button>`);
   p.addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (!b) return; const h = +b.dataset.h; closePanel(); fade(() => { dayT = (((h - 6) % 24 + 24) % 24) / 24 + .001; S.dayT = dayT; }); toast('⏩ Die Zeit fliegt … jetzt ist es ' + h + ':00 Uhr.', 2500); save(); }); }
 function exportSave() { const blob = new Blob([JSON.stringify(S)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'wichtel3d-spielstand-' + today() + '.json'; a.click(); toast('💾 Spielstand als Datei gespeichert.', 2500); }
@@ -2532,7 +2533,7 @@ function ideas() { const L = [], add = (ok, t) => { if (ok) L.push(t); };
 function ideasPanel() { const L = ideas(); panel(`<h2>🧭 Was kann ich machen?</h2><p style="line-height:1.6">${L.length ? L.join('<br>') : 'Du hast fast alles geschafft! 🎉'}</p><button class="btn" data-close>Los!</button>`); }
 // ================= Grosse Weltkarte =================
 let MAPZ = 0;
-const MAPPLACES = () => [[NEU.mall, '🏬 Nordstern'], [NEU.bank, '🏦 Bank'], [NEU.polizei, '🚓 Polizei'], [NEU.juwelier, '💎 Juwelier'], [new THREE.Vector3(86, 0, 138), '👷 Baufirma'], [new THREE.Vector3(-36, 0, 162), '🎯 Waffen'], [PALACE, '🎩 Palast'], [SCHATZHAUS, '🗺️ Schatzsucher'], [GONDEL.a, '🚡 Seilbahn'], [GONDEL.b, '🏔️ Gipfel'], [JOB.board, '💼 Jobs'], [TREAS.oldTree, '🌲 Riesentanne'], ...W.DORFER.map(d => [new THREE.Vector3(d.x, 0, d.z), '🏘️ ' + d.n]), [SKIPASS.start, '⛷️ Skigebiet'], ...LIVING.map(), ...LOST.map(), ...TRANSPORT.map(), ...COUNCIL.map(), ...GLACIER_LANDMARKS.map(site => [glacierPoint(site.x, site.z), site.name]), ...WINTER_PLOTS.map(p => [p.sign.position, S.winterPlots?.[p.id] ? '🏡' : '▫']), ...(S.hideKnown ? [[HIDEOUT, '🦹 Versteck']] : []), ...ESTATES.filter(e => (S.estates || []).includes(e.id)).map(e => [new THREE.Vector3(e.x, 0, e.z), '🏡 Dein Haus'])];
+const MAPPLACES = () => [[NEU.mall, '🏬 Nordstern'], [NEU.bank, '🏦 Bank'], [NEU.polizei, '🚓 Polizei'], [NEU.juwelier, '💎 Juwelier'], [new THREE.Vector3(86, 0, 138), '👷 Baufirma'], [new THREE.Vector3(-36, 0, 162), '🎯 Waffen'], [PALACE, '🎩 Palast'], [SCHATZHAUS, '🗺️ Schatzsucher'], [GONDEL.a, '🚡 Seilbahn'], [GONDEL.b, '🏔️ Gipfel'], [JOB.board, '💼 Jobs'], [TREAS.oldTree, '🌲 Riesentanne'], ...W.DORFER.map(d => [new THREE.Vector3(d.x, 0, d.z), '🏘️ ' + d.n]), [SKIPASS.start, '⛷️ Skigebiet'], ...LIVING.map(), ...OUTDOORS.map(), ...LOST.map(), ...TRANSPORT.map(), ...COUNCIL.map(), ...GLACIER_LANDMARKS.map(site => [glacierPoint(site.x, site.z), site.name]), ...WINTER_PLOTS.map(p => [p.sign.position, S.winterPlots?.[p.id] ? '🏡' : '▫']), ...(S.hideKnown ? [[HIDEOUT, '🦹 Versteck']] : []), ...ESTATES.filter(e => (S.estates || []).includes(e.id)).map(e => [new THREE.Vector3(e.x, 0, e.z), '🏡 Dein Haus'])];
 const MAP_FILTERS = [['towns', 'Dörfer und Rathaus'], ['travel', 'Verkehr und Freizeit'], ['services', 'Läden und Gebäude'], ['secrets', 'Schätze und Spuren']];
 function mapFilters() {
   const prefs = S.mapFilters ||= {};
@@ -3266,6 +3267,7 @@ function frame(now) {
   const dt = Math.min(QP.has('qa') && window.__dtmax ? window.__dtmax : .05, (now - last) / 1000); last = now; T += dt; try { pollPad(dt); } catch (e) { }
   COUNCIL.tick(now, P.mode !== 'title');
   TRANSPORT.tick(dt, T);
+  OUTDOORS.tick(now);
   LIVING.tick(dt, P.mode !== 'title' && P.mode !== 'ui');
   if (S.mayorDown && P.mode !== 'title' && now >= MAYOR_ESTATE.nextCheck) {
     MAYOR_ESTATE.nextCheck = now + 1000;
@@ -3445,7 +3447,7 @@ function frame(now) {
   actionPressed = false; jumpPressed = false;
   // Kompass zum Ziel
   let tt = P.mode === 'walk' || P.mode === 'fly' ? tutTarget() : null; const cmp = $('#compass');
-  if (P.mode === 'walk' || P.mode === 'fly') tt = expansionTarget() || LOST.target() || TRANSPORT.target() || LIVING.target() || tt;
+  if (P.mode === 'walk' || P.mode === 'fly') tt = expansionTarget() || LOST.target() || TRANSPORT.target() || OUTDOORS.target() || LIVING.target() || tt;
   if (P.mode === 'lifeTransport') tt = TRANSPORT.target();
   if (P.mode === 'mission' && MS.kh) { let best = null, bd = 1e9; for (const k of MS.todo) if (!MS.done.includes(k)) { const sp = MS.kh.spots[k], d = Math.hypot(sp.pos.x - P.pos.x, sp.pos.z - P.pos.z); if (d < bd) { bd = d; best = { txt: sp.name, pos: sp.pos }; } } tt = best || { txt: 'Zurück zur Wichteltür', pos: MS.kh.exit }; for (const k in MS.marks) MS.marks[k].material.opacity = .5 + Math.sin(T * 4) * .35; }
   if (P.mode === 'town' && TOWN && TOWN.houses && TOWN.houses.length) { let best = null, bd = 1e9, any = null, ad = 1e9; for (const h of TOWN.houses) { const d = Math.hypot(h.pos.x - P.pos.x, h.pos.z - P.pos.z); if (d < ad) { ad = d; any = h; } if (!h.done && d < bd) { bd = d; best = h; } } const h = best || any; if (h) tt = { txt: '🏠 Kinderhaus' + (h.name ? ': ' + h.name : ''), pos: h.pos }; }
@@ -5258,6 +5260,12 @@ const TRANSPORT = installTransport({
   weather: () => WX, hour: gameHour, today, helicopter: makeHeli, journal: LIVING.record, inWorld: () => P.scene === village
 });
 
+const OUTDOORS = installOutdoors({
+  S, world: village, place: glacierPoint, add: expansionBox, panel, save, close: closePanel, cash: addCandy, xp: addXP, toast,
+  sign: signTex, today, note: LIVING.record, sleep: sleepLong, move: expansionTeleport, getPos: () => P.pos, outside: () => P.scene === village,
+  lod, buildHouse: MD.makeBuilding, collider: object => colliders.push(object), needs
+});
+
 buildBommelTower();
 openMayorEstate();
 buildSkiPass();
@@ -5266,4 +5274,5 @@ buildWinterPlots();
 buildGlacier();
 LOST.initGate();
 TRANSPORT.build();
-if (QP.has('qa')) window.__winter = { BOMMEL_TOWER, SKIPASS, HUNTS, huntNear, expansionNear, addHomeRooms, ascendTower, towerHit, updateTowerFight, startSkiPass, updateSkiPass, updateRasmus, WINTER_PLOTS, winterPlotPanel, openVault, updateVaultMain, mallShop, petCat, GLACIER, relicLock, towerRelayHit, towerDamage, MAYOR_ESTATE, payMayorSalary, mayorSitePanel, openMayorResidence, RESCUE, rescuePanel, rescueStep, DAILY_CHEST, dailyChestNear, readHuntClue, expansionTarget, COUNCIL, MYSTERIES, LIVING, LOST, TRANSPORT, saveProfilesPanel, lifeSettings, spotAct };
+OUTDOORS.setup();
+if (QP.has('qa')) window.__winter = { BOMMEL_TOWER, SKIPASS, HUNTS, huntNear, expansionNear, addHomeRooms, ascendTower, towerHit, updateTowerFight, startSkiPass, updateSkiPass, updateRasmus, WINTER_PLOTS, winterPlotPanel, openVault, updateVaultMain, mallShop, petCat, GLACIER, relicLock, towerRelayHit, towerDamage, MAYOR_ESTATE, payMayorSalary, mayorSitePanel, openMayorResidence, RESCUE, rescuePanel, rescueStep, DAILY_CHEST, dailyChestNear, readHuntClue, expansionTarget, COUNCIL, MYSTERIES, LIVING, LOST, TRANSPORT, OUTDOORS, saveProfilesPanel, lifeSettings, spotAct };
