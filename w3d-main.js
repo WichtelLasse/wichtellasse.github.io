@@ -2408,7 +2408,7 @@ function upHit(a, k) { if (!a.up && !a.boss) return false; if (a.boss && UP.towe
 function upWin() { if (!UP.on || !UP.boss?.caught) return; finishTowerFight(); UP.on = false; UP.tower = false; S.mayorDown = 1; S.mayorTitle = 1; openMayorEstate(); payMayorSalary(); const b = UP.boss; sayA(b, 'Neeeein! Mein ganzes Gold …', 4); fireworks(); setTimeout(fireworks, 1500); sfx('rank'); addCandy(3000); addXP(800);
   for (const g of new Set([...UP.guards, ...MAYOR.guards])) { village.remove(g.m); CH.forget(g.m); } MAYOR.guards.length = 0; UP.guards = []; setTimeout(() => { for (const a of UP.allies) { village.remove(a.m); CH.forget(a.m); } UP.allies = []; if (UP.boss) { village.remove(UP.boss.m); CH.forget(UP.boss.m); UP.boss = null; } }, 8000);
   newsBanner('🎉 BOMMEL IST VERHAFTET! ' + (S.name || 'Du') + ' ist der neue Bürgermeister!', 20); save();
-  panel(`<h2>🎉 Das Dorf ist frei!</h2><p class="say">Polizeichef Brummer legt Bommel Handschellen an. «Mit diesen Beweisen kommst du nie wieder raus, Bommel!» Alle Wichtel jubeln. Und dann rufen sie: «${S.name || 'Wichtel'} soll unser neuer Bürgermeister sein!»</p><p>👑 Du bist jetzt <b>Bürgermeister</b>! Der Palast und sein Gelände gehören dir. Dein Tageslohn beträgt 10’000 🍬. Dazu kommen 3’000 🍬 für den Sieg.</p><button class="btn" data-close>Juhuuu!</button>`); }
+  panel(`<h2>🎉 Das Dorf ist frei!</h2><p class="say">Polizeichef Brummer legt Bommel Handschellen an. «${UP.shortcut ? 'Der Kampf ist vorbei, Bommel. Du bist festgenommen!' : 'Mit diesen Beweisen kommst du nie wieder raus, Bommel!'}» Alle Wichtel jubeln. Und dann rufen sie: «${S.name || 'Wichtel'} soll unser neuer Bürgermeister sein!»</p><p>👑 Du bist jetzt <b>Bürgermeister</b>! Der Palast und sein Gelände gehören dir. Dein Tageslohn beträgt 10’000 🍬. Dazu kommen 3’000 🍬 für den Sieg.</p><button class="btn" data-close>Juhuuu!</button>`); }
 
 setTimeout(phoneBtn, 700);
 
@@ -2512,9 +2512,33 @@ buildGondel(); setTimeout(fwBtn, 800);
 
 // ================= Übersicht: ein Menü-Knopf statt vieler =================
 function quickBtn() { if ($('#quickBtn')) return; const b = document.createElement('button'); b.id = 'quickBtn'; b.className = 'card icon'; b.textContent = '⭐'; b.setAttribute('aria-label', 'Mehr'); b.style.cssText = 'position:fixed;right:14px;bottom:150px;z-index:25;width:54px;height:54px;border-radius:50%;font-size:1.5rem'; document.body.appendChild(b); b.onclick = quickMenu; }
-function quickMenu() { if (P.mode === 'ui') return; const it = [['map', '🗺️ Karte'], ['schatz', '📜 Schatzbuch'], ['leben', '🏡 Wichtelleben'], ['wandern', '🏔️ Draussen unterwegs'], ['einst', '⚙️ Einstellungen'], ['st', '💾 Spielstände'], ['ideen', '🧭 Was kann ich machen?']]; if (S.mayorDown) it.push(['mayor', '👑 Bürgermeisterbüro']); if (S.phone) it.push(['phone', '📱 Handy']); if (S.pw && POWERS.some(w => w[4] && S.pw[w[0]])) it.push(['pow', '⚡ Superkräfte']); if (Object.values(S.fw || {}).some(n => n > 0)) it.push(['fw', '🎆 Feuerwerk zünden']); if (S.pet) it.push(['pet', '🐾 Haustier-Fähigkeit']); it.push(['zeit', '⏩ Zeit vorspulen'], ['ach', '🏆 Erfolge'], ['save', '💾 Spielstand sichern'], ['restart', '🔄 Neues Spiel beginnen'], ['voices', '🗣️ Stimmen ' + (S.voices ? 'ausschalten' : 'einschalten')]);
+function quickMenu() { if (P.mode === 'ui') return; const it = [['map', '🗺️ Karte'], ['schatz', '📜 Schatzbuch'], ['leben', '🏡 Wichtelleben'], ['wandern', '🏔️ Draussen unterwegs'], ['einst', '⚙️ Einstellungen'], ['st', '💾 Spielstände'], ['ideen', '🧭 Was kann ich machen?']]; if (S.mayorDown) it.push(['mayor', '👑 Bürgermeisterbüro']); else it.push(['bommel', '⚔️ Direkt zum Bommel-Endkampf']); if (S.phone) it.push(['phone', '📱 Handy']); if (S.pw && POWERS.some(w => w[4] && S.pw[w[0]])) it.push(['pow', '⚡ Superkräfte']); if (Object.values(S.fw || {}).some(n => n > 0)) it.push(['fw', '🎆 Feuerwerk zünden']); if (S.pet) it.push(['pet', '🐾 Haustier-Fähigkeit']); it.push(['zeit', '⏩ Zeit vorspulen'], ['ach', '🏆 Erfolge'], ['save', '💾 Spielstand sichern'], ['restart', '🔄 Neues Spiel beginnen'], ['voices', '🗣️ Stimmen ' + (S.voices ? 'ausschalten' : 'einschalten')]);
   const p = panel(`<h2>⭐ Menü</h2><div class="shop">${it.map(([k, n]) => `<button class="buy" data-q="${k}">${n}</button>`).join('')}</div><button class="btn ghost" data-close>Zu</button>`);
-  p.addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; const k = b.dataset.q; if (k !== 'ideen' && k !== 'ach' && k !== 'phone' && k !== 'pow' && k !== 'zeit') closePanel(); ({ zeit: timePanel, map: () => toggleMap(), schatz: huntPanel, leben: LIVING.overview, wandern: OUTDOORS.overview, einst: lifeSettings, st: saveProfilesPanel, ideen: ideasPanel, phone: () => { closePanel(); phoneOpen(); }, pow: () => { closePanel(); powMenu(); }, fw: fwLaunch, pet: petSkill, ach: achPanel, save: exportSave, restart: () => saveChangePanel(false), mayor: mayorEstatePanel, voices: toggleVoices })[k](); }); }
+  p.addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; const k = b.dataset.q; if (k !== 'ideen' && k !== 'ach' && k !== 'phone' && k !== 'pow' && k !== 'zeit') closePanel(); ({ zeit: timePanel, map: () => toggleMap(), schatz: huntPanel, leben: LIVING.overview, wandern: OUTDOORS.overview, bommel: bommelShortcutPanel, einst: lifeSettings, st: saveProfilesPanel, ideen: ideasPanel, phone: () => { closePanel(); phoneOpen(); }, pow: () => { closePanel(); powMenu(); }, fw: fwLaunch, pet: petSkill, ach: achPanel, save: exportSave, restart: () => saveChangePanel(false), mayor: mayorEstatePanel, voices: toggleVoices })[k](); }); }
+function bommelShortcutPanel() {
+  if (S.mayorDown) return;
+  if (P.scene !== village || P.mode !== 'walk') {
+    panel('<h2>⚔️ Bommel-Endkampf</h2><p>Geh zuerst zu Fuss nach draussen. Dann kannst du den Endkampf über das Menü starten.</p><button class="btn" data-close>Verstanden</button>');
+    return;
+  }
+  const alreadyFighting = UP.on && UP.tower;
+  const p = panel(`<h2>⚔️ Bommel-Endkampf</h2><p>${alreadyFighting ? 'Du kehrst aufs Dach zurück und setzt den Kampf fort.' : 'Spring direkt aufs Dach des Bommel-Towers. Die Beweissuche, das Anwerben von Verbündeten und die Wachen kannst du überspringen.'}</p><p>Wirf Schneebälle auf die Schildkristalle und weiche den roten Kreisen aus. Wenn du Bommel besiegst und festnimmst, wirst du Bürgermeister.</p><button class="btn" data-bommel-go>⚔️ Zum Endkampf</button><button class="btn ghost" data-close>Zurück</button>`);
+  p.querySelector('[data-bommel-go]').onclick = () => {
+    closePanel();
+    if (!UP.tower) {
+      for (const guard of UP.guards) {
+        guard.caught = 1;
+        guard.spd = 0;
+      }
+      UP.on = true;
+      UP.tower = true;
+      UP.shortcut = true;
+    }
+    openTower();
+    ascendTower();
+  };
+}
+
 function timePanel() { const p = panel(`<h2>⏩ Zeit vorspulen</h2><p>Jetzt ist es ${String(Math.floor(gameHour())).padStart(2, '0')}:${String(Math.floor(gameHour() % 1 * 60)).padStart(2, '0')} Uhr.</p><div class="shop">${[[7, '🌅 Morgen (7:00)'], [12, '☀️ Mittag (12:00)'], [17, '🌇 Abend (17:00)'], [22, '🌙 Nacht (22:00)'], [1, '🌌 Mitternacht (1:00)']].map(([h, n]) => `<button class="buy" data-h="${h}">${n}</button>`).join('')}</div><button class="btn ghost" data-close>Zu</button>`);
   p.addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (!b) return; const h = +b.dataset.h; closePanel(); fade(() => { dayT = (((h - 6) % 24 + 24) % 24) / 24 + .001; S.dayT = dayT; }); toast('⏩ Die Zeit fliegt … jetzt ist es ' + h + ':00 Uhr.', 2500); save(); }); }
 function exportSave() { const blob = new Blob([JSON.stringify(S)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'wichtel3d-spielstand-' + today() + '.json'; a.click(); toast('💾 Spielstand als Datei gespeichert.', 2500); }
