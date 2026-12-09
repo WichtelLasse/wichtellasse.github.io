@@ -114,6 +114,24 @@ export function installTransport(api) {
       start('heli',model,{yaw:0,speed:glider?18:0,maxSpeed,aircraft:id,temporaryFlight:true});
     });
   }
+  function cable(from,to) {
+    if(ride)return;
+    const model=new THREE.Group();
+    add(model,red,0,1.2,0,2.3,2.35,3.8);
+    for(const x of [-1.17,1.17])add(model,lamp,x,1.6,0,.07,.98,2.65);
+    add(model,steel,0,2.83,0,.2,1.05,.2);
+    const middle=from.clone().lerp(to,.5);middle.y=Math.max(from.y,to.y)+18;
+    const line=new THREE.CatmullRomCurve3([from.clone(),middle,to.clone()]);
+    model.position.copy(from);world.add(model);
+    start('cable',model,{origin:{pos:from},destination:{pos:to},line,duration:12});
+  }
+  function wheelRide(hub,finished) {
+    if(ride)return false;
+    const model=new THREE.Object3D();
+    model.position.copy(hub).y-=7;world.add(model);
+    start('wheel',model,{origin:{pos:position().clone()},yaw:0,center:hub.clone(),duration:22,finished});
+    return true;
+  }
   function carousel(pos,finished) {
     if(ride)return false;
     const model=new THREE.Object3D();
@@ -225,7 +243,7 @@ export function installTransport(api) {
     close();
     model.visible=true;
     ride = { kind, model, elapsed: 0, ...extra };
-    ride.display = status(kind === 'carousel' ? '🎠 Karussell · Du kannst jederzeit aussteigen' : kind === 'heli' ? 'WASD / Joystick · Sprung steigt · Senken-Taste oder Q sinkt' : kind === 'boat' ? 'WASD / Joystick · Am Anleger aussteigen' : 'Unterwegs mit ' + (kind === 'bus' ? 'dem Postbus' : kind === 'train' ? 'dem Nachtzug' : 'der Fähre'));
+    ride.display = status(kind === 'wheel' ? '🎡 Riesenrad · Aussichtsrampe' : kind === 'carousel' ? '🎠 Karussell · Du kannst jederzeit aussteigen' : kind==='cable'?'🚡 Bergbahn Silbergrat': kind === 'heli' ? 'WASD / Joystick · Sprung steigt · Senken-Taste oder Q sinkt' : kind === 'boat' ? 'WASD / Joystick · Am Anleger aussteigen' : 'Unterwegs mit ' + (kind === 'bus' ? 'dem Postbus' : kind === 'train' ? 'dem Nachtzug' : 'der Fähre'));
     beginMode();
     setPlayer(model.position, ride.yaw || 0);
   }
@@ -234,7 +252,7 @@ export function installTransport(api) {
     if (!ride) return;
     let destination;
     const { kind, model } = ride;
-    if(kind==='carousel'){
+    if(kind==='carousel'||kind==='wheel'){
       destination=ride.origin.pos;world.remove(model);ride.finished?.();
     } else if (kind === 'heli') {
       const ground = point(model.position.x, model.position.z);
@@ -391,12 +409,16 @@ export function installTransport(api) {
         model.position.copy(f.center).add(new THREE.Vector3(Math.sin(a)*3.7,.9,Math.cos(a)*3.7));
         f.yaw=a+Math.PI/2;
         if(f.elapsed>=f.duration){leave(true);return;}
+      } else if(f.kind==='wheel'){
+        const angle=f.elapsed/f.duration*Math.PI*2;
+        model.position.copy(f.center).add(new THREE.Vector3(Math.sin(angle)*7.1,-Math.cos(angle)*7.1,0));
+        if(f.elapsed>=f.duration){leave(true);return;}
       } else if (f.line) {
         const t = Math.min(1, f.elapsed / f.duration);
         const pos = f.line.getPointAt(t);
         const direction = f.line.getTangentAt(t);
         f.yaw = Math.atan2(direction.x, direction.z);
-        model.position.set(pos.x, f.kind === 'ferry' ? harbor.y : point(pos.x, pos.z).y + .1, pos.z);
+        model.position.set(pos.x, f.kind === 'ferry' ? harbor.y : f.kind==='cable'?pos.y:point(pos.x, pos.z).y + .1, pos.z);
         if (t >= 1) { leave(true); return; }
       } else {
         const input = controls();
@@ -448,7 +470,7 @@ export function installTransport(api) {
     return null;
   }
 
-  return { build, near, tick, leave, flightShop, carousel, ride: () => ride,
+  return { build, near, tick, leave, flightShop, carousel, cable, wheelRide, ride: () => ride,
     target: () => S.flightDelivery === 1 ? { txt: '🚁 Kiste am roten Signalpfosten', pos: pickUp } : S.flightDelivery === 2 ? { txt: '🚁 Bergwacht Gipfelhof', pos: rescuePad } : null,
     map: () => [[h0, '⚓ Nordhafen'], [island.pos, 'Leuchtturm'], [pad, '🚁 Flugplatz']] };
 }

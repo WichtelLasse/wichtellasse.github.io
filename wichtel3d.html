@@ -179,6 +179,13 @@ body.touch #joy{opacity:.75}body.touch .tbtn{opacity:.85}
 .touch.life-left-touch .tbtn { right: auto !important; left: max(18px, env(safe-area-inset-left)); }
 .touch.life-left-touch #btnJ, .touch.life-left-touch #btnS { left: max(86px, calc(env(safe-area-inset-left) + 66px)); }
 .touch.life-left-touch #btnT, .touch.life-left-touch #btnTs { left: max(153px, calc(env(safe-area-inset-left) + 132px)); }
+.guide-section{margin:10px 0;text-align:left;border-top:1px solid #ffffff32;padding-top:6px}
+.guide-section summary{cursor:pointer;padding:8px;font-weight:750}
+.guide-shortcuts .buy:first-child{background:#946325;color:#fff}
+.guide-results{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin:12px 0}
+[data-place-search]{display:block;width:100%;box-sizing:border-box;margin:8px 0;font:inherit;padding:10px}
+#mapTools{position:absolute;top:8px;left:8px;display:flex;gap:4px;flex-wrap:wrap}
+@media(pointer:coarse){#btnA,#btnJ{min-width:52px;min-height:52px}.guide-section summary,.guide-results .buy{min-height:44px}.panel h3{line-height:1.2}.guide-drive #quest,.guide-drive #compass{display:none!important}}
 </style>
 </head>
 <body>
@@ -234,10 +241,10 @@ body.touch #joy{opacity:.75}body.touch .tbtn{opacity:.85}
 <div id="prompt"></div>
 <div id="toast"></div>
 <div id="panel" class="panel"></div>
-<div id="map"><canvas id="mapc" width="800" height="800"></canvas></div>
+<div id="map"><canvas id="mapc" width="800" height="800"></canvas><div id="mapTools"><button class="btn" id="mapSearch" type="button">🔎 Orte</button><button class="btn" id="mapDetail" type="button">🔍 Dorf / Welt</button><button class="btn" id="mapPin" type="button">📍 Markierungen</button></div></div>
 <div id="fade"></div>
 <div id="rotate"><div class="phone"></div><b>Bitte dreh dein Handy</b><p>Wichtel 3D wird im Querformat gespielt.</p></div>
-<script type="module" src="w3d-main.js?v=98"></script>
+<script type="module" src="w3d-main.js?v=101"></script>
 <noscript><p style="padding:20px">Wichtel 3D braucht JavaScript.</p></noscript>
 </body>
 </html>

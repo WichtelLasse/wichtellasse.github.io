@@ -429,7 +429,7 @@ export function installFrontiers(api) {
         }];
       }));
   }
-  function estateRoom(door,kind,nested=false,family=null) {
+  function estateRoom(door,kind,nested=false,family=null,estate=null) {
     const styling = {
       apotheke:[6,8,0x529b7e,'Arzneischrank','Flaschen und Kräuterpäckchen stehen nach Sorte im Regal.'],
       kiosk:[5,7,0x99403d,'Verkaufstheke','Auf der Theke liegen Gebäck, Zeitungen und Winterkarten.'],
@@ -493,6 +493,49 @@ export function installFrontiers(api) {
       add(space.scene,gold,0,3.38,-1,3.1,.14,.24);
     }
     indoorSpot(space,0,-d+5,feature,() => menu(feature,description));
+    if(estate){
+      const m=Number(estate.id.match(/\d+$/)?.[0]||0), levelCount=Math.max(2,estate.floors||2);
+      const types=['Schlafzimmer','Küche und Esszimmer','Privatkino','Arbeitszimmer','Wellness','Dachlounge'];
+      const floorName=level=>types[(m+level-1)%types.length];
+      function floor(level){
+        const name=floorName(level);
+        const upper=roomLayout(7.5+(m%3),10+(m%2),0x262e43);
+        const roomColor=new THREE.MeshStandardMaterial({color:(color+level*0x141110)&0xffffff});
+        add(upper.scene,marble,0,.01,0,upper.W*2-.3,.025,upper.D*2-.3);
+        // Partition wall with an open passage between the landing and the room.
+        upper.wall(-4.8,2,4.35,.25,roomColor,2.7);
+        upper.wall(4.8,2,4.35,.25,roomColor,2.7);
+        if(name==='Schlafzimmer'){
+          upper.wall(-3.6,-4,2.45,3.4,timber,.52);
+          add(upper.scene,roomColor,-3.6,.61,-4,2.37,.24,3.25);
+          add(upper.scene,marble,-3.6,.82,-5,1.55,.16,.54);
+          upper.wall(4.7,-5,1.4,2.2,timber,2.15);
+          indoorSpot(upper,-1.6,-4,'🛏️ Am Bett ausruhen',api.estateRest);
+        }else if(name==='Küche und Esszimmer'){
+          upper.wall(-upper.W+1.22,-4,1.5,7,timber,.88);
+          upper.wall(3,-3,2.6,3.2,marble,.8);
+          for(const z of [-4,-2])add(upper.scene,lamp,3,1.03,z,.52,.12,.49);
+          indoorSpot(upper,-2.6,-4,'🍽️ In der Küche essen',api.estateFood);
+        }else if(name==='Privatkino'){
+          upper.wall(0,-7.9,7.5,.27,stone,2.9);
+          add(upper.scene,ice,0,1.85,-7.72,6,1.9,.04);
+          for(const x of [-3,3])for(const z of [-1,-4])upper.wall(x,z,2.4,.92,roomColor,.82);
+          indoorSpot(upper,0,-5,'📺 Kinovorführung starten',()=>menu('📺 Privatkino','Heute läuft «Junas letzte Fahrt».'));
+        }else if(name==='Wellness'){
+          upper.wall(-3,-4,4.6,4.35,marble,.31);
+          add(upper.scene,ice,-3,.35,-4,4.13,.06,3.89);
+          upper.wall(4,-3,1.3,3,roomColor,.65);
+          indoorSpot(upper,0,-3,'🛁 Im Wellnessraum entspannen',api.estateRest);
+        }else {
+          upper.wall(-3.1,-4,2.45,1.25,timber,.76);
+          upper.wall(3.1,-4,1.3,2.55,roomColor,.68);
+          indoorSpot(upper,0,-4,name==='Arbeitszimmer'?'📚 Am Schreibtisch lesen':'🛋️ In der Lounge entspannen',api.estateRest);
+        }
+        if(level<levelCount-1)indoorSpot(upper,0,-upper.D+1.7,'⬆️ Etage '+(level+1)+' · '+floorName(level+1),()=>floor(level+1));
+        room({...door,id:door.id+'_floor_'+level,name:door.name+' · '+name},upper,true);
+      }
+      indoorSpot(space,0,Math.min(6,d-2),'⬆️ Etage 1 · '+floorName(1),()=>floor(1));
+    }
     if (family) {
       api.furnishFamily(space);
       indoorSpot(space,0,2,'🏡 Familie besuchen',family);

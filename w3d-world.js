@@ -83,6 +83,13 @@ export function H(x, z) {
       h += (surface - h) * (1 - smooth(area.r - 5, area.r + 54, distance));
     }
   }
+  // Broad alpine valley, with the ski lanes descending from north to south.
+  const ax=x-330,az=z-1140;
+  const alpineBlend=(1-smooth(122,180,Math.abs(ax)))*(1-smooth(138,197,Math.abs(az)));
+  if(alpineBlend>0){
+    const slope=112-(az+132)*.24+Math.min(22,Math.abs(ax)*.06);
+    h+=(slope-h)*alpineBlend;
+  }
   const copperSea=Math.hypot(x-1305,z-169);
   if (copperSea < 133) {
     const coast=smooth(41,57,copperSea), outer=1-smooth(101,133,copperSea);

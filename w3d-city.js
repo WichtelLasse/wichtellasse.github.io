@@ -2,7 +2,11 @@ import * as THREE from './three.min.js';
 
 export function installCity(api) {
   const {S,world,point,add,sign,collider,room,panel,close,save,cash,record,position,move,walking,outside,tell}=api;
-  const state=()=>S.city ||= {routes:{},businesses:{},visits:{},clues:{}};
+  const state=()=>{
+    const d=S.city ||= {};
+    d.routes ||= {};d.businesses ||= {};d.visits ||= {};d.clues ||= {};
+    return d;
+  };
   const palette={
     stone:new THREE.MeshStandardMaterial({color:0x3d485d}),
     glass:new THREE.MeshStandardMaterial({color:0x52798d,roughness:.23,metalness:.28}),
@@ -160,9 +164,78 @@ export function installCity(api) {
     for(let z=-8;z<=7;z+=3) add(space.scene,palette.lamp,-3.65,1.77,z,.12,.46,1.12);
     for(const x of [-1.1,1.1])add(space.scene,palette.brass,x,.035,-7,.1,.07,19);
     inside(space,1.6,-5,'🚇 U-Bahn nehmen',()=>menu('🚇 Linie N','Wähle eine Station.',districts.slice(0,3).filter(a=>a!==d).map(a=>[
-      a.name,()=>api.leave(()=>{state().routes[d.id+'-'+a.id]=true;save();travel(a.pos);})
+      a.name,()=>metroRide(d,a)
     ])));
     room({id:'city_metro_'+d.id,name:'U-Bahn · '+d.name,pos:d.pos,ry:0},space);
+  }
+
+  function metroRide(from,to) {
+    const space=interior(4.8,12,0x171e2a);
+    let elapsed=0,arrived=false;
+    const streaks=[];
+    for(const side of [-1,1])for(let z=-8;z<=8;z+=4){
+      space.wall(side*3.6,z,1.24,2.6,palette.red,.68);
+      const window=add(space.scene,palette.glass,side*4.61,2,z,.07,1.1,2.9);
+      streaks.push({window,z,side});
+    }
+    const watch=new THREE.Mesh(new THREE.PlaneGeometry(4,.9),new THREE.MeshBasicMaterial({map:sign(to.name)}));
+    watch.position.set(0,2.2,-11.65);space.scene.add(watch);
+    inside(space,0,-9.8,'🚪 Am Bahnsteig aussteigen',()=>{
+      if(!arrived)return tell('Die Bahn fährt noch. Warte bis zur Durchsage.');
+      api.leave(()=>{state().routes[from.id+'-'+to.id]=true;save();travel(to.pos);});
+    });
+    space.anim.push((t,dt)=>{
+      if(arrived)return;
+      elapsed+=dt;
+      for(const {window,z,side} of streaks)window.material=Math.sin(t*20+z*.4+side)>0?palette.glass:palette.stone;
+      if(elapsed>=7){
+        arrived=true;
+        for(const {window} of streaks)window.material=palette.lamp;
+        tell('🚇 '+to.name+' erreicht. Steig an der vorderen Tür aus.');
+      }
+    });
+    room({id:'city_metro_ride',name:'Linie N · '+to.name,pos:from.pos,ry:0},space);
+  }
+
+  const missingCarriage=point(564,-1148);
+  function inspectCarriage() {
+    const c=state().clues;
+    if(!c.treasure)return menu('🚃 Abstellgleis','Auf dem Wagen ist dasselbe Mondzeichen wie auf Junas Brief. Beginne bei der Stadtwache und suche zuerst ihren Familienschatz.');
+    if(api.hour()>=5&&api.hour()<21) return menu('🚃 Abstellgleis','Am Abstellgleis steht ein leerer Bahnsteig. Laut Junas Fahrkarte kommt der verschollene Wagen nur nach 21 Uhr.');
+    const space=interior(5,17,0x211e31);
+    const clues=[
+      ['Kofferfach',8,'Im Fach liegt ein Schlüssel mit der Zahl 7.'],
+      ['Fahrplan',0,'Der letzte Halt ist Theaterquartier. Der Wagen fuhr nie bis zum Nordhafen.'],
+      ['Posttasche',-8,'Der Absender ist Juna. Im Brief steht, dass sie für die Reisenden einen sicheren Halt gesucht hat.']
+    ];
+    for(const [label,z,text] of clues){
+      space.wall(-3.4,z,1.4,2.7,palette.red,.75);
+      inside(space,-2,z,'🔎 '+label,()=>{
+        (c.carriageNotes||={})[label]=true;save();
+        menu(label,text);
+      });
+    }
+    inside(space,0,-13,'📮 Verschlossenes Postfach öffnen',()=>{
+      if(c.carriageEnding)return menu('🚃 Der verschwundene Waggon','Die Briefe sind übergeben.');
+      if(!clues.every(([label])=>c.carriageNotes?.[label]))return menu('🔒 Postfach','Untersuche Kofferfach, Fahrplan und Posttasche.');
+      menu('📮 Welches Postfach passt zum Schlüssel?','Am Schloss stehen drei Zahlen.',[
+        ['Fach 4',()=>tell('Der Schlüssel passt hier nicht.')],
+        ['Fach 7',()=>menu('✉️ Junas Briefe','Wem sollen die Briefe gehören?',[
+          ['An die Familien zurückgeben',()=>finishCarriage('families')],
+          ['Dem Museum für eine Ausstellung geben',()=>finishCarriage('museum')]
+        ])],
+        ['Fach 9',()=>tell('Der Schlüssel passt hier nicht.')]
+      ]);
+    });
+    room({id:'city_missing_carriage',name:'Der verschwundene Waggon',pos:missingCarriage,ry:0},space);
+  }
+  function finishCarriage(ending){
+    const c=state().clues;
+    if(c.carriageEnding)return;
+    c.carriageEnding=ending;
+    record(ending==='museum'?'Junas Briefe wurden dem Museum übergeben.':'Junas Briefe gingen an die Familien zurück.','geschichte');
+    cash(420000);
+    menu('✅ Der verschwundene Waggon','Der Dank der Reisenden bringt dir 420’000 Zuckerstangen. Besuche später noch einmal den Bahnsteig.');
   }
 
   function cityGuard() {
@@ -326,6 +399,16 @@ export function installCity(api) {
       marker(g,prison,'Stadtwache');action(prison,'🔒 Stadtwache betreten',cityGuard);
       const ferry=pointOf(d,-9,12);
       marker(g,ferry,'Fähre Kupferholm');action(ferry,'⛴️ Fähre nach Kupferholm',()=>travel(island.pos));
+    }
+    if(d===theater){
+      const letters=pointOf(d,-26,-27);
+      marker(g,missingCarriage,'Abstellgleis 7');
+      action(missingCarriage,'🚃 Abstellgleis 7 untersuchen',inspectCarriage);
+      marker(g,letters,'Junas Briefe');
+      action(letters,'✉️ Nach den Briefen fragen',()=>{
+        const outcome=state().clues.carriageEnding;
+        menu('✉️ Junas Briefe',outcome==='museum'?'Am Bahnsteig hängen Reproduktionen der Briefe und die Einladung ins Museum.':outcome==='families'?'Die Familien haben ihre Briefe zurück. Am Bahnsteig haben sie Blumen niedergelegt.':'Am Abstellgleis wartet bis heute eine verschlossene Posttasche.');
+      });
     }
     for(const [index,n] of ['Sina','Timo','Yara'].entries()){
       const npc=api.person({coat:['coatRed','coatBlue','coatGreen'][index],hat:0x907764,female:index!==1});

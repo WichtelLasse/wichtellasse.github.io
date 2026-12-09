@@ -1,7 +1,7 @@
 import * as THREE from './three.min.js';
 
 const projects = [
-  {id:'adventurePark',n:'Nordlicht-Freizeitpark',cost:240000000,sec:60,type:'attraction',village:'sonnental',side:2.1,benefit:'Karussell, Parkfest und Feuerwerk.'},
+  {id:'adventurePark',n:'Nordlicht-Freizeitpark',cost:240000000,sec:60,type:'attraction',village:'sonnental',side:2.1,benefit:'Karussell, Riesenrad, Parkfest und Feuerwerk.'},
   {id:'icePalace',n:'Eis-Erlebniswelt',cost:175000000,sec:60,type:'attraction',village:'eisfels',side:2.1,benefit:'Eisparcours mit Erinnerungsmedaille.'},
   {id:'skyFestival',n:'Gipfel-Festivalarena',cost:110000000,sec:60,type:'attraction',village:'gipfelhof',side:2.1,benefit:'Richte ein Gipfelfest für die Winterdörfer aus.'},
   {id:'tradeHall',n:'Marktviertel am Laternenplatz',cost:85000000,sec:60,type:'houses',village:'lichterhof',side:2.1,benefit:'Drei neue Marktgebäude und ein Food-Court.'},
@@ -105,6 +105,21 @@ export function installCouncil(api) {
         add(light,post.x,post.y+1.9,post.z,.45,.33,.45);
       }
       group.userData.carousel=carousel;
+      if(project.id==='adventurePark'){
+        const base=point(pos.x+19,pos.z-1), hub=base.clone().add(new THREE.Vector3(0,8.5,0));
+        const wheel=new THREE.Group();wheel.position.copy(hub);group.add(wheel);
+        const rim=new THREE.Mesh(new THREE.TorusGeometry(7.1,.18,8,48),blue);wheel.add(rim);
+        for(let i=0;i<8;i++){
+          const a=i*Math.PI/4;
+          addBox(wheel,brick,Math.sin(a)*3.48,Math.cos(a)*3.48,0,.14,6.96,.14).rotation.z=-a;
+          addBox(wheel,light,Math.sin(a)*7.1,Math.cos(a)*7.1,0,.75,.45,.62);
+        }
+        for(const side of [-1,1]){
+          const support=add(brick,base.x+side*2.5,base.y+4,base.z-.4,.32,8.8,.44);
+          support.rotation.z=side*.45;
+        }
+        group.userData.wheel={wheel,hub};
+      }
     } else if (project.type === 'bridge') {
       const forward = new THREE.Vector3(Math.sin(front), 0, Math.cos(front));
       const right = new THREE.Vector3(Math.cos(front), 0, -Math.sin(front));
@@ -215,6 +230,11 @@ export function installCouncil(api) {
     next = now + 800;
     for (const {group} of sites.values()) {
       if (group.userData.carousel && group.userData.spinUntil > Date.now()) group.userData.carousel.rotation.y += .38;
+      if(group.userData.wheel&&group.userData.wheelStarted){
+        const angle=Math.min(1,(now-group.userData.wheelStarted)/22000)*Math.PI*2;
+        group.userData.wheel.wheel.rotation.z=angle;
+        if(angle>=Math.PI*2)group.userData.wheelStarted=0;
+      }
     }
     const civic = state();
     const day = today();
@@ -277,6 +297,29 @@ export function installCouncil(api) {
     });
   }
 
+  const park=projects.find(project=>project.id==='adventurePark');
+  function parkInfo() {
+    const order=S.council?.projects?.[park.id];
+    return {name:park.n, cost:park.cost, seconds:order?Math.max(0,Math.ceil((order.readyAt-Date.now())/1000)):null,
+      ready:!!order&&(order.complete||order.readyAt<=Date.now()),pos:sites.get(park.id)?.marker||location(park).pos};
+  }
+  function orderProject(project) {
+    if(!S.mayorDown)return false;
+    const civic=state();
+    if(civic.projects[project.id])return false;
+    if(civic.funds<project.cost){toast('Die Gemeindekasse reicht dafür noch nicht.');return false;}
+    const startedAt=Date.now();
+    civic.funds-=project.cost;
+    civic.projects[project.id]={startedAt,readyAt:startedAt+project.sec*1000};
+    save();sound('bell');
+    return true;
+  }
+  function visitPark() {
+    if(!parkInfo().ready)return;
+    finishProject(park);
+    const site=sites.get(park.id);
+    api.directTravel(site.marker,()=>useSite(site));
+  }
   function projectsPanel() {
     const civic = state();
     const p = panel(`<h2>🏗️ Öffentliche Bauten</h2><p>Gemeindekasse · ${money(civic.funds)}</p><div class="shop">${projects.map(project => {
@@ -292,14 +335,7 @@ export function installCouncil(api) {
       const confirmation = panel(`<h2>${project.n} bauen?</h2><p>${money(project.cost)} aus der Gemeindekasse · ${project.sec} Sekunden Bauzeit</p><button class="btn" data-build>Auftrag erteilen</button><button class="btn ghost" data-back>Zurück</button>`);
       confirmation.querySelector('[data-back]').onclick = projectsPanel;
       confirmation.querySelector('[data-build]').onclick = () => {
-        if (civic.projects[project.id]) return;
-        if (civic.funds < project.cost) return toast('Die Gemeindekasse reicht dafür noch nicht.');
-        civic.funds -= project.cost;
-        const startedAt = Date.now();
-        civic.projects[project.id] = { startedAt, readyAt: startedAt + project.sec * 1000 };
-        save();
-        sound('bell');
-        projectsPanel();
+        if(orderProject(project))projectsPanel();
       };
     });
   }
@@ -412,13 +448,17 @@ export function installCouncil(api) {
     if (project.id === 'tradeHall') return api.food();
     if (project.type === 'attraction') {
       const civic=state(), day=today(), hadFest=civic.bigFestival===day;
-      const p=panel(`<h2>${project.n}</h2><p>${project.benefit}</p><div class="shop"><button class="buy" data-ride>${project.id==='icePalace'?'Eisparcours starten':project.id==='adventurePark'?'Karussell starten':'Zur Aussichtsplattform'}</button><button class="buy" data-festival ${hadFest?'disabled':''}>Dorffest organisieren · 25’000 🍬</button></div><button class="btn ghost" data-close>Zu</button>`);
+      const p=panel(`<h2>${project.n}</h2><p>${project.benefit}</p><div class="shop"><button class="buy" data-ride>${project.id==='icePalace'?'Eisparcours starten':project.id==='adventurePark'?'Karussell starten':'Zur Aussichtsplattform'}</button>${project.id==='adventurePark'?'<button class="buy" data-wheel>🎡 Riesenrad fahren</button>':''}<button class="buy" data-festival ${hadFest?'disabled':''}>Dorffest organisieren · 25’000 🍬</button></div><button class="btn ghost" data-close>Zu</button>`);
       p.querySelector('[data-ride]').onclick=()=>{
         close();site.group.userData.spinUntil=Date.now()+18000;
         if (project.id==='icePalace') api.iceGame();
         else if (project.id==='skyFestival') toast('🎪 Von hier oben siehst du das ganze Gipfelfeld.');
         else api.parkRide(location(project).pos,()=>{site.group.userData.spinUntil=0;});
       };
+      p.querySelector('[data-wheel]')?.addEventListener('click',()=>{
+        close();site.group.userData.wheelStarted=performance.now();
+        api.parkWheel(site.group.userData.wheel.hub,()=>{site.group.userData.wheelStarted=0;site.group.userData.wheel.wheel.rotation.z=0;});
+      });
       p.querySelector('[data-festival]').onclick=()=>{
         if (civic.bigFestival===day || civic.funds<25000) return;
         civic.funds-=25000;civic.bigFestival=day;civic.approval=clamp(civic.approval+8);
@@ -456,7 +496,7 @@ export function installCouncil(api) {
     return null;
   }
 
-  return { tick, overview, near,
+  return { tick, overview, near, parkInfo, visitPark, orderPark:()=>orderProject(park),
     spendForBuilding(amount) {
       if (!S.mayorDown) return false;
       const civic=state();
