@@ -1,6 +1,7 @@
 // Wichtel 3D – Das Leben im Wichteldorf
 import * as THREE from './three.min.js';
 import {CAR_BADGES} from './w3d-car-badges.js?v=104';
+import {carBodyProfile,carBodySurfaces} from './w3d-car-shape.js?v=105';
 import {buildLaFerrari} from './w3d-laferrari.js?v=104';
 import {sweptDistanceSquared,newJump,flyStep,landingSeverity} from './w3d-driving.js?v=103';
 import { installGuide } from './w3d-guide.js?v=100';
@@ -3200,17 +3201,19 @@ function carMesh(a) {
     roadster:[1.85,4.31,.49,.9,1.35,1.25,.35],track:[2.12,4.68,.43,1.04,1.35,1.61,.36],
     round:[2.04,4.55,.56,1.18,1.55,1.64,.36],wedge:[1.96,4.4,.43,1.06,1.49,1.74,.35]
   };
-  const [width,length,bodyH,roofH,cabinW,cabinD,r]=dimensions[kind];
+  const profile=carBodyProfile(id,kind);
+  const [baseWidth,length,bodyH,roofH,cabinW,cabinD,r]=dimensions[kind];
+  const width=baseWidth*profile.width;
   const cybertruck=brand==='tesla'&&index===4;
-  const lengthV=length+(index%5-2)*.12, roofV=roofH+(index%3-1)*.055;
+  const lengthV=length*profile.length, roofV=roofH+(index%3-1)*.055;
   const car=new THREE.Group(), M=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.27,metalness:.42,...extra});
   const paint=M(color??0x275f9c),window=M(0x16283c,{roughness:.12}),dark=M(0x171b23),chrome=M(0xadb6c0,{metalness:.65}),white=M(0xc9eaff,{emissive:0xb4edff,emissiveIntensity:1.25}),tail=M(0xa72738,{emissive:0xdd1128,emissiveIntensity:1});
-  const shell=new THREE.Mesh(MD.roundBox(width,bodyH,lengthV,cybertruck?.035:kind==='wedge'?.13:.26),paint);
-  shell.position.y=r+.05;car.add(shell);
+  const mesh=carBodySurfaces(id,kind,[width,lengthV,bodyH,roofV,cabinW,cabinD,r],profile);
+  const shell=new THREE.Mesh(cybertruck?MD.roundBox(width,bodyH,lengthV,.035):mesh.shell,paint);
+  if(cybertruck)shell.position.y=r+.05;
+  car.add(shell);
   function box(mat,x,y,z,w,h,d){return expansionBox(car,mat,x,y,z,w,h,d);}
-  const roof=new THREE.Mesh(MD.roundBox(cabinW,Math.max(.21,roofV-bodyH*.6-r),cabinD,.18),window);
-  roof.position.set(0,(roofV+bodyH*.6+r)/2,index%2?-.33:-.2);
-  if(kind==='fastback'||kind==='wedge')roof.rotation.x=.11;
+  const roof=new THREE.Mesh(mesh.cabin,window);
   if(kind==='pickup')roof.position.z=.54;
   if(cybertruck){
     const side=new THREE.Shape();
@@ -3229,12 +3232,14 @@ function carMesh(a) {
   }
   if(kind==='van')box(paint,0,roofV+.04,-.36,cabinW+.06,.15,cabinD+.1);
   for(const x of [-width/2+.13,width/2-.13]){
-    box(white,x,r+.13,lengthV/2-.05,kind==='round'?.29:.48,.13,.14);
-    box(tail,x,r+.14,-lengthV/2+.055,.46,.12,.12);
+    const frontLamp=box(white,x*profile.nose*.85,r+.13,lengthV*.455,kind==='round'?.29:.41,.10,.19);
+    frontLamp.rotation.y=Math.sign(x)*(.15+(.9-profile.nose)*.72);
+    const rearLamp=box(tail,x*profile.tail*.84,r+.15,-lengthV*.47,.39,.115,.13);
+    rearLamp.rotation.y=-Math.sign(x)*(.17+(.9-profile.tail)*.60);
     box(paint,x*1.07,.78,.52,.18,.13,.22);
     box(chrome,x*.97,r+.16,-.25,.045,.055,.28);
     if(kind==='suv')box(chrome,x*.88,roofV+.04,0,.065,.07,2.12);
-    for(const z of [-lengthV*.34,lengthV*.34]){
+    for(const z of [-lengthV*profile.axles,lengthV*profile.axles]){
       const tire=new THREE.Mesh(new THREE.CylinderGeometry(r,r,.27,20),dark);
       tire.rotation.z=Math.PI/2;tire.position.set(Math.sign(x)*width*.49,r,z);car.add(tire);
       const hub=new THREE.Mesh(new THREE.CylinderGeometry(r*.56,r*.56,.045,14),chrome);
@@ -3264,7 +3269,7 @@ function carMesh(a) {
     for(const x of [-.53,.53])box(dark,x,r+bodyH*.42,-lengthV*.42,.1,.31,.11);
     box(dark,0,r+bodyH*.42+.18,-lengthV*.43,1.52,.075,.32);
   }
-  car.userData.outline=kind;car.userData.badgePosition=[0,r+bodyH*.44,lengthV*.44];
+  car.userData.outline=kind;car.userData.badgePosition=[0,r+bodyH*.50-(1-profile.hood)*.18+.015,lengthV*.42];
   return car;
 }
 const AUTO_SERIES = [
