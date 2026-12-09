@@ -1,6 +1,7 @@
 // Wichtel 3D – Das Leben im Wichteldorf
 import * as THREE from './three.min.js';
-import {CAR_BADGES} from './w3d-car-badges.js?v=103';
+import {CAR_BADGES} from './w3d-car-badges.js?v=104';
+import {buildLaFerrari} from './w3d-laferrari.js?v=104';
 import {sweptDistanceSquared,newJump,flyStep,landingSeverity} from './w3d-driving.js?v=103';
 import { installGuide } from './w3d-guide.js?v=100';
 import { installCity } from './w3d-city.js?v=103';
@@ -3159,8 +3160,23 @@ function carMesh(a) {
   if(a[3]==='bully')return pistenbully();
   if(a[3]==='feuer')return fireTruck();
   const [id,,,,color,,index=0]=a;
+  if(/^ferrari_5_/.test(id))return buildLaFerrari(color);
   const brand=id.split('_')[0];
   const catalogueShapes={
+    aston:["classic","fastback","coupe","fastback","coupe","fastback","track","suv","coupe","coupe"],
+    bentley:["coupe","saloon","suv","saloon","saloon","coupe","roadster","coupe","classic","roadster"],
+    rolls:["saloon","saloon","suv","coupe","fastback","roadster","classic","saloon","saloon","coupe"],
+    nissan:["track","coupe","fastback","roadster","coupe","suv","compact","pickup","suv","compact"],
+    honda:["track","wedge","roadster","suv","compact","coupe","saloon","suv","van","pickup"],
+    mazda:["roadster","roadster","fastback","coupe","suv","suv","compact","wagon","suv","compact"],
+    lexus:["track","coupe","saloon","saloon","saloon","suv","suv","suv","suv","track"],
+    vw:["compact","wagon","compact","wagon","suv","suv","van","round","coupe","pickup"],
+    chevrolet:["classic","wedge","track","coupe","pickup","suv","suv","saloon","suv","fastback"],
+    dodge:["coupe","track","coupe","fastback","suv","suv","wagon","saloon","wedge","track"],
+    jeep:["suv","pickup","suv","suv","compact","suv","suv","compact","suv","suv"],
+    tesla:["fastback","saloon","suv","suv","pickup","roadster"],
+    maserati:["wedge","saloon","saloon","coupe","roadster","suv","suv","track","wedge","classic"],
+    alfa:["saloon","suv","coupe","coupe","round","suv","compact","wagon","coupe","roadster"],
     bmw:['saloon','wagon','suv','coupe','roadster','track','saloon','fastback','suv','coupe'],
     audi:['compact','wagon','suv','saloon','track','coupe','wagon','fastback','suv','saloon'],
     toyota:['compact','wagon','suv','saloon','pickup','coupe','compact','van','suv','saloon'],
@@ -3185,18 +3201,25 @@ function carMesh(a) {
     round:[2.04,4.55,.56,1.18,1.55,1.64,.36],wedge:[1.96,4.4,.43,1.06,1.49,1.74,.35]
   };
   const [width,length,bodyH,roofH,cabinW,cabinD,r]=dimensions[kind];
+  const cybertruck=brand==='tesla'&&index===4;
   const lengthV=length+(index%5-2)*.12, roofV=roofH+(index%3-1)*.055;
   const car=new THREE.Group(), M=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.27,metalness:.42,...extra});
   const paint=M(color??0x275f9c),window=M(0x16283c,{roughness:.12}),dark=M(0x171b23),chrome=M(0xadb6c0,{metalness:.65}),white=M(0xc9eaff,{emissive:0xb4edff,emissiveIntensity:1.25}),tail=M(0xa72738,{emissive:0xdd1128,emissiveIntensity:1});
-  const shell=new THREE.Mesh(MD.roundBox(width,bodyH,lengthV,kind==='wedge'?.13:.26),paint);
+  const shell=new THREE.Mesh(MD.roundBox(width,bodyH,lengthV,cybertruck?.035:kind==='wedge'?.13:.26),paint);
   shell.position.y=r+.05;car.add(shell);
   function box(mat,x,y,z,w,h,d){return expansionBox(car,mat,x,y,z,w,h,d);}
   const roof=new THREE.Mesh(MD.roundBox(cabinW,Math.max(.21,roofV-bodyH*.6-r),cabinD,.18),window);
   roof.position.set(0,(roofV+bodyH*.6+r)/2,index%2?-.33:-.2);
   if(kind==='fastback'||kind==='wedge')roof.rotation.x=.11;
   if(kind==='pickup')roof.position.z=.54;
-  car.add(roof);
-  if(kind==='pickup'){
+  if(cybertruck){
+    const side=new THREE.Shape();
+    side.moveTo(-1.91,.70);side.lineTo(-.28,1.79);side.lineTo(.29,1.72);side.lineTo(1.59,.77);side.closePath();
+    const cabin=new THREE.Mesh(new THREE.ExtrudeGeometry(side,{depth:1.64,bevelEnabled:false}),window);
+    cabin.rotation.y=-Math.PI/2;cabin.position.x=.82;car.add(cabin);
+    box(white,0,.73,lengthV/2-.018,width*.9,.07,.09);
+  }else car.add(roof);
+  if(kind==='pickup'&&!cybertruck){
     box(dark,0,r+bodyH*.53,-1.52,width*.76,.06,1.36);
     for(const x of [-width*.45,width*.45])box(paint,x,r+bodyH*.55,-1.52,.13,.24,1.48);
     box(paint,0,r+bodyH*.55,-lengthV*.48,width*.92,.22,.15);
@@ -3219,6 +3242,20 @@ function carMesh(a) {
     }
   }
   const grill=box(dark,0,r+.1,lengthV/2+.009,kind==='round'?.55:width*.42,kind==='round'?.33:.17,.035);
+  if(brand==='rolls'||brand==='bentley'||brand==='jeep'||brand==='bmw'){
+    const depth=lengthV/2+.03;
+    grill.scale.set(1.36,brand==='rolls'?1.9:1.25,1);
+    grill.position.y+=.10;
+    const n=brand==='jeep'?7:brand==='bmw'?2:9;
+    for(let i=0;i<n;i++)box(chrome,(i-(n-1)/2)*.085,grill.position.y,depth,.029,brand==='rolls'?.36:.18,.028);
+    if(brand==='rolls')box(chrome,0,grill.position.y+.23,depth,.065,.08,.037);
+  }
+  if(brand==='alfa'){
+    const grille=new THREE.Shape();
+    grille.moveTo(-.19,.10);grille.lineTo(.19,.10);grille.lineTo(0,-.17);grille.closePath();
+    const triangle=new THREE.Mesh(new THREE.ShapeGeometry(grille),dark);
+    triangle.position.set(0,r+.25,lengthV/2+.036);car.add(triangle);
+  }
   if(kind==='round'){
     const surround=new THREE.Mesh(new THREE.TorusGeometry(.24,.025,7,19),chrome);
     surround.scale.y=.78;surround.position.copy(grill.position).z+=.023;car.add(surround);
@@ -3248,12 +3285,26 @@ const AUTO_SERIES = [
   ['ford','Ford','auto',['F-150','Ranger','Mustang','Transit','Bronco','Fiesta','Mustang GT3','Focus Turnier','Explorer','Mondeo']],
   ['volvo','Volvo','auto',['V60','XC90','S90','V90 Cross Country','XC60','EX30','EX90','V70','S60','EM90']],
   ['landrover','Land Rover','auto',['Defender 90','Defender 110','Defender 130 Pickup','Discovery','Discovery Sport','Range Rover','Velar','Defender 110 Pickup','Evoque','Range Rover Sport']],
-  ['mclaren','McLaren','sport',['F1','Senna GTR','Artura','750S Spider','720S GT3','570S','P1 GTR','GT','Elva','600LT Spider']]
+  ['mclaren','McLaren','sport',['F1','Senna GTR','Artura','750S Spider','720S GT3','570S','P1 GTR','GT','Elva','600LT Spider']],
+  ["aston","Aston Martin","sport",["DB5","DBS","Vantage","Vanquish","DB11","DB12","Valkyrie","DBX","Valour","One-77"]],
+  ["bentley","Bentley","auto",["Continental GT","Flying Spur","Bentayga","Arnage","Mulsanne","Brooklands","Bacalar","Batur","Turbo R","Continental GTC"]],
+  ["rolls","Rolls-Royce","auto",["Phantom","Ghost","Cullinan","Spectre","Wraith","Dawn","Silver Shadow","Silver Spirit","Silver Seraph","Phantom Coupé"]],
+  ["nissan","Nissan","auto",["GT-R R35","Skyline GT-R R34","350Z","370Z","Z","Patrol","Leaf","Navara","Qashqai","Micra"]],
+  ["honda","Honda","auto",["Civic Type R","NSX","S2000","CR-V","Jazz","Prelude","Accord","HR-V","Odyssey","Ridgeline"]],
+  ["mazda","Mazda","auto",["MX-5 NA","MX-5 ND","RX-7","RX-8","CX-5","CX-90","Mazda3","Mazda6 Wagon","CX-30","Mazda2"]],
+  ["lexus","Lexus","auto",["LFA","LC 500","LS","ES","IS","RX","LX","GX","NX","RC F"]],
+  ["vw","Volkswagen","auto",["Golf GTI","Golf R Variant","Polo GTI","Passat Variant","Touareg","Tiguan","ID. Buzz","Beetle","Corrado","Amarok"]],
+  ["chevrolet","Chevrolet","sport",["Corvette C2","Corvette C8 Stingray","Corvette Z06","Camaro ZL1","Silverado","Tahoe","Suburban","Impala","Blazer","Corvette C7"]],
+  ["dodge","Dodge","auto",["Viper","Viper ACR","Challenger Hellcat","Charger Daytona","Durango","Hornet","Magnum","Neon SRT-4","Stealth","Challenger Demon"]],
+  ["jeep","Jeep","auto",["Wrangler","Gladiator","Grand Cherokee","Cherokee","Renegade","Compass","Wagoneer","Avenger","Recon","Grand Wagoneer"]],
+  ["tesla","Tesla","auto",["Model S","Model 3","Model X","Model Y","Cybertruck","Roadster"]],
+  ["maserati","Maserati","sport",["MC20","Ghibli","Quattroporte","GranTurismo","GranCabrio","Levante","Grecale","MC12","Bora","Khamsin"]],
+  ["alfa","Alfa Romeo","auto",["Giulia Quadrifoglio","Stelvio","4C","8C","33 Stradale","Tonale","Giulietta","159 Sportwagon","GTV","Spider"]]
 ];
 const AUTO_PAINT = [['Gold',0xe8b63d],['Rot',0xcc2344],['Eisblau',0x479dcc],['Graphit',0x272c3a]];
 const AUTO_HALLS = AUTO_SERIES.flatMap(([id,brand,kind,models], series) => [0,1].map(part => ({
   name: brand+' · Halle '+(part+1), cars: models.slice(part*5,part*5+5).flatMap((model,index) => AUTO_PAINT.map(([paint,color],i) => [
-    id+'_'+(part*5+index)+'_'+i, brand+' '+model+' · '+paint, [60000,145000,30000,5000,4200,38500,12900,83000,52000,74000,41000,36500,18500,23500,27500,32500,49000,95000][series]+(part*5+index)*1500+i*700,kind,color,series,part*5+index
+    id+'_'+(part*5+index)+'_'+i, brand+' '+model+' · '+paint, [60000,145000,30000,5000,4200,38500,12900,83000,52000,74000,41000,36500,18500,23500,27500,32500,49000,95000,93000,79000,139000,34000,27000,26500,45000,27000,46000,38500,35500,46000,64000,43000][series]+(part*5+index)*1500+i*700,kind,color,series,part*5+index
   ]))
 })));
 AUTO_HALLS.unshift({name:'Klassiker und Einsatzfahrzeuge',cars:AUTOS});
@@ -3479,7 +3530,7 @@ function displayCar(a) {
   const model=carMesh(a);
   const brands={lamborghini:['🐂 LAMBORGHINI','#171715'],lambo:['🐂 LAMBORGHINI','#171715'],bugatti:['BUGATTI','#9c1731'],ferrari:['♞ FERRARI','#927023'],mercedes:['✦ MERCEDES','#334454'],porsche:['PORSCHE','#8b542b']};
   const brand=a[0].split('_')[0];
-  const emblem=brands[brand],slug=({mercedes:'mercedes-benz',lambo:'lamborghini',landrover:'land-rover'})[brand]||brand;
+  const emblem=brands[brand]||(a[5]>=18?[a[1].split(' · ')[0],'#263749']:null),slug=({mercedes:'mercedes-benz',lambo:'lamborghini',landrover:'land-rover',aston:'aston-martin',rolls:'rolls-royce',vw:'volkswagen',alfa:'alfa-romeo'})[brand]||brand;
   const artwork=CAR_BADGES[slug];
   if(artwork){
     if(!BADGE_TEXTURES.has(slug)){
@@ -3495,7 +3546,7 @@ function displayCar(a) {
       image.src=artwork;
       BADGE_TEXTURES.set(slug,texture);
     }
-    const badge=new THREE.Mesh(new THREE.PlaneGeometry(.36,.36),new THREE.MeshBasicMaterial({map:BADGE_TEXTURES.get(slug),transparent:true,depthWrite:false}));
+    const badge=new THREE.Mesh(new THREE.PlaneGeometry(model.userData.badgeSize||.36,model.userData.badgeSize||.36),new THREE.MeshBasicMaterial({map:BADGE_TEXTURES.get(slug),transparent:true,depthWrite:false}));
     badge.rotation.x=-Math.PI/2;
     badge.position.fromArray(model.userData.badgePosition||[0,.69,1.49]);model.add(badge);
     model.userData.hasBrandBadge=true;
@@ -3572,7 +3623,16 @@ function autoBuy(a, workshop=false) {
   };
 }
 function autoPanel() {
-  const p=panel(`<h2>🚘 Autohaus Blitzblank</h2><p>${AUTO_SERIES.length*40} Varianten in ${AUTO_HALLS.length-1} Modellhallen. Geh zu einem ausgestellten Fahrzeug und drück Aktion.</p><div class="shop">${AUTO_HALLS.map((h,i)=>`<button class="buy" data-hall="${i}">${h.name} · ${h.cars.length}</button>`).join('')}</div><button class="btn ghost" data-close>Schliessen</button>`,'wide');
+  const p=panel(`<h2>🚘 Autohaus Blitzblank</h2><p>${AUTO_HALLS.slice(1).reduce((total,hall)=>total+hall.cars.length,0)} Varianten in ${AUTO_HALLS.length-1} Modellhallen. Geh zu einem ausgestellten Fahrzeug und drück Aktion.</p><label>Marke oder Modell suchen <input type="search" data-car-search></label><div class="shop">${AUTO_HALLS.map((h,i)=>`<button class="buy" data-hall="${i}">${h.name} · ${h.cars.length}</button>`).join('')}</div><button class="btn ghost" data-close>Schliessen</button>`,'wide');
+  const search=p.querySelector('[data-car-search]');
+  search.addEventListener('input',()=>{
+    const term=search.value.trim().toLocaleLowerCase('de-CH');
+    for(const button of p.querySelectorAll('[data-hall]')){
+      const hall=AUTO_HALLS[+button.dataset.hall];
+      const match=hall.name.toLocaleLowerCase('de-CH').includes(term)||hall.cars.some(model=>model[1].toLocaleLowerCase('de-CH').includes(term));
+      button.style.display=match?'':'none';
+    }
+  });
   p.addEventListener('click',e=>{
     const b=e.target.closest('[data-hall]');
     if (!b || !autoDoor) return;
