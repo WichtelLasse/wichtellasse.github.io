@@ -72,7 +72,16 @@ export function installCouncil(api) {
 
   function completed(id) { return Boolean(S.council?.projects[id]?.complete); }
   function settings() { return taxes.find(tax => tax.id === state().tax) || taxes[1]; }
-  function income() { return settings().income + (completed('homes') ? 550 : 0) + (completed('market') ? 800 : 0) + Object.keys(state().banners).length * 150; }
+  const upkeep=()=>[['school',350],['clinic',450],['adventurePark',3000],['station',170]].reduce((sum,[id,cost])=>sum+(completed(id)?cost:0),0);
+  function commerce(){
+    const homes=completed('homes')?4:0, market=completed('market')?3:0;
+    const businesses=market+(homes&&settings().id==='none'?3:homes&&settings().id==='normal'?2:0);
+    return {homes,businesses};
+  }
+  function income() {
+    const {homes,businesses}=commerce();
+    return settings().income+homes*155+businesses*425+Object.keys(state().banners).length*150-upkeep();
+  }
   function village(id) { return villages.find(d => d.id === id); }
   function location(project) {
     const d = village(project.village);
@@ -228,20 +237,12 @@ export function installCouncil(api) {
   function tick(now, started) {
     if (!S.mayorDown || !started || now < next) return;
     next = now + 800;
-    for (const {group} of sites.values()) {
-      if (group.userData.carousel && group.userData.spinUntil > Date.now()) group.userData.carousel.rotation.y += .38;
-      if(group.userData.wheel&&group.userData.wheelStarted){
-        const angle=Math.min(1,(now-group.userData.wheelStarted)/22000)*Math.PI*2;
-        group.userData.wheel.wheel.rotation.z=angle;
-        if(angle>=Math.PI*2)group.userData.wheelStarted=0;
-      }
-    }
     const civic = state();
     const day = today();
     let change = false;
     if (civic.salaryDay !== day) {
       civic.salaryDay = day;
-      civic.funds += income();
+      civic.funds = Math.max(0,civic.funds+income());
       civic.approval = clamp(civic.approval + settings().approval + (completed('school') ? 2 : 0));
       change = true;
     }
@@ -285,7 +286,7 @@ export function installCouncil(api) {
 
   function financePanel() {
     const civic = state();
-    const p = panel(`<h2>🏛️ Gemeindekasse</h2><p class="say"><b>${money(civic.funds)}</b> in der Gemeindekasse · Zustimmung ${civic.approval} % · ${money(income())} pro Kalendertag</p><p>Du kannst den Satz jederzeit ändern. Er wirkt bei der nächsten täglichen Abrechnung und beeinflusst die Zustimmung.</p><div class="shop">${taxes.map(tax => `<button class="buy ${tax.id === civic.tax ? 'on' : ''}" data-tax="${tax.id}">${tax.title}<small>${money(tax.income)} Grundeinnahmen · Zustimmung ${tax.approval > 0 ? '+' : ''}${tax.approval}</small></button>`).join('')}</div><button class="btn ghost" data-back>Zum Rathaus</button>`);
+    const p = panel(`<h2>🏛️ Gemeindekasse</h2><p class="say"><b>${money(civic.funds)}</b> in der Gemeindekasse · Zustimmung ${civic.approval} % · ${money(income())} netto pro Kalendertag</p><p>Unterhalt: ${money(upkeep())} täglich · ${commerce().homes} neue Haushalte · ${commerce().businesses} neue Betriebe</p><p>Du kannst den Satz jederzeit ändern. Er wirkt bei der nächsten täglichen Abrechnung und beeinflusst die Zustimmung.</p><div class="shop">${taxes.map(tax => `<button class="buy ${tax.id === civic.tax ? 'on' : ''}" data-tax="${tax.id}">${tax.title}<small>${money(tax.income)} Grundeinnahmen · Zustimmung ${tax.approval > 0 ? '+' : ''}${tax.approval}</small></button>`).join('')}</div><button class="btn ghost" data-back>Zum Rathaus</button>`);
     p.querySelector('[data-back]').onclick = overview;
     p.addEventListener('click', event => {
       const id = event.target.closest('[data-tax]')?.dataset.tax;
@@ -450,14 +451,18 @@ export function installCouncil(api) {
       const civic=state(), day=today(), hadFest=civic.bigFestival===day;
       const p=panel(`<h2>${project.n}</h2><p>${project.benefit}</p><div class="shop"><button class="buy" data-ride>${project.id==='icePalace'?'Eisparcours starten':project.id==='adventurePark'?'Karussell starten':'Zur Aussichtsplattform'}</button>${project.id==='adventurePark'?'<button class="buy" data-wheel>🎡 Riesenrad fahren</button>':''}<button class="buy" data-festival ${hadFest?'disabled':''}>Dorffest organisieren · 25’000 🍬</button></div><button class="btn ghost" data-close>Zu</button>`);
       p.querySelector('[data-ride]').onclick=()=>{
-        close();site.group.userData.spinUntil=Date.now()+18000;
+        close();
         if (project.id==='icePalace') api.iceGame();
         else if (project.id==='skyFestival') toast('🎪 Von hier oben siehst du das ganze Gipfelfeld.');
-        else api.parkRide(location(project).pos,()=>{site.group.userData.spinUntil=0;});
+        else {
+          const carousel=site.group.userData.carousel;
+          api.parkRide(carousel.position,()=>{carousel.rotation.y=0;},angle=>{carousel.rotation.y=angle;});
+        }
       };
       p.querySelector('[data-wheel]')?.addEventListener('click',()=>{
-        close();site.group.userData.wheelStarted=performance.now();
-        api.parkWheel(site.group.userData.wheel.hub,()=>{site.group.userData.wheelStarted=0;site.group.userData.wheel.wheel.rotation.z=0;});
+        close();
+        const {hub,wheel}=site.group.userData.wheel;
+        api.parkWheel(hub,()=>{wheel.rotation.z=0;},angle=>{wheel.rotation.z=angle;});
       });
       p.querySelector('[data-festival]').onclick=()=>{
         if (civic.bigFestival===day || civic.funds<25000) return;
@@ -497,6 +502,7 @@ export function installCouncil(api) {
   }
 
   return { tick, overview, near, parkInfo, visitPark, orderPark:()=>orderProject(park),
+    fundCity(amount) { state().funds+=amount; },
     spendForBuilding(amount) {
       if (!S.mayorDown) return false;
       const civic=state();

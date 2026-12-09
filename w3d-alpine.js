@@ -166,14 +166,22 @@ export function installAlpine(api) {
     status=document.createElement('div');status.className='card';status.style.cssText='position:fixed;bottom:8%;left:50%;transform:translateX(-50%);z-index:30;padding:7px 14px';
     const msg=document.createElement('span'),abort=document.createElement('button');
     msg.textContent=title;abort.className='btn ghost';abort.textContent='Abbrechen';
-    abort.onclick=()=>end(false);status.append(msg,abort);document.body.append(status);
+    abort.onclick=()=>end(false);status.append(msg,abort);
+    if(active?.lane){
+      const retry=document.createElement('button');
+      retry.className='btn ghost';retry.textContent='Neu starten';
+      retry.onclick=()=>{const {lane,practice}=active;end(false,true);startSki(lane,practice);};
+      status.append(retry);
+    }
+    document.body.append(status);
   }
-  function end(success) {
+  function end(success,quiet=false) {
     const current=active;
     if(!current)return;
     active=null;status?.remove();status=null;
     if(current.lane)api.endRide();
-    if(!success)return tell('Abgebrochen.');
+    if(!success)return quiet?undefined:tell('Abgebrochen.');
+    if(current.practice)return tell('🎿 Übung beendet · '+current.trick+' Trickpunkte.');
     const d=data(), key=current.lane?.id||'testTrack';
     const seconds=current.elapsed+current.missed*3;
     if(!d.best[key]||seconds<d.best[key]) d.best[key]=seconds;
@@ -183,19 +191,19 @@ export function installAlpine(api) {
     }else cash(250);
     tell('🏁 '+seconds.toFixed(1)+' s'+(current.trick?' · '+current.trick+' Trickpunkte':''));
   }
-  function startSki(lane) {
+  function startSki(lane,practice=false) {
     if(active||!walking())return;
     if(lane.id==='night')api.night();
-    active={lane,elapsed:0,z:-108,side:0,speed:14,jumpTime:0,held:false,gate:0,missed:0,trick:0};
+    active={lane,practice,elapsed:0,z:practice?-77:-108,side:0,speed:14,jumpTime:0,held:false,gate:0,missed:0,trick:0};
     api.beginRide();
-    const p=at(skiCurve(lane,-108),-108);
+    const p=at(skiCurve(lane,active.z),active.z);
     api.ridePosition(p,Math.PI);
     startStatus(lane.name);
   }
   function slopeMenu() {
     const d=data();
     menu('🎿 Drei Abfahrten','Lenke mit A/D oder Joystick, bremse mit S. Spring auf den markierten Schanzen. Halte in der Luft Sprung oder Vorwärts für einen Salto, lenke für eine Drehung. Jedes verpasste Tor kostet drei Sekunden.',
-      lanes.map(lane=>[lane.name+(d.best[lane.id]?' · Rekord '+d.best[lane.id].toFixed(1)+' s':''),()=>startSki(lane)]));
+      [...lanes.map(lane=>[lane.name+(d.best[lane.id]?' · Rekord '+d.best[lane.id].toFixed(1)+' s':''),()=>startSki(lane)]),['🤸 Salti und Landungen üben',()=>startSki(lanes[0],true)]]);
   }
   function trackMenu() {
     menu('🏁 Motoren-Prüfkurs','Melde dich an und fahre mit einem Auto oder Schneetöff in der Reihenfolge durch die Tore. Die Uhr startet am ersten Tor.',[
@@ -235,8 +243,8 @@ export function installAlpine(api) {
     a.held=input.jump;
     const height=a.jumpTime>0?Math.sin(Math.min(1,a.jumpTime/a.jumpDuration)*Math.PI)*a.jumpHeight:0;
     if(a.jumpTime>0&&a.ramp){
-      a.flip+=(input.jump||input.forward?Math.PI*2.35:input.brake?-Math.PI*2.35:0)*dt;
-      a.spin+=input.x*dt*Math.PI*2.4;
+      a.flip+=(input.jump||input.forward?Math.PI*2.15:input.brake?-Math.PI*2.15:0)*dt;
+      a.spin+=input.x*dt*Math.PI*2.15;
     }
     a.jumpTime=Math.max(0,a.jumpTime-dt);
     if(a.ramp&&!a.jumpTime){
@@ -267,12 +275,12 @@ export function installAlpine(api) {
     building(group,at(72,-84),pine,11,5,10);
     marker(group,base,'Silbergrat · Talstation');
     spot(base,'🚡 Bergbahn nehmen',()=>menu('🚡 Silbergrat','Wähle die Bergstation oder folge Junas alter Linie.',[
-      ['Zur Bergstation fahren',()=>api.cable(base,top)],
+      ['Zur Bergstation fahren',()=>{api.commissionCable(0);api.cable(base,top);}],
       ...(data().clues.publicRail?[['Junas Bergbahn nehmen',()=>api.cable(base,mine)]]:[]),
       ['Abfahrten ansehen',()=>{travel(top);slopeMenu();}]
     ]));
     marker(group,top,'Silbergrat · drei Abfahrten');
-    spot(top,'🎿 Abfahrt und Schanzen wählen',slopeMenu);
+    spot(top,'🎿 Abfahrt und Schanzen wählen',()=>{api.commissionCable(1);slopeMenu();});
     marker(group,hotel,'Winterhotel Silbergrat');
     spot(hotel,'🏨 Winterhotel betreten',()=>lodge());
     marker(group,mine,'Vergessene Bergbahn');

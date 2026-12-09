@@ -495,7 +495,7 @@ export function installFrontiers(api) {
     indoorSpot(space,0,-d+5,feature,() => menu(feature,description));
     if(estate){
       const m=Number(estate.id.match(/\d+$/)?.[0]||0), levelCount=Math.max(2,estate.floors||2);
-      const types=['Schlafzimmer','Küche und Esszimmer','Privatkino','Arbeitszimmer','Wellness','Dachlounge'];
+      const types=['Schlafzimmer','Küche und Esszimmer','Privatkino','Arbeitszimmer','Innenpool','Dachlounge'];
       const floorName=level=>types[(m+level-1)%types.length];
       function floor(level){
         const name=floorName(level);
@@ -521,11 +521,11 @@ export function installFrontiers(api) {
           add(upper.scene,ice,0,1.85,-7.72,6,1.9,.04);
           for(const x of [-3,3])for(const z of [-1,-4])upper.wall(x,z,2.4,.92,roomColor,.82);
           indoorSpot(upper,0,-5,'📺 Kinovorführung starten',()=>menu('📺 Privatkino','Heute läuft «Junas letzte Fahrt».'));
-        }else if(name==='Wellness'){
+        }else if(name==='Innenpool'){
           upper.wall(-3,-4,4.6,4.35,marble,.31);
           add(upper.scene,ice,-3,.35,-4,4.13,.06,3.89);
           upper.wall(4,-3,1.3,3,roomColor,.65);
-          indoorSpot(upper,0,-3,'🛁 Im Wellnessraum entspannen',api.estateRest);
+          indoorSpot(upper,0,-3,'🏊 Ein Bad im Innenpool nehmen',api.estateRest);
         }else {
           upper.wall(-3.1,-4,2.45,1.25,timber,.76);
           upper.wall(3.1,-4,1.3,2.55,roomColor,.68);
@@ -534,8 +534,13 @@ export function installFrontiers(api) {
         if(level<levelCount-1)indoorSpot(upper,0,-upper.D+1.7,'⬆️ Etage '+(level+1)+' · '+floorName(level+1),()=>floor(level+1));
         room({...door,id:door.id+'_floor_'+level,name:door.name+' · '+name},upper,true);
       }
-      indoorSpot(space,0,Math.min(6,d-2),'⬆️ Etage 1 · '+floorName(1),()=>floor(1));
+      add(space.scene,ice,-2,1.35,Math.min(6,d-2),1.15,2.5,.08);
+      indoorSpot(space,0,Math.min(6,d-2),'⬆️ Glaslift · Etage 1 · '+floorName(1),()=>floor(1));
+      if(m%3===1)indoorSpot(space,3,Math.min(6,d-2),'🔧 Werkstatt im Untergeschoss',()=>estateRoom({...door,id:door.id+'_workshop',name:'Private Werkstatt'},'werkstatt',true));
+
     }
+    if(kind==='werkstatt')indoorSpot(space,0,1,'🔧 Fahrzeugverwaltung öffnen',api.estateGarage);
+    if(kind==='feiersaal'&&door.id==='palace_wing_fest')indoorSpot(space,0,2,'🎉 Palastfest eröffnen',api.estateParty);
     if (family) {
       api.furnishFamily(space);
       indoorSpot(space,0,2,'🏡 Familie besuchen',family);

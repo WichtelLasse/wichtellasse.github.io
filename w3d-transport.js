@@ -125,18 +125,18 @@ export function installTransport(api) {
     model.position.copy(from);world.add(model);
     start('cable',model,{origin:{pos:from},destination:{pos:to},line,duration:12});
   }
-  function wheelRide(hub,finished) {
+  function wheelRide(hub,finished,rotate) {
     if(ride)return false;
     const model=new THREE.Object3D();
     model.position.copy(hub).y-=7;world.add(model);
-    start('wheel',model,{origin:{pos:position().clone()},yaw:0,center:hub.clone(),duration:22,finished});
+    start('wheel',model,{origin:{pos:position().clone()},yaw:0,center:hub.clone(),duration:22,finished,rotate});
     return true;
   }
-  function carousel(pos,finished) {
+  function carousel(pos,finished,rotate) {
     if(ride)return false;
     const model=new THREE.Object3D();
     model.position.copy(pos);world.add(model);
-    start('carousel',model,{origin:{pos:position().clone()},center:pos.clone(),duration:16,finished});
+    start('carousel',model,{origin:{pos:position().clone()},center:pos.clone(),duration:16,finished,rotate});
     return true;
   }
 
@@ -244,7 +244,7 @@ export function installTransport(api) {
     model.visible=true;
     ride = { kind, model, elapsed: 0, ...extra };
     ride.display = status(kind === 'wheel' ? '🎡 Riesenrad · Aussichtsrampe' : kind === 'carousel' ? '🎠 Karussell · Du kannst jederzeit aussteigen' : kind==='cable'?'🚡 Bergbahn Silbergrat': kind === 'heli' ? 'WASD / Joystick · Sprung steigt · Senken-Taste oder Q sinkt' : kind === 'boat' ? 'WASD / Joystick · Am Anleger aussteigen' : 'Unterwegs mit ' + (kind === 'bus' ? 'dem Postbus' : kind === 'train' ? 'dem Nachtzug' : 'der Fähre'));
-    beginMode();
+    beginMode(kind);
     setPlayer(model.position, ride.yaw || 0);
   }
 
@@ -406,12 +406,14 @@ export function installTransport(api) {
       f.elapsed += dt;
       if(f.kind==='carousel'){
         const a=f.elapsed*.8;
-        model.position.copy(f.center).add(new THREE.Vector3(Math.sin(a)*3.7,.9,Math.cos(a)*3.7));
+        f.rotate?.(a);
+        model.position.copy(f.center).add(new THREE.Vector3(Math.cos(a)*3.7,.98,-Math.sin(a)*3.7));
         f.yaw=a+Math.PI/2;
         if(f.elapsed>=f.duration){leave(true);return;}
       } else if(f.kind==='wheel'){
         const angle=f.elapsed/f.duration*Math.PI*2;
-        model.position.copy(f.center).add(new THREE.Vector3(Math.sin(angle)*7.1,-Math.cos(angle)*7.1,0));
+        f.rotate?.(angle);
+        model.position.copy(f.center).add(new THREE.Vector3(Math.sin(angle)*7.1,-Math.cos(angle)*7.1+.4,0));
         if(f.elapsed>=f.duration){leave(true);return;}
       } else if (f.line) {
         const t = Math.min(1, f.elapsed / f.duration);

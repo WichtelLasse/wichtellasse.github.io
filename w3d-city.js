@@ -34,6 +34,125 @@ export function installCity(api) {
     ['cafe','Café am Theater',theater,-20,-23,68000,'cafe']
   ];
   const cityObjects=new Map(), spots=[];
+  const lantern={id:'lantern',name:'Laternau · Hafen',pos:point(-1100,640)};
+  const works=[
+    ['air','Flugplatz modernisieren',5000000,['Flugplatz Nordlicht','Flugplatz Laternau']],
+    ['metro','U-Bahn-Ausbau',3200000,['Hauptbahnhof','Westmarkt','Theaterquartier']],
+    ['cable','Silbergrat-Seilbahn erneuern',2400000,['Talstation','Bergstation']]
+  ];
+  function cityWorks(){
+    if(!S.mayorDown)return tell('Öffentliche Bauaufträge liegen beim Bürgermeisterbüro.');
+    const orders=state().works ||= {};
+    menu('🏗️ Verkehrsprojekte','Nach dem Bau nimmst du jede Station vor Ort ab. Der Auftrag bleibt im Spielstand erhalten.',works.map(([id,name,cost,stops])=>{
+      const order=orders[id];
+      const status=order?.paid?'Abgenommen':order?order.readyAt>Date.now()?'Noch '+Math.ceil((order.readyAt-Date.now())/1000)+' s':order.stops.length+'/'+stops.length+' Stationen':'Baupreis '+money(cost);
+      return [name+' · '+status,()=>{
+        if(order)return menu(name,order.paid?'Das Projekt ist abgeschlossen.':'Nächste Station: '+(stops.find((_,i)=>!order.stops.includes(i))||'alle abgenommen'));
+        menu(name,'Bauzeit 60 Sekunden. Danach prüfst du: '+stops.join(', ')+'.',
+          [['Für '+money(cost)+' beauftragen',()=>{
+            if(orders[id]||!api.spend(cost))return tell('Die Gemeindekasse reicht dafür nicht.');
+            orders[id]={readyAt:Date.now()+60000,stops:[]};save();cityWorks();
+          }]]);
+      }];
+    }));
+  }
+  function commission(id,index){
+    const order=state().works?.[id];
+    if(!order||order.paid||order.readyAt>Date.now()||order.stops.includes(index))return;
+    const project=works.find(item=>item[0]===id);
+    order.stops.push(index);
+    if(order.stops.length===project[3].length){
+      order.paid=true;
+      record(project[1]+' abgeschlossen.','geschichte');cash(25000);
+      tell('✅ Projekt abgenommen · 25’000 🍬');
+    }else{
+      save();tell('✅ '+project[3][index]+' abgenommen · '+order.stops.length+'/'+project[3].length);
+    }
+  }
+  const nightStop={id:'deep',name:'Tiefenstadt · Endstation',pos:central.pos};
+  const story=()=>state().deep ||= {};
+  const fortune=10_000_000_000;
+  const endings={
+    private:['Privat behalten',fortune,0],
+    share:['Mit der Stadt teilen',fortune/2,fortune/2],
+    rebuild:['Tiefenstadt wieder aufbauen',0,0]
+  };
+  function askBommel(){
+    if(!story().testimony){
+      story().testimony=true;
+      record('Bommel verrät, dass beide Familien die Tiefenstadt beschützt haben.','geschichte');
+      save();
+    }
+    menu('🎩 Bommels Geständnis','«Deine Familie hielt die Züge am Laufen. Meine bewachte die Kasse. Als der Tunnel einstürzte, schloss mein Vater die letzte Station. Im Palast liegt der alte Plan. Findest du ihn, dann fahr nachts zur durchgestrichenen Station.»');
+  }
+  function palacePlan(){
+    if(!story().testimony)return tell('Auf dem Plan fehlt die Legende. Bommel könnte sie kennen. Besuche ihn in der Stadtwache Nordlicht.');
+    story().plan=true;save();
+    menu('🗺️ Der gestrichene Halt','Auf der Rückseite steht: «22 Uhr bis 5 Uhr · Nordlicht Hauptbahnhof · Wartungszug». Drei Messingplaketten öffnen den Tresor.');
+  }
+  function deepGuide(){
+    const d=story();
+    const steps=[
+      !S.mayorDown?'Besiege zuerst Bommel und übernimm den Palast.':'Besuche Bommel in der Stadtwache Nordlicht. Frag nach den zwei Familien.',
+      'Untersuche im Palast den alten U-Bahn-Plan rechts neben dem Bücherregal.',
+      'Geh in die U-Bahn am Hauptbahnhof Nordlicht. Zwischen 22 und 5 Uhr fährt der Wartungszug.',
+      'Geh am Bahnsteig geradeaus durch die blaue Wartungstür. Links im alten Laden liegt die erste Messingplakette.',
+      'Geh rechts zum beleuchteten Siedlungshaus und sprich mit Ada.',
+      'Der Tresor liegt ganz hinten hinter dem Siedlungshaus.'
+    ];
+    const next=d.ending?'Deine Entscheidung: '+endings[d.ending][0]:steps[!d.testimony?0:!d.plan?1:!d.arrived?2:!d.shop?3:!d.ada?4:5];
+    menu('🕯️ Das Geheimnis unter der Stadt','10 Milliarden Zuckerstangen · '+next);
+  }
+  function collectDeep(ending){
+    const d=story(), result=endings[ending];
+    if(d.ending||!d.shop||!d.ada||!d.arrived||!result)return;
+    d.ending=ending;
+    if(ending==='rebuild')d.rebuildBudget=fortune;
+    if(result[2])api.fundCity(result[2]);
+    if(result[1])cash(result[1]);
+    record('Der Tresor der Tiefenstadt ist offen: '+result[0]+'.','geschichte');
+    save();
+    tell('🗝️ '+result[0]+(result[1]?' · '+money(result[1]):' · Die Sanierung ist finanziert.'));
+  }
+  function enterDeep(){
+    const d=story();
+    if(!d.plan)return;
+    d.arrived=true;save();
+    const space=interior(12,23,0x111827);
+    const blue=new THREE.MeshStandardMaterial({color:0x175898});
+    space.wall(-8,10,8,.5,palette.stone,3);
+    space.wall(8,10,8,.5,palette.stone,3);
+    const door=add(space.scene,blue,0,1.5,10,3,3,.25);
+    const barrier={x:0,z:10,hw:1.5,hd:.28,ry:0};space.colliders.push(barrier);
+    inside(space,0,12,'🚪 Blaue Wartungstür',()=>{
+      door.position.y=4;
+      const index=space.colliders.indexOf(barrier);if(index>=0)space.colliders.splice(index,1);
+      tell('Links steht der verlassene Laden. Rechts leuchtet Adas Haus.');
+    });
+
+    for(const [x,z,w,material] of [[-7,0,6,palette.wood],[7,-7,6,blue],[0,-19,7,palette.brass]]){
+      add(space.scene,material,x,1.5,z,w,3,.45);
+      add(space.scene,palette.lamp,x,2.35,z+.26,w*.6,.4,.07);
+    }
+    if(d.ending==='rebuild'){
+      for(const x of [-7,0,7])for(const z of [-12,-4,4])add(space.scene,palette.lamp,x,3,z,1,.15,1);
+    }
+    const ada=api.person({coat:'coatBlue',hat:0xc58a43,female:true});
+    ada.position.set(7,0,-5);space.scene.add(ada);
+    inside(space,-7,1.6,'🔍 Versiegelte Ladenschublade',()=>{
+      d.shop=true;save();tell('Messingplakette: «Wer unten bleibt, hält das Licht am Brennen.»');
+    });
+    inside(space,7,-3.5,'💬 Mit Ada am Siedlungshaus sprechen',()=>{
+      d.ada=true;save();menu('💬 Ada','«Meine Grossmutter hat diese Plakette für deine Familie aufgehoben. Im Tresorhaus liegen Baupläne. Wir könnten die Siedlung wieder ans Stromnetz anschliessen.»');
+    });
+    inside(space,0,-17,'🔐 Tresorhaus',()=>{
+      if(d.ending)return deepGuide();
+      if(!d.shop||!d.ada)return tell('Am Schloss fehlen die Plaketten aus dem Laden und von Ada.');
+      menu('💎 10 Milliarden Zuckerstangen','Die dritte Plakette steckt bereits im Schloss. Was soll mit dem Schatz passieren?',
+        Object.entries(endings).map(([id,[label]])=>[label,()=>{collectDeep(id);if(id==='rebuild'){for(const x of [-7,0,7])add(space.scene,palette.lamp,x,3,-12,1,.15,1);}}]));
+    });
+    room({id:'deep_city',name:nightStop.name,pos:central.pos,ry:0},space);
+  }
   let lastTick=0;
   const money=n=>n.toLocaleString('de-CH')+' 🍬';
 
@@ -58,6 +177,9 @@ export function installCity(api) {
     menu('🏙️ Nordlicht und Kupferholm','Am Hauptbahnhof kommst du ins Stadtzentrum. Auf Kupferholm liegt ein alter Stollen. Dort beginnt die Suche nach dem Familienschatz.',[
       ['🚉 Zum Hauptbahnhof',()=>travel(central.pos)],
       ['⛴️ Zur Fährinsel Kupferholm',()=>travel(island.pos)],
+      ['⛴️ Nach Laternau',()=>travel(lantern.pos)],
+      ['🕯️ Das Geheimnis unter der Stadt',deepGuide],
+      ...(S.mayorDown?[['🏗️ Verkehrsprojekte im Rathaus',cityWorks]]:[]),
       ['🏠 Zurück ins Wichteldorf',()=>travel(api.home())],
       ['📓 Hinweise zu Bommels Geschichte',hints],
       ['🏗️ Freien Stadtbau planen',planning]
@@ -163,9 +285,15 @@ export function installCity(api) {
     space.wall(-4.7,-1,2,18,palette.red,2.7);
     for(let z=-8;z<=7;z+=3) add(space.scene,palette.lamp,-3.65,1.77,z,.12,.46,1.12);
     for(const x of [-1.1,1.1])add(space.scene,palette.brass,x,.035,-7,.1,.07,19);
-    inside(space,1.6,-5,'🚇 U-Bahn nehmen',()=>menu('🚇 Linie N','Wähle eine Station.',districts.slice(0,3).filter(a=>a!==d).map(a=>[
-      a.name,()=>metroRide(d,a)
-    ])));
+    inside(space,-2.4,2,'📝 U-Bahn-Station abnehmen',()=>commission('metro',districts.indexOf(d)));
+    inside(space,1.6,-5,'🚇 U-Bahn nehmen',()=>{
+      const stops=districts.slice(0,3).filter(a=>a!==d).map(a=>[a.name,()=>metroRide(d,a)]);
+      if(d===central&&story().plan)stops.push(['🕯️ Wartungszug zur Tiefenstadt',()=>{
+        if(api.hour()>=5&&api.hour()<22)return tell('Der Wartungszug fährt von 22 bis 5 Uhr.');
+        metroRide(d,nightStop);
+      }]);
+      menu('🚇 Linie N','Wähle eine Station.',stops);
+    });
     room({id:'city_metro_'+d.id,name:'U-Bahn · '+d.name,pos:d.pos,ry:0},space);
   }
 
@@ -182,7 +310,7 @@ export function installCity(api) {
     watch.position.set(0,2.2,-11.65);space.scene.add(watch);
     inside(space,0,-9.8,'🚪 Am Bahnsteig aussteigen',()=>{
       if(!arrived)return tell('Die Bahn fährt noch. Warte bis zur Durchsage.');
-      api.leave(()=>{state().routes[from.id+'-'+to.id]=true;save();travel(to.pos);});
+      api.leave(()=>{state().routes[from.id+'-'+to.id]=true;save();if(to===nightStop)enterDeep();else travel(to.pos);});
     });
     space.anim.push((t,dt)=>{
       if(arrived)return;
@@ -246,6 +374,7 @@ export function installCity(api) {
     const model=api.person({coat:'coatRed',hat:0x292132,beard:true});
     model.position.set(0,0,-5.7);space.scene.add(model);
     inside(space,0,-2.4,'💬 Mit Bommel sprechen',()=>menu('🎩 Bommel','«Meine Schwester Juna wartete im Stollen auf Kupferholm. Ich habe geschwiegen, weil ich dachte, ich hätte die Flucht ausgelöst. Wenn du ihre Karte findest, bring ihren Namen zurück ans Licht.»',[
+      ['Nach den beiden Hüterfamilien fragen',askBommel],
       ['Nach dem Versteck der Karte fragen',()=>{
         if(!d.clues.family){d.clues.family=true;record('Bommel erzählt, was seiner Schwester Juna passiert ist.','geschichte');save();}
         menu('🗝️ Bommels Hinweis','«Schau im Leuchtturm unter das alte Messingfernrohr.»');
@@ -394,11 +523,14 @@ export function installCity(api) {
         add(strip,palette.road,p.x,p.y+.06,p.z,11,.12,4.55);
         add(strip,palette.lamp,p.x,p.y+.14,p.z,.24,.035,1.3);
       }
-      g.add(strip);action(terminal,'✈️ Flugplatz Nordlicht',()=>api.aircraft(runway));
+      g.add(strip);action(terminal,'✈️ Flugplatz Nordlicht',()=>{commission('air',0);api.aircraft(runway);});
       tower(g,point(510,-1171),palette.stone,3,12,10);
       marker(g,prison,'Stadtwache');action(prison,'🔒 Stadtwache betreten',cityGuard);
       const ferry=pointOf(d,-9,12);
-      marker(g,ferry,'Fähre Kupferholm');action(ferry,'⛴️ Fähre nach Kupferholm',()=>travel(island.pos));
+      marker(g,ferry,'Fähren zu den Inseln');action(ferry,'⛴️ Fähren zu den Inseln',()=>menu('⛴️ Ab Nordlicht','Wähle deine Fähre.',[
+        ['Kupferholm · Leuchtturm und Stollen',()=>travel(island.pos)],
+        ['Laternau · Hafen und Flugplatz',()=>travel(lantern.pos)]
+      ]));
     }
     if(d===theater){
       const letters=pointOf(d,-26,-27);
@@ -426,7 +558,29 @@ export function installCity(api) {
     return g;
   }
 
+  function buildLantern(){
+    const g=new THREE.Group();world.add(g);
+    const p=lantern.pos;
+    const runway=point(p.x-17,p.z+44);
+    for(const [x,z,color] of [[-14,14,palette.red],[15,16,palette.wood],[22,-12,palette.glass]]){
+      tower(g,point(p.x+x,p.z+z),color,2,8,8);
+    }
+    marker(g,p,'Laternau · Fähre');
+    action(p,'⛴️ Fähre zurück nach Nordlicht',()=>travel(central.pos));
+    marker(g,runway,'Flugplatz Laternau');
+    action(runway,'✈️ Flugplatz Laternau',()=>{commission('air',1);api.aircraft(runway);});
+    for(let i=-4;i<=4;i++){
+      const strip=point(runway.x,runway.z+i*5);
+      add(g,palette.road,strip.x,strip.y+.04,strip.z,8,.08,5);
+      add(g,palette.lamp,strip.x,strip.y+.09,strip.z,.2,.035,2.1);
+    }
+    return g;
+  }
+  let lanternWorld;
   function tick(now) {
+    const byIsland=outside()&&position().distanceToSquared(lantern.pos)<210**2;
+    if(byIsland&&!lanternWorld)lanternWorld=buildLantern();
+    if(lanternWorld)lanternWorld.visible=byIsland;
     if(!outside()||now-lastTick<450)return;
     lastTick=now;
     const me=position(),hour=api.hour();
@@ -454,5 +608,5 @@ export function installCity(api) {
     }
     return found?{t:'hspot',label:found.label,s:{fn:found.fn}}:null;
   }
-  return {explorer,hints,tick,near,map:()=>districts.map(d=>[d.pos,d.name])};
+  return {explorer,hints,tick,near,deepGuide,palacePlan,cityWorks,commission,map:()=>[...districts,lantern].map(d=>[d.pos,d.name])};
 }

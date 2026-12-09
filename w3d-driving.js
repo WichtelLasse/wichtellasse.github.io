@@ -20,5 +20,7 @@ export function flyStep(jump,dt,gas,steer,brake) {
 
 export function landingSeverity(jump) {
   const misalignment=angle=>Math.abs(Math.atan2(Math.sin(angle),Math.cos(angle)));
-  return Math.max(0,Math.abs(jump.vy)-8)+7*Math.max(0,misalignment(jump.roll)-.32)+6*Math.max(0,misalignment(jump.pitch)-.39);
+  const roll=misalignment(jump.roll),pitch=misalignment(jump.pitch);
+  if(roll<.42&&pitch<.52&&Math.abs(jump.vy)<=16)return 0;
+  return Math.max(0,Math.abs(jump.vy)-16)+13*Math.max(0,roll-.32)+12*Math.max(0,pitch-.39);
 }
