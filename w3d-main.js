@@ -2596,7 +2596,7 @@ function buildVehicles() { const add = (k, x, z, ry) => { const m = VEHT[k].mk()
   add('renn', park.x + 6, park.z, gipfel.a);
 }
 function vehNear() { if (P.scene !== village || P.mode !== 'walk' || VEH.noEnterT > T) return null; for (const v of VEH.list) if (v.m.position.distanceTo(P.pos) < VEHT[v.k].r + 2.2) return { t: 'hspot', s: { fn: () => enterVeh(v) }, label: '🚗 Einsteigen: ' + (v.name || VEHT[v.k].n) }; return null; }
-function enterVeh(v) { if (v.k === 'polizei' && !S.cop) { crime(2, 'Polizeiauto geklaut'); } if (v.bommel && !S.mayorDown) { crime(4, 'Bommels ' + v.name + ' geklaut'); } if (v.civ && !v.mine) { v.mine = 1; crime(2, 'Auto geklaut'); } VEH.cur = v; VEH.yaw = v.m.rotation.y; VEH.sp = 0; VEH.jump=null; P.mode = 'veh'; player.visible = false; if (PET.m) PET.m.visible = false; vehHud(true); toast('🚗 ' + VEHT[v.k].n + ': fahren mit WASD oder Joystick.' + (v.k === 'feuer' ? ' 💦 löscht Feuer.' : '') + (v.k === 'polizei' ? ' 🚨 Sirene!' : ''), 3500); }
+function enterVeh(v) { if (v.k === 'polizei' && !S.cop) { crime(2, 'Polizeiauto geklaut'); } if (v.bommel && !S.mayorDown) { crime(4, 'Bommels ' + v.name + ' geklaut'); } if (v.civ && !v.mine) { v.mine = 1; crime(2, 'Auto geklaut'); } VEH.cur = v; VEH.yaw = v.m.rotation.y; VEH.sp = 0; VEH.jump=null; VEH.nextJump=0; P.mode = 'veh'; player.visible = false; if (PET.m) PET.m.visible = false; vehHud(true); toast('🚗 ' + VEHT[v.k].n + ': fahren mit WASD oder Joystick.' + (v.k === 'feuer' ? ' 💦 löscht Feuer.' : '') + (v.k === 'polizei' ? ' 🚨 Sirene!' : ''), 3500); }
 function exitVeh() { const v = VEH.cur; if (!v) return; VEH.cur = null; VEH.jump=null; v.m.rotation.set(0,VEH.yaw,0); v.m.position.y=W.H(v.m.position.x,v.m.position.z); actionPressed = false; VEH.noEnterT = T + 1; P.mode = 'walk'; player.visible = true; if (PET.m) PET.m.visible = true; const s = new THREE.Vector3(Math.cos(VEH.yaw), 0, -Math.sin(VEH.yaw)).multiplyScalar(VEHT[v.k].r + 1.4); P.pos.copy(v.m.position).add(s); P.pos.y = W.H(P.pos.x, P.pos.z); vehHud(false); save(); }
 function vehHud(on) { let e = $('#vehHud'); if (e) e.remove(); if (!on) return; e = document.createElement('div'); e.id = 'vehHud'; e.style.cssText = 'position:fixed;right:12px;bottom:90px;z-index:30;display:flex;flex-direction:column;gap:8px'; const k = VEH.cur.k; e.innerHTML = `<span class="card" id="vehDash" aria-label="Fahrzeugdaten">0 km/h</span><button class="card icon" id="vhCam" aria-label="Kamera wechseln">📷</button><button class="card icon" id="vhOut" style="width:56px;height:56px;border-radius:50%;font-size:1.4rem">🚪</button>${k === 'feuer' ? '<button class="card icon" id="vhAct" style="width:56px;height:56px;border-radius:50%;font-size:1.4rem">💦</button>' : ''}${k === 'polizei' || k === 'feuer' ? '<button class="card icon" id="vhSir" style="width:56px;height:56px;border-radius:50%;font-size:1.4rem">🚨</button>' : '<button class="card icon" id="vhSir" style="width:56px;height:56px;border-radius:50%;font-size:1.4rem">📯</button>'}`; document.body.appendChild(e);
   $('#vhCam').onclick=()=>{VEH.view=VEH.view==='hood'?'chase':'hood';};
@@ -2690,12 +2690,13 @@ function updateVeh(dt) { for (const v of VEH.list) { const lb = v.m.userData.lb;
   const dx=Math.sin(VEH.yaw),dz=Math.cos(VEH.yaw);
   const nextX=old.x+dx*VEH.sp*dt,nextZ=old.z+dz*VEH.sp*dt;
   const floorBefore=W.H(old.x,old.z),floorNext=W.H(nextX,nextZ);
-  if(!VEH.jump&&speed>12&&T>(VEH.nextJump||0)){
+  VEH.nextJump=Math.max(0,(VEH.nextJump||0)-dt);
+  if(!VEH.jump&&speed>12&&VEH.nextJump===0){
     const ramp=ROAD_RAMPS.find(r=>Math.cos(VEH.yaw-r.yaw)>.65
       &&sweptDistanceSquared(old.x,old.z,nextX,nextZ,r.pos.x,r.pos.z)<2.4**2);
     if(ramp||floorBefore-floorNext>.28){
       VEH.jump=newJump(ramp?Math.min(12,6+speed*.12):Math.min(8,3+speed*.09));
-      VEH.nextJump=T+1.2;
+      VEH.nextJump=1.2;
     }
   }
   const pp=new THREE.Vector3(nextX,0,nextZ);
